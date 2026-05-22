@@ -1,0 +1,67 @@
+import { create } from "zustand";
+import type { Recipe } from "@/models/recipe";
+import type { Ingredient } from "@/models/ingredient";
+
+function roundQty(q: number): number {
+  if (q >= 100) return Math.round(q);
+  if (q >= 10) return Math.round(q * 10) / 10;
+  return Math.round(q * 100) / 100;
+}
+
+interface RecipeState {
+  current: Recipe | null;
+  setRecipe: (r: Recipe | null) => void;
+  patch: (p: Partial<Recipe>) => void;
+  setServings: (n: number) => void;
+  removeIngredient: (idx: number) => void;
+  substituteIngredient: (idx: number, substitution: string) => void;
+  removeTool: (idx: number) => void;
+}
+
+export const useRecipeStore = create<RecipeState>((set, get) => ({
+  current: null,
+  setRecipe: (r) => {
+    if (!r) return set({ current: null });
+    const baseServings = r.baseServings ?? r.servings;
+    const ingredients = r.ingredients.map((i) => ({
+      ...i,
+      baseQuantity: i.baseQuantity ?? i.quantity,
+    }));
+    set({ current: { ...r, baseServings, ingredients } });
+  },
+  patch: (p) => set((s) => (s.current ? { current: { ...s.current, ...p } } : s)),
+  setServings: (n) => {
+    const r = get().current;
+    if (!r) return;
+    const base = r.baseServings ?? r.servings;
+    const newIngredients: Ingredient[] = r.ingredients.map((i) => ({
+      ...i,
+      quantity: i.baseQuantity != null ? roundQty((i.baseQuantity * n) / base) : i.quantity,
+    }));
+    set({ current: { ...r, servings: Math.max(1, n), ingredients: newIngredients } });
+  },
+  removeIngredient: (idx) => {
+    const r = get().current;
+    if (!r) return;
+    set({ current: { ...r, ingredients: r.ingredients.filter((_, i) => i !== idx) } });
+  },
+  substituteIngredient: (idx, substitution) => {
+    const r = get().current;
+    if (!r) return;
+    const ingredients = [...r.ingredients];
+    const original = ingredients[idx];
+    if (!original) return;
+    const remaining = (original.substitutions ?? []).filter((s) => s !== substitution);
+    ingredients[idx] = {
+      ...original,
+      name: substitution,
+      substitutions: [original.name, ...remaining],
+    };
+    set({ current: { ...r, ingredients } });
+  },
+  removeTool: (idx) => {
+    const r = get().current;
+    if (!r) return;
+    set({ current: { ...r, tools: r.tools.filter((_, i) => i !== idx) } });
+  },
+}));

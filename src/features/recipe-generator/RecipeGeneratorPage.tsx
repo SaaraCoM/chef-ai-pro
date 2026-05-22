@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/PageHeader";
 import { SectionCard } from "@/components/SectionCard";
 import { PremiumButton } from "@/components/PremiumButton";
-import { recipeGeneratorSchema, type RecipeGeneratorForm } from "./recipeGeneratorSchema";
+import { recipeGeneratorSchema, type RecipeGeneratorForm, type RecipeGeneratorParsed } from "./recipeGeneratorSchema";
 import { useRecipeGenerator } from "./useRecipeGenerator";
 import { useRecipeStore } from "../recipe-view/recipeStore";
 import { COMMON_TOOLS, DIETARY_PRESETS } from "@/core/constants";
@@ -38,7 +38,8 @@ export default function RecipeGeneratorPage() {
     form.setValue(field, cur.includes(value) ? cur.filter((v) => v !== value) : [...cur, value]);
   };
 
-  const onSubmit = async (data: RecipeGeneratorForm) => {
+  const onSubmit = async (raw: RecipeGeneratorForm) => {
+    const data = recipeGeneratorSchema.parse(raw) as RecipeGeneratorParsed;
     try {
       const recipe = await generator.mutateAsync(data);
       setRecipe(recipe);

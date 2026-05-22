@@ -1,0 +1,173 @@
+import { useNavigate } from "react-router-dom";
+import { useForm, Controller } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Loader2, Sparkles, Minus, Plus } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { PageHeader } from "@/components/PageHeader";
+import { SectionCard } from "@/components/SectionCard";
+import { PremiumButton } from "@/components/PremiumButton";
+import { recipeGeneratorSchema, type RecipeGeneratorForm } from "./recipeGeneratorSchema";
+import { useRecipeGenerator } from "./useRecipeGenerator";
+import { useRecipeStore } from "../recipe-view/recipeStore";
+import { COMMON_TOOLS, DIETARY_PRESETS } from "@/core/constants";
+import { cn } from "@/lib/utils";
+
+export default function RecipeGeneratorPage() {
+  const navigate = useNavigate();
+  const setRecipe = useRecipeStore((s) => s.setRecipe);
+  const generator = useRecipeGenerator();
+
+  const form = useForm<RecipeGeneratorForm>({
+    resolver: zodResolver(recipeGeneratorSchema),
+    defaultValues: {
+      mainIngredient: "",
+      desiredDish: "",
+      servings: 2,
+      availableTools: [],
+      dietaryRestrictions: [],
+    },
+  });
+
+  const toggleArray = (field: "availableTools" | "dietaryRestrictions", value: string) => {
+    const cur = form.getValues(field) ?? [];
+    form.setValue(field, cur.includes(value) ? cur.filter((v) => v !== value) : [...cur, value]);
+  };
+
+  const onSubmit = async (data: RecipeGeneratorForm) => {
+    try {
+      const recipe = await generator.mutateAsync(data);
+      setRecipe(recipe);
+      toast.success("¡Receta generada!");
+      navigate("/recipe");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "No se pudo generar la receta");
+    }
+  };
+
+  return (
+    <div>
+      <PageHeader
+        title="Generar receta con IA"
+        subtitle="Cuéntale a tu chef qué quieres cocinar y la IA hará el resto"
+      />
+
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+        <SectionCard title="¿Qué quieres cocinar?" icon={<Sparkles className="h-5 w-5" />}>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="mainIngredient">Ingrediente principal *</Label>
+              <Input id="mainIngredient" placeholder="Pollo, lentejas, salmón..." {...form.register("mainIngredient")} />
+              {form.formState.errors.mainIngredient && (
+                <p className="text-sm text-destructive">{form.formState.errors.mainIngredient.message}</p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="desiredDish">Plato deseado (opcional)</Label>
+              <Input id="desiredDish" placeholder="Curry, ensalada, guiso..." {...form.register("desiredDish")} />
+            </div>
+          </div>
+
+          <div className="mt-4 space-y-2">
+            <Label>Raciones</Label>
+            <Controller
+              control={form.control}
+              name="servings"
+              render={({ field }) => (
+                <div className="flex items-center gap-3">
+                  <Button type="button" variant="outline" size="icon" onClick={() => field.onChange(Math.max(1, field.value - 1))}>
+                    <Minus className="h-4 w-4" />
+                  </Button>
+                  <span className="min-w-[3rem] text-center text-2xl font-semibold tabular-nums">{field.value}</span>
+                  <Button type="button" variant="outline" size="icon" onClick={() => field.onChange(Math.min(20, field.value + 1))}>
+                    <Plus className="h-4 w-4" />
+                  </Button>
+                </div>
+              )}
+            />
+          </div>
+        </SectionCard>
+
+        <SectionCard title="Utensilios disponibles">
+          <Controller
+            control={form.control}
+            name="availableTools"
+            render={({ field }) => (
+              <div className="flex flex-wrap gap-2">
+                {COMMON_TOOLS.map((t) => {
+                  const active = field.value.includes(t);
+                  return (
+                    <button
+                      type="button"
+                      key={t}
+                      onClick={() => toggleArray("availableTools", t)}
+                      className={cn(
+                        "rounded-full border px-4 py-2 text-sm transition-all",
+                        active
+                          ? "border-primary bg-primary text-primary-foreground shadow-elegant"
+                          : "border-border bg-card hover:border-primary/50"
+                      )}
+                    >
+                      {t}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          />
+        </SectionCard>
+
+        <SectionCard title="Restricciones alimentarias">
+          <Controller
+            control={form.control}
+            name="dietaryRestrictions"
+            render={({ field }) => (
+              <div className="flex flex-wrap gap-2">
+                {DIETARY_PRESETS.map((d) => {
+                  const active = field.value.includes(d);
+                  return (
+                    <button
+                      type="button"
+                      key={d}
+                      onClick={() => toggleArray("dietaryRestrictions", d)}
+                      className={cn(
+                        "rounded-full border px-4 py-2 text-sm transition-all",
+                        active
+                          ? "border-accent bg-accent text-accent-foreground shadow-elegant"
+                          : "border-border bg-card hover:border-accent/50"
+                      )}
+                    >
+                      {active && <Badge variant="secondary" className="mr-1">✓</Badge>}
+                      {d}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          />
+        </SectionCard>
+
+        <div className="flex justify-end">
+          <PremiumButton type="submit" size="lg" disabled={generator.isPending} className="min-w-[200px]">
+            {generator.isPending ? (
+              <>
+                <Loader2 className="mr-2 h-5 w-5 animate-spin" /> Cocinando con IA...
+              </>
+            ) : (
+              <>
+                <Sparkles className="mr-2 h-5 w-5" /> Generar receta
+              </>
+            )}
+          </PremiumButton>
+        </div>
+
+        {/* Hide textarea helper noop to silence unused import */}
+        <Textarea className="hidden" />
+      </form>
+    </div>
+  );
+}

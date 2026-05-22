@@ -1,0 +1,35 @@
+import { lazy, Suspense } from "react";
+import { Navigate, Route, Routes } from "react-router-dom";
+import { AppShell } from "@/components/AppShell";
+import { ProtectedRoute } from "@/features/auth/ProtectedRoute";
+import { LoadingView } from "@/components/LoadingView";
+import NotFound from "@/pages/NotFound";
+
+const HomePage = lazy(() => import("@/pages/HomePage"));
+const LoginPage = lazy(() => import("@/features/auth/LoginPage"));
+const RegisterPage = lazy(() => import("@/features/auth/RegisterPage"));
+const RecipeGeneratorPage = lazy(() => import("@/features/recipe-generator/RecipeGeneratorPage"));
+const RecipeViewPage = lazy(() => import("@/features/recipe-view/RecipeViewPage"));
+const CookModePage = lazy(() => import("@/features/cook-mode/CookModePage"));
+const SavedRecipesPage = lazy(() => import("@/features/saved-recipes/SavedRecipesPage"));
+
+export function AppRouter() {
+  return (
+    <Suspense fallback={<LoadingView />}>
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+        <Route element={<ProtectedRoute><AppShell /></ProtectedRoute>}>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/generate" element={<RecipeGeneratorPage />} />
+          <Route path="/recipe" element={<RecipeViewPage />} />
+          <Route path="/recipe/:id" element={<RecipeViewPage />} />
+          <Route path="/cook" element={<CookModePage />} />
+          <Route path="/saved" element={<SavedRecipesPage />} />
+        </Route>
+        <Route path="/404" element={<NotFound />} />
+        <Route path="*" element={<Navigate to="/404" replace />} />
+      </Routes>
+    </Suspense>
+  );
+}

@@ -1,0 +1,171 @@
+import jsPDF from "jspdf";
+import type { Recipe } from "@/models/recipe";
+
+const MARGIN = 40;
+const LINE = 16;
+
+function addHeading(doc: jsPDF, text: string, y: number, size = 16): number {
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(size);
+  doc.setTextColor(200, 80, 30);
+  doc.text(text, MARGIN, y);
+  doc.setTextColor(40, 40, 40);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(11);
+  return y + size + 6;
+}
+
+function ensureSpace(doc: jsPDF, y: number, needed = LINE): number {
+  const pageHeight = doc.internal.pageSize.getHeight();
+  if (y + needed > pageHeight - MARGIN) {
+    doc.addPage();
+    return MARGIN;
+  }
+  return y;
+}
+
+function writeLines(doc: jsPDF, text: string, y: number, maxWidth: number, lh = LINE): number {
+  const lines = doc.splitTextToSize(text, maxWidth) as string[];
+  for (const line of lines) {
+    y = ensureSpace(doc, y, lh);
+    doc.text(line, MARGIN, y);
+    y += lh;
+  }
+  return y;
+}
+
+export const pdfService = {
+  async buildBlob(recipe: Recipe): Promise<Blob> {
+    const doc = new jsPDF({ unit: "pt", format: "a4" });
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const contentWidth = pageWidth - MARGIN * 2;
+
+    // Cover
+    doc.setFillColor(255, 240, 225);
+    doc.rect(0, 0, pageWidth, doc.internal.pageSize.getHeight(), "F");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(12);
+    doc.setTextColor(200, 80, 30);
+    doc.text("ChefIA Pro", MARGIN, 80);
+
+    doc.setFontSize(32);
+    doc.setTextColor(30, 25, 20);
+    const titleLines = doc.splitTextToSize(recipe.title, contentWidth) as string[];
+    let y = 160;
+    titleLines.forEach((l) => { doc.text(l, MARGIN, y); y += 36; });
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(13);
+    doc.setTextColor(80, 70, 65);
+    if (recipe.summary.whatItIs) {
+      y += 8;
+      y = writeLines(doc, recipe.summary.whatItIs, y, contentWidth, 18);
+    }
+
+    y += 30;
+    doc.setFontSize(12);
+    doc.setTextColor(120, 100, 90);
+    doc.text(
+      `${recipe.summary.difficulty}  •  ${recipe.summary.estimatedTimeMinutes} min  •  ${recipe.servings} raciones  •  ${recipe.kcal} kcal`,
+      MARGIN,
+      y
+    );
+
+    // Recipe details page
+    doc.addPage();
+    y = MARGIN;
+    y = addHeading(doc, "Ingredientes", y, 18);
+    recipe.ingredients.forEach((ing) => {
+      const qty = ing.quantity ? `${ing.quantity} ${ing.unit}`.trim() : "";
+      const line = `• ${qty ? qty + " — " : ""}${ing.name}`;
+      y = writeLines(doc, line, y, contentWidth);
+      if (ing.substitutions?.length) {
+        doc.setTextColor(120, 100, 90);
+        y = writeLines(doc, `   Sustituciones: ${ing.substitutions.join(", ")}`, y, contentWidth, 14);
+        doc.setTextColor(40, 40, 40);
+      }
+    });
+
+    y += 10;
+    y = ensureSpace(doc, y, 60);
+    y = addHeading(doc, "Utensilios", y, 18);
+    recipe.tools.forEach((t) => {
+      y = writeLines(doc, `• ${t.name}${t.alternative ? ` (alt: ${t.alternative})` : ""}`, y, contentWidth);
+    });
+
+    y += 10;
+    y = ensureSpace(doc, y, 60);
+    y = addHeading(doc, "Preparación", y, 18);
+    recipe.steps.forEach((s, i) => {
+      y = ensureSpace(doc, y, 40);
+      doc.setFont("helvetica", "bold");
+      doc.text(`Paso ${i + 1}`, MARGIN, y);
+      doc.setFont("helvetica", "normal");
+      y += LINE;
+      y = writeLines(doc, s.text, y, contentWidth);
+      if (s.visualCue) {
+        doc.setTextColor(120, 100, 90);
+        y = writeLines(doc, `Señal visual: ${s.visualCue}`, y, contentWidth, 14);
+        doc.setTextColor(40, 40, 40);
+      }
+      if (s.timerSeconds > 0) {
+        doc.setTextColor(200, 80, 30);
+        y = writeLines(doc, `⏱  ${Math.round(s.timerSeconds / 60)} min`, y, contentWidth, 14);
+        doc.setTextColor(40, 40, 40);
+      }
+      y += 6;
+    });
+
+    if (recipe.keyPoints) {
+      y = ensureSpace(doc, y, 80);
+      y = addHeading(doc, "Puntos clave", y, 18);
+      const groups: [string, string[]][] = [
+        ["Técnicas críticas", recipe.keyPoints.criticalTechniques],
+        ["Errores comunes", recipe.keyPoints.commonMistakes],
+        ["Cómo saber que está listo", recipe.keyPoints.howToKnowItIsDone],
+      ];
+      groups.forEach(([label, arr]) => {
+        if (!arr?.length) return;
+        doc.setFont("helvetica", "bold");
+        y = ensureSpace(doc, y);
+        doc.text(label, MARGIN, y);
+        y += LINE;
+        doc.setFont("helvetica", "normal");
+        arr.forEach((it) => (y = writeLines(doc, `• ${it}`, y, contentWidth)));
+        y += 6;
+      });
+    }
+
+    if (recipe.variations?.length) {
+      y = ensureSpace(doc, y, 60);
+      y = addHeading(doc, "Variaciones", y, 18);
+      recipe.variations.forEach((v) => (y = writeLines(doc, `• ${v}`, y, contentWidth)));
+    }
+
+    return doc.output("blob");
+  },
+
+  async download(recipe: Recipe) {
+    const blob = await this.buildBlob(recipe);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    const safe = recipe.title.replace(/[^a-z0-9-_ ]/gi, "").trim() || "receta";
+    a.download = `${safe}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  },
+
+  async share(recipe: Recipe): Promise<boolean> {
+    const blob = await this.buildBlob(recipe);
+    const file = new File([blob], `${recipe.title}.pdf`, { type: "application/pdf" });
+    const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+    if (nav.canShare && nav.canShare({ files: [file] })) {
+      await nav.share({ files: [file], title: recipe.title, text: "Mi receta de ChefIA Pro" });
+      return true;
+    }
+    return false;
+  },
+};

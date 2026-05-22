@@ -1,0 +1,8 @@
+import { z } from "zod";
+import { recipeRequestSchema } from "@/models/recipeRequest";
+
+export const recipeGeneratorSchema = recipeRequestSchema.extend({
+  mainIngredient: z.string().min(2, "Indica un ingrediente principal"),
+});
+
+export type RecipeGeneratorForm = z.infer<typeof recipeGeneratorSchema>;

@@ -161,9 +161,9 @@ export const pdfService = {
   async share(recipe: Recipe): Promise<boolean> {
     const blob = await this.buildBlob(recipe);
     const file = new File([blob], `${recipe.title}.pdf`, { type: "application/pdf" });
-    // @ts-expect-error canShare optional
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      await navigator.share({ files: [file], title: recipe.title, text: "Mi receta de ChefIA Pro" });
+    const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+    if (nav.canShare && nav.canShare({ files: [file] })) {
+      await nav.share({ files: [file], title: recipe.title, text: "Mi receta de ChefIA Pro" });
       return true;
     }
     return false;

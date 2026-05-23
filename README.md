@@ -7,12 +7,42 @@ React 18 · TypeScript · Vite · Tailwind · shadcn/ui · React Router · TanSt
 
 ## Configuración
 
-1. `cp .env.example .env.local` y rellena las variables:
-   - `VITE_FIREBASE_*`: desde la consola de Firebase (Project Settings → SDK config).
-   - `VITE_GEMINI_API_KEY`: desde [Google AI Studio](https://aistudio.google.com/apikey).
-2. En Firebase: habilita Authentication (Email/Password) y crea una base Firestore.
-3. Despliega las reglas de `firestore.rules`.
-4. `bun install && bun run dev`.
+### Variables de entorno
+
+Crea un archivo `.env.local` en la raíz del proyecto (`cp .env.example .env.local`) y completa las siguientes variables:
+
+| Variable | Origen / Descripción |
+|----------|---------------------|
+| `VITE_FIREBASE_API_KEY` | Firebase Console → Configuración del proyecto → SDK de Firebase → `apiKey` |
+| `VITE_FIREBASE_AUTH_DOMAIN` | Firebase Console → Configuración del proyecto → SDK de Firebase → `authDomain` |
+| `VITE_FIREBASE_PROJECT_ID` | Firebase Console → Configuración del proyecto → SDK de Firebase → `projectId` |
+| `VITE_FIREBASE_STORAGE_BUCKET` | Firebase Console → Configuración del proyecto → SDK de Firebase → `storageBucket` |
+| `VITE_FIREBASE_MESSAGING_SENDER_ID` | Firebase Console → Configuración del proyecto → SDK de Firebase → `messagingSenderId` |
+| `VITE_FIREBASE_APP_ID` | Firebase Console → Configuración del proyecto → SDK de Firebase → `appId` |
+| `VITE_GEMINI_API_KEY` | [Google AI Studio](https://aistudio.google.com/apikey) → Crear clave de API → Copiar |
+
+#### Ejemplo de `.env.local`
+
+```env
+VITE_FIREBASE_API_KEY=AIzaSyXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+VITE_FIREBASE_AUTH_DOMAIN=chefia-pro.firebaseapp.com
+VITE_FIREBASE_PROJECT_ID=chefia-pro
+VITE_FIREBASE_STORAGE_BUCKET=chefia-pro.appspot.com
+VITE_FIREBASE_MESSAGING_SENDER_ID=123456789012
+VITE_FIREBASE_APP_ID=1:123456789012:web:abcdef1234567890abcdef
+VITE_GEMINI_API_KEY=AIzaSyYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYY
+```
+
+> **Nota:** No compartas ni subas `.env.local` al repositorio. Está excluido por `.gitignore`.
+
+### Pasos de Firebase
+
+1. Crea un proyecto en [Firebase Console](https://console.firebase.google.com/).
+2. Registra una app web y copia las credenciales del SDK al `.env.local`.
+3. Activa **Authentication** → Método **Email/Password**.
+4. Crea una base de datos **Firestore** en modo producción.
+5. Ve a **Reglas** de Firestore y pega el contenido de `firestore.rules`.
+6. Ejecuta `bun install && bun run dev`.
 
 ## Seguridad de API keys
 La clave Gemini va embebida en el bundle cliente (MVP). Para producción:

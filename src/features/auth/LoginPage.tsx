@@ -11,8 +11,6 @@ import { toast } from "sonner";
 import { authRepository } from "@/repositories/authRepository";
 import { friendlyAuthError } from "@/core/errors";
 import { APP_NAME } from "@/core/constants";
-import { firebaseReady } from "@/core/firebase";
-import { ConfigMissingNotice } from "@/components/ConfigMissingNotice";
 
 const schema = z.object({
   email: z.string().email("Email no válido"),
@@ -29,8 +27,6 @@ export default function LoginPage() {
 
   const form = useForm<Form>({ resolver: zodResolver(schema), defaultValues: { email: "", password: "" } });
 
-  if (!firebaseReady) return <ConfigMissingNotice />;
-
   const onSubmit = async (data: Form) => {
     setLoading(true);
     try {
@@ -38,8 +34,7 @@ export default function LoginPage() {
       toast.success("¡Bienvenido de vuelta!");
       navigate(from, { replace: true });
     } catch (e) {
-      const code = (e as { code?: string })?.code;
-      toast.error(friendlyAuthError(code));
+      toast.error(friendlyAuthError((e as { code?: string; message?: string })?.code ?? (e as Error)?.message));
     } finally {
       setLoading(false);
     }

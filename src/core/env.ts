@@ -1,27 +1,6 @@
-const required = [
-  "VITE_FIREBASE_API_KEY",
-  "VITE_FIREBASE_AUTH_DOMAIN",
-  "VITE_FIREBASE_PROJECT_ID",
-  "VITE_FIREBASE_STORAGE_BUCKET",
-  "VITE_FIREBASE_MESSAGING_SENDER_ID",
-  "VITE_FIREBASE_APP_ID",
-  "VITE_GEMINI_API_KEY",
-] as const;
-
 export const env = {
-  firebase: {
-    apiKey: import.meta.env.VITE_FIREBASE_API_KEY ?? "",
-    authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN ?? "",
-    projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID ?? "",
-    storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET ?? "",
-    messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID ?? "",
-    appId: import.meta.env.VITE_FIREBASE_APP_ID ?? "",
-  },
-  geminiApiKey: import.meta.env.VITE_GEMINI_API_KEY ?? "",
+  supabaseUrl: import.meta.env.VITE_SUPABASE_URL ?? "",
+  supabaseAnonKey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? "",
 };
 
-export function getMissingEnv(): string[] {
-  return required.filter((k) => !import.meta.env[k]);
-}
-
-export const isConfigured = getMissingEnv().length === 0;
+export const isConfigured = !!(env.supabaseUrl && env.supabaseAnonKey);

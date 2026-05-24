@@ -1,79 +1,63 @@
-import {
-  addDoc,
-  collection,
-  deleteDoc,
-  doc,
-  getDoc,
-  getDocs,
-  orderBy,
-  query,
-  serverTimestamp,
-  setDoc,
-  Timestamp,
-} from "firebase/firestore";
-import { getFirebase } from "@/core/firebase";
+import { supabase } from "@/integrations/supabase/client";
 import type { Recipe } from "@/models/recipe";
+import type { Json } from "@/integrations/supabase/types";
 
-function userRecipesCol(uid: string) {
-  const { db } = getFirebase();
-  return collection(db, "users", uid, "recipes");
-}
-
-function toTs(v: unknown): number | undefined {
-  if (!v) return undefined;
-  if (v instanceof Timestamp) return v.toMillis();
-  if (typeof v === "number") return v;
-  return undefined;
+function rowToRecipe(row: { id: string; data: unknown; created_at: string; updated_at: string }): Recipe {
+  const r = (row.data ?? {}) as Recipe;
+  return {
+    ...r,
+    id: row.id,
+    createdAt: new Date(row.created_at).getTime(),
+    updatedAt: new Date(row.updated_at).getTime(),
+  };
 }
 
 export const firestoreService = {
   async saveRecipe(uid: string, recipe: Recipe): Promise<string> {
     const payload = {
-      ...recipe,
-      titleLower: recipe.title.toLowerCase(),
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-      estimatedTimeMinutes: recipe.summary.estimatedTimeMinutes,
+      user_id: uid,
+      title: recipe.title,
+      data: recipe as unknown as Json,
     };
     if (recipe.id) {
-      const ref = doc(getFirebase().db, "users", uid, "recipes", recipe.id);
-      await setDoc(ref, payload, { merge: true });
-      return recipe.id;
+      const { data, error } = await supabase
+        .from("recipes")
+        .update(payload)
+        .eq("id", recipe.id)
+        .eq("user_id", uid)
+        .select("id")
+        .single();
+      if (error) throw error;
+      return data.id;
     }
-    const ref = await addDoc(userRecipesCol(uid), payload);
-    return ref.id;
+    const { data, error } = await supabase.from("recipes").insert(payload).select("id").single();
+    if (error) throw error;
+    return data.id;
   },
 
   async listRecipes(uid: string): Promise<Recipe[]> {
-    const q = query(userRecipesCol(uid), orderBy("createdAt", "desc"));
-    const snap = await getDocs(q);
-    return snap.docs.map((d) => {
-      const data = d.data() as Record<string, unknown>;
-      return {
-        ...(data as unknown as Recipe),
-        id: d.id,
-        createdAt: toTs(data.createdAt),
-        updatedAt: toTs(data.updatedAt),
-      } as Recipe;
-    });
+    const { data, error } = await supabase
+      .from("recipes")
+      .select("id, data, created_at, updated_at")
+      .eq("user_id", uid)
+      .order("created_at", { ascending: false });
+    if (error) throw error;
+    return (data ?? []).map(rowToRecipe);
   },
 
   async getRecipe(uid: string, recipeId: string): Promise<Recipe | null> {
-    const { db } = getFirebase();
-    const ref = doc(db, "users", uid, "recipes", recipeId);
-    const snap = await getDoc(ref);
-    if (!snap.exists()) return null;
-    const data = snap.data() as Record<string, unknown>;
-    return {
-      ...(data as unknown as Recipe),
-      id: snap.id,
-      createdAt: toTs(data.createdAt),
-      updatedAt: toTs(data.updatedAt),
-    } as Recipe;
+    const { data, error } = await supabase
+      .from("recipes")
+      .select("id, data, created_at, updated_at")
+      .eq("id", recipeId)
+      .eq("user_id", uid)
+      .maybeSingle();
+    if (error) throw error;
+    return data ? rowToRecipe(data) : null;
   },
 
   async deleteRecipe(uid: string, recipeId: string): Promise<void> {
-    const { db } = getFirebase();
-    await deleteDoc(doc(db, "users", uid, "recipes", recipeId));
+    const { error } = await supabase.from("recipes").delete().eq("id", recipeId).eq("user_id", uid);
+    if (error) throw error;
   },
 };

@@ -12,14 +12,13 @@ export function toAppError(err: unknown, fallback = "Algo ha salido mal"): AppEr
 }
 
 export function friendlyAuthError(code?: string): string {
-  switch (code) {
-    case "auth/invalid-email": return "Email no válido.";
-    case "auth/email-already-in-use": return "Este email ya está registrado.";
-    case "auth/weak-password": return "La contraseña debe tener al menos 6 caracteres.";
-    case "auth/wrong-password":
-    case "auth/invalid-credential": return "Email o contraseña incorrectos.";
-    case "auth/user-not-found": return "No existe una cuenta con ese email.";
-    case "auth/too-many-requests": return "Demasiados intentos. Inténtalo más tarde.";
-    default: return "Error de autenticación. Inténtalo de nuevo.";
-  }
+  const c = (code ?? "").toLowerCase();
+  if (c.includes("invalid login") || c.includes("invalid_credentials")) return "Email o contraseña incorrectos.";
+  if (c.includes("user already registered") || c.includes("already registered")) return "Este email ya está registrado.";
+  if (c.includes("password") && c.includes("short")) return "La contraseña debe tener al menos 6 caracteres.";
+  if (c.includes("weak_password") || c.includes("pwned")) return "Contraseña demasiado débil o comprometida. Usa otra.";
+  if (c.includes("invalid email")) return "Email no válido.";
+  if (c.includes("rate limit") || c.includes("too many")) return "Demasiados intentos. Inténtalo más tarde.";
+  if (c.includes("email not confirmed")) return "Confirma tu email antes de entrar.";
+  return code ? `Error de autenticación: ${code}` : "Error de autenticación. Inténtalo de nuevo.";
 }

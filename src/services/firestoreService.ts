@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Recipe } from "@/models/recipe";
+import type { Json } from "@/integrations/supabase/types";
 
 function rowToRecipe(row: { id: string; data: unknown; created_at: string; updated_at: string }): Recipe {
   const r = (row.data ?? {}) as Recipe;
@@ -16,7 +17,7 @@ export const firestoreService = {
     const payload = {
       user_id: uid,
       title: recipe.title,
-      data: recipe as unknown as Record<string, unknown>,
+      data: recipe as unknown as Json,
     };
     if (recipe.id) {
       const { data, error } = await supabase

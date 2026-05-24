@@ -1,0 +1,49 @@
+import { supabase } from "@/integrations/supabase/client";
+import type { AppUser } from "@/models/appUser";
+
+type SbUser = { id: string; email?: string | null; user_metadata?: Record<string, unknown> } | null | undefined;
+
+function toAppUser(u: SbUser): AppUser | null {
+  if (!u) return null;
+  const displayName = (u.user_metadata?.display_name as string | undefined) ?? null;
+  return { uid: u.id, email: u.email ?? null, displayName };
+}
+
+export const authService = {
+  async current(): Promise<AppUser | null> {
+    const { data } = await supabase.auth.getUser();
+    return toAppUser(data.user as SbUser);
+  },
+
+  subscribe(cb: (u: AppUser | null) => void) {
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      cb(toAppUser(session?.user as SbUser));
+    });
+    supabase.auth.getSession().then(({ data }) => cb(toAppUser(data.session?.user as SbUser)));
+    return () => sub.subscription.unsubscribe();
+  },
+
+  async login(email: string, password: string): Promise<AppUser> {
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) throw Object.assign(new Error(error.message), { code: error.message });
+    return toAppUser(data.user as SbUser)!;
+  },
+
+  async register(email: string, password: string, displayName: string): Promise<AppUser> {
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        emailRedirectTo: `${window.location.origin}/`,
+        data: { display_name: displayName },
+      },
+    });
+    if (error) throw Object.assign(new Error(error.message), { code: error.message });
+    return toAppUser(data.user as SbUser)!;
+  },
+
+  async logout() {
+    const { error } = await supabase.auth.signOut();
+    if (error) throw error;
+  },
+};

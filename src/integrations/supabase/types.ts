@@ -14,12 +14,44 @@ export type Database = {
   }
   public: {
     Tables: {
+      meal_plans: {
+        Row: {
+          created_at: string
+          data: Json
+          id: string
+          updated_at: string
+          user_id: string
+          week_start: string
+        }
+        Insert: {
+          created_at?: string
+          data?: Json
+          id?: string
+          updated_at?: string
+          user_id: string
+          week_start: string
+        }
+        Update: {
+          created_at?: string
+          data?: Json
+          id?: string
+          updated_at?: string
+          user_id?: string
+          week_start?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           created_at: string
           display_name: string | null
           email: string | null
           id: string
+          is_creator: boolean
+          plan: string
+          stripe_customer_id: string | null
+          stripe_subscription_id: string | null
+          subscription_status: string
           updated_at: string
         }
         Insert: {
@@ -27,6 +59,11 @@ export type Database = {
           display_name?: string | null
           email?: string | null
           id: string
+          is_creator?: boolean
+          plan?: string
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
+          subscription_status?: string
           updated_at?: string
         }
         Update: {
@@ -34,6 +71,11 @@ export type Database = {
           display_name?: string | null
           email?: string | null
           id?: string
+          is_creator?: boolean
+          plan?: string
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
+          subscription_status?: string
           updated_at?: string
         }
         Relationships: []
@@ -60,6 +102,36 @@ export type Database = {
           data?: Json
           id?: string
           title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      usage_limits: {
+        Row: {
+          created_at: string
+          date: string
+          fridge_feature_used: boolean
+          id: string
+          recipes_generated_today: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          date?: string
+          fridge_feature_used?: boolean
+          id?: string
+          recipes_generated_today?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          date?: string
+          fridge_feature_used?: boolean
+          id?: string
+          recipes_generated_today?: number
           updated_at?: string
           user_id?: string
         }

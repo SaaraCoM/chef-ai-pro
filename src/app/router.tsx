@@ -8,10 +8,13 @@ import NotFound from "@/pages/NotFound";
 const HomePage = lazy(() => import("@/pages/HomePage"));
 const LoginPage = lazy(() => import("@/features/auth/LoginPage"));
 const RegisterPage = lazy(() => import("@/features/auth/RegisterPage"));
+const ForgotPasswordPage = lazy(() => import("@/features/auth/ForgotPasswordPage"));
+const ResetPasswordPage = lazy(() => import("@/features/auth/ResetPasswordPage"));
 const RecipeGeneratorPage = lazy(() => import("@/features/recipe-generator/RecipeGeneratorPage"));
 const RecipeViewPage = lazy(() => import("@/features/recipe-view/RecipeViewPage"));
 const CookModePage = lazy(() => import("@/features/cook-mode/CookModePage"));
 const SavedRecipesPage = lazy(() => import("@/features/saved-recipes/SavedRecipesPage"));
+const PricingPage = lazy(() => import("@/features/pricing/PricingPage"));
 
 export function AppRouter() {
   return (
@@ -19,6 +22,8 @@ export function AppRouter() {
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route element={<ProtectedRoute><AppShell /></ProtectedRoute>}>
           <Route path="/" element={<HomePage />} />
           <Route path="/generate" element={<RecipeGeneratorPage />} />
@@ -26,6 +31,7 @@ export function AppRouter() {
           <Route path="/recipe/:id" element={<RecipeViewPage />} />
           <Route path="/cook" element={<CookModePage />} />
           <Route path="/saved" element={<SavedRecipesPage />} />
+          <Route path="/pricing" element={<PricingPage />} />
         </Route>
         <Route path="/404" element={<NotFound />} />
         <Route path="*" element={<Navigate to="/404" replace />} />

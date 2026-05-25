@@ -66,6 +66,9 @@ export default function LoginPage() {
             {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
             Entrar
           </Button>
+          <p className="text-center text-sm">
+            <Link to="/forgot-password" className="font-medium text-primary hover:underline">He olvidado mi contraseña</Link>
+          </p>
           <p className="text-center text-sm text-muted-foreground">
             ¿No tienes cuenta? <Link to="/register" className="font-medium text-primary hover:underline">Regístrate</Link>
           </p>

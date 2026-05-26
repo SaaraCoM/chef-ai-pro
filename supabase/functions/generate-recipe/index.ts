@@ -15,10 +15,11 @@ const SCHEMA_HINT = `Responde solo con JSON con este esquema:
   "servings": 0,
   "ingredients": [ { "name": "", "quantity": 0, "unit": "", "substitutions": [""] } ],
   "tools": [ { "name": "", "alternative": "" } ],
-  "steps": [ { "text": "", "timeMinutes": 0, "visualCue": "", "timerSeconds": 0 } ],
+  "steps": [ { "text": "", "timeMinutes": 0, "visualCue": "", "timerSeconds": 0, "stepIngredients": ["nombre exacto del ingrediente con cantidad y unidad"] } ],
   "keyPoints": { "criticalTechniques": [""], "commonMistakes": [""], "howToKnowItIsDone": [""] },
   "variations": [""]
-}`;
+}
+IMPORTANTE: para cada paso, "stepIngredients" debe listar los ingredientes EXACTOS que se usan en ese paso, indicando cantidades y unidades reutilizando los del array "ingredients". Si un paso no usa ingredientes (ej. precalentar horno), devuelve [].`;
 
 function buildUserPrompt(req: {
   mainIngredient: string;
@@ -26,13 +27,24 @@ function buildUserPrompt(req: {
   servings: number;
   availableTools?: string[];
   dietaryRestrictions?: string[];
+  availableIngredients?: string[];
+  mode?: "classic" | "fridge";
 }) {
+  const mode = req.mode ?? "classic";
+  const fridgeLine =
+    mode === "fridge"
+      ? `MODO NEVERA: inventa una receta usando PREFERENTEMENTE estos ingredientes disponibles en la nevera/despensa: ${(req.availableIngredients ?? []).join(", ") || "(ninguno)"}. Puedes añadir condimentos básicos (sal, pimienta, aceite, agua) si hacen falta. No inventes ingredientes ausentes salvo condimentos básicos.`
+      : "";
+  const mainLine = req.mainIngredient
+    ? `ingredientePrincipal=${req.mainIngredient}`
+    : `ingredientePrincipal=(libre, elige tú uno coherente con el plato deseado o los ingredientes disponibles)`;
   return `Datos del usuario:
-ingredientePrincipal=${req.mainIngredient}
+${mainLine}
 platoDeseado=${req.desiredDish || "(libre)"}
 raciones=${req.servings}
 utensiliosDisponibles=${(req.availableTools ?? []).join(", ") || "(no especificado)"}
 restricciones=${(req.dietaryRestrictions ?? []).join(", ") || "(ninguna)"}
+${fridgeLine}
 
 ${SCHEMA_HINT}`;
 }
@@ -74,8 +86,12 @@ Deno.serve(async (req) => {
     }
 
     const body = await req.json();
-    if (!body?.mainIngredient || typeof body.mainIngredient !== "string") {
-      return new Response(JSON.stringify({ error: "mainIngredient requerido" }), {
+    const mode = body?.mode === "fridge" ? "fridge" : "classic";
+    const hasMain = typeof body?.mainIngredient === "string" && body.mainIngredient.trim().length > 0;
+    const hasFridge = Array.isArray(body?.availableIngredients) && body.availableIngredients.length > 0;
+    const hasDish = typeof body?.desiredDish === "string" && body.desiredDish.trim().length > 0;
+    if (!hasMain && !hasDish && !(mode === "fridge" && hasFridge)) {
+      return new Response(JSON.stringify({ error: "Indica al menos un ingrediente, un plato deseado, o ingredientes de la nevera." }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });

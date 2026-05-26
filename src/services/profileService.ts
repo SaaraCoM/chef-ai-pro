@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
-import type { UserProfile, UserPlan, SubscriptionStatus } from "@/models/appUser";
+import type { UserProfile, UserPlan, SubscriptionStatus, UserPreferences } from "@/models/appUser";
+import { emptyPreferences } from "@/models/appUser";
 
 type ProfileRow = {
   id: string;
@@ -10,7 +11,19 @@ type ProfileRow = {
   subscription_status: string;
   stripe_customer_id: string | null;
   stripe_subscription_id: string | null;
+  preferences: unknown;
 };
+
+function normalizePreferences(raw: unknown): UserPreferences {
+  const base = emptyPreferences();
+  if (!raw || typeof raw !== "object") return base;
+  const p = raw as Partial<UserPreferences>;
+  return {
+    tools: Array.isArray(p.tools) ? p.tools.filter((x) => typeof x === "string") : [],
+    intolerances: Array.isArray(p.intolerances) ? p.intolerances.filter((x) => typeof x === "string") : [],
+    dietPresets: Array.isArray(p.dietPresets) ? p.dietPresets.filter((x) => typeof x === "string") : [],
+  };
+}
 
 function rowToProfile(r: ProfileRow): UserProfile {
   return {
@@ -22,14 +35,18 @@ function rowToProfile(r: ProfileRow): UserProfile {
     subscriptionStatus: (r.subscription_status as SubscriptionStatus) ?? "none",
     stripeCustomerId: r.stripe_customer_id,
     stripeSubscriptionId: r.stripe_subscription_id,
+    preferences: normalizePreferences(r.preferences),
   };
 }
+
+const SELECT_COLS =
+  "id, email, display_name, plan, is_creator, subscription_status, stripe_customer_id, stripe_subscription_id, preferences";
 
 export const profileService = {
   async get(uid: string): Promise<UserProfile | null> {
     const { data, error } = await supabase
       .from("profiles")
-      .select("id, email, display_name, plan, is_creator, subscription_status, stripe_customer_id, stripe_subscription_id")
+      .select(SELECT_COLS)
       .eq("id", uid)
       .maybeSingle();
     if (error) throw error;
@@ -41,7 +58,18 @@ export const profileService = {
       .from("profiles")
       .update({ display_name: displayName })
       .eq("id", uid)
-      .select("id, email, display_name, plan, is_creator, subscription_status, stripe_customer_id, stripe_subscription_id")
+      .select(SELECT_COLS)
+      .maybeSingle();
+    if (error) throw error;
+    return data ? rowToProfile(data as ProfileRow) : null;
+  },
+
+  async updatePreferences(uid: string, preferences: UserPreferences): Promise<UserProfile | null> {
+    const { data, error } = await supabase
+      .from("profiles")
+      .update({ preferences: preferences as unknown as Record<string, unknown> })
+      .eq("id", uid)
+      .select(SELECT_COLS)
       .maybeSingle();
     if (error) throw error;
     return data ? rowToProfile(data as ProfileRow) : null;
@@ -53,7 +81,7 @@ export const profileService = {
       .from("profiles")
       .update({ plan: "premium", subscription_status: "active" })
       .eq("id", uid)
-      .select("id, email, display_name, plan, is_creator, subscription_status, stripe_customer_id, stripe_subscription_id")
+      .select(SELECT_COLS)
       .maybeSingle();
     if (error) throw error;
     return data ? rowToProfile(data as ProfileRow) : null;

@@ -8,6 +8,18 @@ export interface AppUser {
   createdAt?: number;
 }
 
+export interface UserPreferences {
+  tools: string[];
+  intolerances: string[];
+  dietPresets: string[];
+}
+
+export const emptyPreferences = (): UserPreferences => ({
+  tools: [],
+  intolerances: [],
+  dietPresets: [],
+});
+
 export interface UserProfile {
   id: string;
   email: string | null;
@@ -17,6 +29,7 @@ export interface UserProfile {
   subscriptionStatus: SubscriptionStatus;
   stripeCustomerId: string | null;
   stripeSubscriptionId: string | null;
+  preferences: UserPreferences;
 }
 
 export const isPremium = (p: UserProfile | null | undefined) =>

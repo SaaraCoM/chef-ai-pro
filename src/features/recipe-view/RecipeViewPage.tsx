@@ -16,6 +16,8 @@ import { ServingAdjuster } from "./ServingAdjuster";
 import { IngredientEditor } from "./IngredientEditor";
 import { ToolEditor } from "./ToolEditor";
 import { PdfExportButton } from "@/features/pdf-export/PdfExportButton";
+import { PremiumModal } from "@/features/freemium/PremiumModal";
+import { useUsageLimits, useInvalidateUsage } from "@/features/freemium/useUsageLimits";
 
 export default function RecipeViewPage() {
   const { id } = useParams();
@@ -25,6 +27,9 @@ export default function RecipeViewPage() {
   const user = useAuthStore((s) => s.user);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const usage = useUsageLimits();
+  const invalidateUsage = useInvalidateUsage();
+  const [premiumOpen, setPremiumOpen] = useState(false);
 
   useEffect(() => {
     if (id && user && (!recipe || recipe.id !== id)) {
@@ -49,10 +54,16 @@ export default function RecipeViewPage() {
 
   const handleSave = async () => {
     if (!user) return;
+    // Only block when saving a NEW recipe (no id) and free limit reached
+    if (!recipe.id && !usage.canSave) {
+      setPremiumOpen(true);
+      return;
+    }
     setSaving(true);
     try {
       const id = await recipeRepository.save(user.uid, recipe);
       setRecipe({ ...recipe, id });
+      invalidateUsage();
       toast.success("Receta guardada");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "No se pudo guardar");
@@ -138,6 +149,13 @@ export default function RecipeViewPage() {
           </ul>
         </SectionCard>
       )}
+
+      <PremiumModal
+        open={premiumOpen}
+        onOpenChange={setPremiumOpen}
+        title="Has alcanzado el límite de recetas guardadas"
+        description={`Los usuarios gratuitos pueden guardar hasta ${usage.savedLimit} recetas. Hazte Premium para guardar sin límites.`}
+      />
     </div>
   );
 }

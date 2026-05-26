@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -16,11 +17,20 @@ import { useRecipeGenerator } from "./useRecipeGenerator";
 import { useRecipeStore } from "../recipe-view/recipeStore";
 import { COMMON_TOOLS, DIETARY_PRESETS } from "@/core/constants";
 import { cn } from "@/lib/utils";
+import { UsageStatusCard } from "@/features/freemium/UsageStatusCard";
+import { PremiumModal } from "@/features/freemium/PremiumModal";
+import { useUsageLimits, useInvalidateUsage } from "@/features/freemium/useUsageLimits";
+import { useAuthStore } from "@/features/auth/authStore";
+import { usageService } from "@/services/usageService";
 
 export default function RecipeGeneratorPage() {
   const navigate = useNavigate();
   const setRecipe = useRecipeStore((s) => s.setRecipe);
   const generator = useRecipeGenerator();
+  const usage = useUsageLimits();
+  const invalidateUsage = useInvalidateUsage();
+  const user = useAuthStore((s) => s.user);
+  const [premiumOpen, setPremiumOpen] = useState(false);
 
   const form = useForm<RecipeGeneratorForm>({
     resolver: zodResolver(recipeGeneratorSchema),
@@ -40,8 +50,16 @@ export default function RecipeGeneratorPage() {
 
   const onSubmit = async (raw: RecipeGeneratorForm) => {
     const data = recipeGeneratorSchema.parse(raw) as RecipeGeneratorParsed;
+    if (!usage.canGenerate) {
+      setPremiumOpen(true);
+      return;
+    }
     try {
       const recipe = await generator.mutateAsync(data);
+      if (user && !usage.isPremium) {
+        try { await usageService.incrementRecipes(user.uid); } catch (e) { console.error(e); }
+        invalidateUsage();
+      }
       setRecipe(recipe);
       toast.success("¡Receta generada!");
       navigate("/recipe");
@@ -56,6 +74,10 @@ export default function RecipeGeneratorPage() {
         title="Generar receta con IA"
         subtitle="Cuéntale a tu chef qué quieres cocinar y la IA hará el resto"
       />
+
+      <div className="mb-6">
+        <UsageStatusCard />
+      </div>
 
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
         <SectionCard title="¿Qué quieres cocinar?" icon={<Sparkles className="h-5 w-5" />}>
@@ -153,7 +175,7 @@ export default function RecipeGeneratorPage() {
         </SectionCard>
 
         <div className="flex justify-end">
-          <PremiumButton type="submit" size="lg" disabled={generator.isPending} className="min-w-[200px]">
+          <PremiumButton type="submit" size="lg" disabled={generator.isPending || usage.loading} className="min-w-[200px]">
             {generator.isPending ? (
               <>
                 <Loader2 className="mr-2 h-5 w-5 animate-spin" /> Cocinando con IA...
@@ -169,6 +191,12 @@ export default function RecipeGeneratorPage() {
         {/* Hide textarea helper noop to silence unused import */}
         <Textarea className="hidden" />
       </form>
+      <PremiumModal
+        open={premiumOpen}
+        onOpenChange={setPremiumOpen}
+        title="Has alcanzado el límite diario gratuito"
+        description={`Como usuario gratuito puedes generar ${usage.recipesLimit} recetas al día. Hazte Premium para generar sin límites.`}
+      />
     </div>
   );
 }

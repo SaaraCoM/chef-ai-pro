@@ -1,6 +1,12 @@
 export const APP_NAME = "ChefIA Pro";
 export const APP_TAGLINE = "Recetas inteligentes con IA";
 
+/** Freemium limits applied to users on the "free" plan. */
+export const FREE_LIMITS = {
+  dailyRecipes: 5,
+  savedRecipes: 5,
+} as const;
+
 export const DIETARY_PRESETS = [
   "Sin gluten",
   "Sin lactosa",

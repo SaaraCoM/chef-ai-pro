@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -30,6 +30,7 @@ export default function RecipeGeneratorPage() {
   const usage = useUsageLimits();
   const invalidateUsage = useInvalidateUsage();
   const user = useAuthStore((s) => s.user);
+  const profile = useAuthStore((s) => s.profile);
   const [premiumOpen, setPremiumOpen] = useState(false);
 
   const form = useForm<RecipeGeneratorForm>({
@@ -40,8 +41,28 @@ export default function RecipeGeneratorPage() {
       servings: 2,
       availableTools: [],
       dietaryRestrictions: [],
+      availableIngredients: [],
+      mode: "classic",
     },
   });
+
+  // Prefill tools + dietary restrictions from the user's saved profile preferences once available
+  useEffect(() => {
+    if (!profile) return;
+    const prefs = profile.preferences;
+    const currentTools = form.getValues("availableTools") ?? [];
+    const currentDiet = form.getValues("dietaryRestrictions") ?? [];
+    if (currentTools.length === 0 && prefs.tools.length > 0) {
+      form.setValue("availableTools", prefs.tools);
+    }
+    if (currentDiet.length === 0) {
+      const merged = [
+        ...prefs.dietPresets,
+        ...prefs.intolerances.map((i) => `Sin ${i.toLowerCase()}`),
+      ];
+      if (merged.length > 0) form.setValue("dietaryRestrictions", merged);
+    }
+  }, [profile, form]);
 
   const toggleArray = (field: "availableTools" | "dietaryRestrictions", value: string) => {
     const cur = form.getValues(field) ?? [];
@@ -50,6 +71,10 @@ export default function RecipeGeneratorPage() {
 
   const onSubmit = async (raw: RecipeGeneratorForm) => {
     const data = recipeGeneratorSchema.parse(raw) as RecipeGeneratorParsed;
+    if (!data.mainIngredient.trim() && !data.desiredDish.trim()) {
+      toast.error("Indica al menos un ingrediente principal o un plato deseado.");
+      return;
+    }
     if (!usage.canGenerate) {
       setPremiumOpen(true);
       return;
@@ -83,17 +108,15 @@ export default function RecipeGeneratorPage() {
         <SectionCard title="¿Qué quieres cocinar?" icon={<Sparkles className="h-5 w-5" />}>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="mainIngredient">Ingrediente principal *</Label>
+              <Label htmlFor="mainIngredient">Ingrediente principal (opcional)</Label>
               <Input id="mainIngredient" placeholder="Pollo, lentejas, salmón..." {...form.register("mainIngredient")} />
-              {form.formState.errors.mainIngredient && (
-                <p className="text-sm text-destructive">{form.formState.errors.mainIngredient.message}</p>
-              )}
             </div>
             <div className="space-y-2">
               <Label htmlFor="desiredDish">Plato deseado (opcional)</Label>
               <Input id="desiredDish" placeholder="Curry, ensalada, guiso..." {...form.register("desiredDish")} />
             </div>
           </div>
+          <p className="mt-2 text-xs text-muted-foreground">Rellena al menos uno de los dos campos.</p>
 
           <div className="mt-4 space-y-2">
             <Label>Raciones</Label>

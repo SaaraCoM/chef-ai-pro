@@ -42,6 +42,16 @@ export default function CookModePage() {
         >
           <div className="mb-6 inline-flex h-12 w-12 items-center justify-center rounded-2xl gradient-primary text-xl font-bold text-primary-foreground shadow-elegant">{idx + 1}</div>
           <p className="mb-6 text-2xl leading-relaxed">{step.text}</p>
+          {step.stepIngredients && step.stepIngredients.length > 0 && (
+            <div className="mb-6 rounded-2xl border border-border bg-card/60 p-4">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Ingredientes de este paso</p>
+              <ul className="space-y-1 text-base">
+                {step.stepIngredients.map((it, i) => (
+                  <li key={i} className="flex gap-2"><span className="text-primary">•</span>{it}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           {step.visualCue && <p className="mb-6 text-muted-foreground">👁 {step.visualCue}</p>}
           {step.timerSeconds > 0 && (
             <div className="mb-2"><TimerControls seconds={step.timerSeconds} /></div>

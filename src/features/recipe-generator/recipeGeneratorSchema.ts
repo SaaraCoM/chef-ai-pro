@@ -1,9 +1,7 @@
-import { z } from "zod";
 import { recipeRequestSchema } from "@/models/recipeRequest";
 
-export const recipeGeneratorSchema = recipeRequestSchema.extend({
-  mainIngredient: z.string().min(2, "Indica un ingrediente principal"),
-});
+/** Classic generator form: keeps all fields optional-friendly; main ingredient is OPTIONAL. */
+export const recipeGeneratorSchema = recipeRequestSchema;
 
 export type RecipeGeneratorForm = z.input<typeof recipeGeneratorSchema>;
 export type RecipeGeneratorParsed = z.output<typeof recipeGeneratorSchema>;

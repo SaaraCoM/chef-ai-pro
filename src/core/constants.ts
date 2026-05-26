@@ -16,6 +16,18 @@ export const DIETARY_PRESETS = [
   "Bajo en sodio",
   "Bajo en azúcar",
   "Keto",
+  "Sin huevo",
+  "Sin soja",
+  "Sin marisco",
+  "Sin pescado",
+  "Sin cerdo",
+  "Sin alcohol",
+  "Halal",
+  "Kosher",
+  "Paleo",
+  "Mediterránea",
+  "Bajo en carbohidratos",
+  "Sin picante",
 ] as const;
 
 export const COMMON_TOOLS = [
@@ -32,3 +44,6 @@ export const COMMON_TOOLS = [
   "Báscula",
   "Air fryer",
 ] as const;
+
+export type DietaryPreset = typeof DIETARY_PRESETS[number];
+export type KitchenToolName = typeof COMMON_TOOLS[number];

@@ -5,6 +5,7 @@ export const recipeStepSchema = z.object({
   timeMinutes: z.number().nonnegative().default(0),
   visualCue: z.string().default(""),
   timerSeconds: z.number().nonnegative().default(0),
+  stepIngredients: z.array(z.string()).default([]),
 });
 
 export type RecipeStep = z.infer<typeof recipeStepSchema>;

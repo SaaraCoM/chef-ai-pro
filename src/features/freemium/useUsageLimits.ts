@@ -1,0 +1,64 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useAuthStore } from "@/features/auth/authStore";
+import { usageService } from "@/services/usageService";
+import { FREE_LIMITS } from "@/core/constants";
+
+export interface UsageSummary {
+  isPremium: boolean;
+  recipesToday: number;
+  recipesLimit: number;
+  recipesRemaining: number;
+  savedCount: number;
+  savedLimit: number;
+  savedRemaining: number;
+  canGenerate: boolean;
+  canSave: boolean;
+  loading: boolean;
+}
+
+export function useUsageLimits(): UsageSummary {
+  const user = useAuthStore((s) => s.user);
+  const isPremium = useAuthStore((s) => s.isPremium);
+
+  const todayQ = useQuery({
+    queryKey: ["usage", "today", user?.uid],
+    queryFn: () => usageService.getToday(user!.uid),
+    enabled: !!user && !isPremium,
+    staleTime: 30_000,
+  });
+
+  const savedQ = useQuery({
+    queryKey: ["usage", "saved-count", user?.uid],
+    queryFn: () => usageService.countSavedRecipes(user!.uid),
+    enabled: !!user && !isPremium,
+    staleTime: 30_000,
+  });
+
+  const recipesToday = todayQ.data?.recipesGeneratedToday ?? 0;
+  const savedCount = savedQ.data ?? 0;
+  const recipesLimit = FREE_LIMITS.dailyRecipes;
+  const savedLimit = FREE_LIMITS.savedRecipes;
+
+  return {
+    isPremium,
+    recipesToday,
+    recipesLimit,
+    recipesRemaining: Math.max(0, recipesLimit - recipesToday),
+    savedCount,
+    savedLimit,
+    savedRemaining: Math.max(0, savedLimit - savedCount),
+    canGenerate: isPremium || recipesToday < recipesLimit,
+    canSave: isPremium || savedCount < savedLimit,
+    loading: !isPremium && (todayQ.isLoading || savedQ.isLoading),
+  };
+}
+
+export function useInvalidateUsage() {
+  const qc = useQueryClient();
+  const user = useAuthStore((s) => s.user);
+  return () => {
+    if (!user) return;
+    qc.invalidateQueries({ queryKey: ["usage", "today", user.uid] });
+    qc.invalidateQueries({ queryKey: ["usage", "saved-count", user.uid] });
+  };
+}

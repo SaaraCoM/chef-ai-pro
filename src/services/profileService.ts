@@ -1,3 +1,4 @@
+import type { Json } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import type { UserProfile, UserPlan, SubscriptionStatus, UserPreferences } from "@/models/appUser";
 import { emptyPreferences } from "@/models/appUser";
@@ -67,7 +68,7 @@ export const profileService = {
   async updatePreferences(uid: string, preferences: UserPreferences): Promise<UserProfile | null> {
     const { data, error } = await supabase
       .from("profiles")
-      .update({ preferences: preferences as unknown as Record<string, unknown> })
+      .update({ preferences: preferences as unknown as Json })
       .eq("id", uid)
       .select(SELECT_COLS)
       .maybeSingle();

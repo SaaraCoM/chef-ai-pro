@@ -15,6 +15,8 @@ const RecipeViewPage = lazy(() => import("@/features/recipe-view/RecipeViewPage"
 const CookModePage = lazy(() => import("@/features/cook-mode/CookModePage"));
 const SavedRecipesPage = lazy(() => import("@/features/saved-recipes/SavedRecipesPage"));
 const PricingPage = lazy(() => import("@/features/pricing/PricingPage"));
+const FridgePage = lazy(() => import("@/features/fridge/FridgePage"));
+const ProfilePage = lazy(() => import("@/features/profile/ProfilePage"));
 
 export function AppRouter() {
   return (
@@ -32,6 +34,8 @@ export function AppRouter() {
           <Route path="/cook" element={<CookModePage />} />
           <Route path="/saved" element={<SavedRecipesPage />} />
           <Route path="/pricing" element={<PricingPage />} />
+          <Route path="/fridge" element={<FridgePage />} />
+          <Route path="/profile" element={<ProfilePage />} />
         </Route>
         <Route path="/404" element={<NotFound />} />
         <Route path="*" element={<Navigate to="/404" replace />} />

@@ -1,5 +1,5 @@
 import { Link, NavLink, useNavigate } from "react-router-dom";
-import { ChefHat, LogOut, Sparkles, BookMarked, Crown } from "lucide-react";
+import { ChefHat, LogOut, Sparkles, BookMarked, Crown, Refrigerator, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useAuthStore } from "@/features/auth/authStore";
@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 const items = [
   { to: "/", label: "Inicio", icon: ChefHat },
   { to: "/generate", label: "Generar", icon: Sparkles },
+  { to: "/fridge", label: "Nevera", icon: Refrigerator },
   { to: "/saved", label: "Mis recetas", icon: BookMarked },
 ];
 
@@ -68,6 +69,9 @@ export function Navbar() {
                   <Link to="/pricing"><Crown className="mr-1 h-4 w-4" /> Premium</Link>
                 </Button>
               )}
+              <Button variant="ghost" size="sm" asChild>
+                <Link to="/profile"><User className="h-4 w-4 sm:mr-2" /><span className="hidden sm:inline">Perfil</span></Link>
+              </Button>
               <Button variant="ghost" size="sm" onClick={handleLogout}>
                 <LogOut className="h-4 w-4 sm:mr-2" />
                 <span className="hidden sm:inline">Salir</span>

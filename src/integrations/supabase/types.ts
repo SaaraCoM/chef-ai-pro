@@ -49,6 +49,7 @@ export type Database = {
           id: string
           is_creator: boolean
           plan: string
+          preferences: Json
           stripe_customer_id: string | null
           stripe_subscription_id: string | null
           subscription_status: string
@@ -61,6 +62,7 @@ export type Database = {
           id: string
           is_creator?: boolean
           plan?: string
+          preferences?: Json
           stripe_customer_id?: string | null
           stripe_subscription_id?: string | null
           subscription_status?: string
@@ -73,6 +75,7 @@ export type Database = {
           id?: string
           is_creator?: boolean
           plan?: string
+          preferences?: Json
           stripe_customer_id?: string | null
           stripe_subscription_id?: string | null
           subscription_status?: string

@@ -8,6 +8,7 @@ import { useRecipeStore } from "../recipe-view/recipeStore";
 import { EmptyState } from "@/components/EmptyState";
 import { TimerControls } from "./TimerControls";
 import { recipeImageService } from "@/services/recipeImageService";
+import type { Recipe } from "@/models/recipe";
 
 export default function CookModePage() {
   const recipe = useRecipeStore((s) => s.current);
@@ -116,7 +117,7 @@ export default function CookModePage() {
   );
 }
 
-function IntroSlide({ recipe }: { recipe: NonNullable<ReturnType<typeof useRecipeStore.getState>["current"]> }) {
+function IntroSlide({ recipe }: { recipe: Recipe }) {
   return (
     <div>
       <div className="mb-4 inline-flex items-center gap-2 rounded-2xl bg-primary/10 px-3 py-1.5 text-sm font-medium text-primary">

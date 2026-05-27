@@ -12,14 +12,15 @@ import { PageHeader } from "@/components/PageHeader";
 import { cn } from "@/lib/utils";
 
 const features = [
-  "Recetas ilimitadas",
+  "Recetas ilimitadas (sin límite diario)",
   "Meal planner semanal",
   "Macros nutricionales completas",
   "Batch cooking",
-  "Recetas con lo que tienes en casa",
+  "Acceso completo a ¿Qué hay en mi nevera?",
   "Historial ilimitado",
-  "PDF avanzado",
+  "PDF avanzado (con técnicas, errores y variaciones)",
   "Lista de compra avanzada",
+  "Imagen del plato e imagen por paso",
 ];
 
 export default function PricingPage() {
@@ -29,8 +30,8 @@ export default function PricingPage() {
   const [loading, setLoading] = useState<"monthly" | "yearly" | "coupon" | null>(null);
 
   const couponValid = isFreeCoupon(coupon);
-  const monthlyPrice = useMemo(() => (couponValid ? "0 €" : "3,99 €"), [couponValid]);
-  const yearlyPrice = useMemo(() => (couponValid ? "0 €" : "19,99 €"), [couponValid]);
+  const monthlyPrice = useMemo(() => (couponValid ? "0 €" : "1 €"), [couponValid]);
+  const yearlyPrice = useMemo(() => (couponValid ? "0 €" : "10 €"), [couponValid]);
 
   const handleCheckout = async (_plan: "monthly" | "yearly") => {
     if (!user) { navigate("/login"); return; }
@@ -93,7 +94,7 @@ export default function PricingPage() {
           period="/año"
           highlighted
           ribbon="Mejor oferta"
-          originalPrice={couponValid ? undefined : "29,99 €"}
+          originalPrice={couponValid ? undefined : "12 €"}
           ctaText="Empezar Premium anual"
           loading={loading === "yearly" || (loading === "coupon" && couponValid)}
           onCta={() => handleCheckout("yearly")}

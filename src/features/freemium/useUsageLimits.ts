@@ -13,6 +13,8 @@ export interface UsageSummary {
   savedRemaining: number;
   canGenerate: boolean;
   canSave: boolean;
+  canUseFridge: boolean;
+  fridgeEverUsed: boolean;
   loading: boolean;
 }
 
@@ -34,8 +36,16 @@ export function useUsageLimits(): UsageSummary {
     staleTime: 30_000,
   });
 
+  const fridgeQ = useQuery({
+    queryKey: ["usage", "fridge-ever", user?.uid],
+    queryFn: () => usageService.hasEverUsedFridge(user!.uid),
+    enabled: !!user && !isPremium,
+    staleTime: 30_000,
+  });
+
   const recipesToday = todayQ.data?.recipesGeneratedToday ?? 0;
   const savedCount = savedQ.data ?? 0;
+  const fridgeEverUsed = fridgeQ.data ?? false;
   const recipesLimit = FREE_LIMITS.dailyRecipes;
   const savedLimit = FREE_LIMITS.savedRecipes;
 
@@ -49,7 +59,9 @@ export function useUsageLimits(): UsageSummary {
     savedRemaining: Math.max(0, savedLimit - savedCount),
     canGenerate: isPremium || recipesToday < recipesLimit,
     canSave: isPremium || savedCount < savedLimit,
-    loading: !isPremium && (todayQ.isLoading || savedQ.isLoading),
+    canUseFridge: isPremium || !fridgeEverUsed,
+    fridgeEverUsed,
+    loading: !isPremium && (todayQ.isLoading || savedQ.isLoading || fridgeQ.isLoading),
   };
 }
 
@@ -60,5 +72,6 @@ export function useInvalidateUsage() {
     if (!user) return;
     qc.invalidateQueries({ queryKey: ["usage", "today", user.uid] });
     qc.invalidateQueries({ queryKey: ["usage", "saved-count", user.uid] });
+    qc.invalidateQueries({ queryKey: ["usage", "fridge-ever", user.uid] });
   };
 }

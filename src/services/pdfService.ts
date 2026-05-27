@@ -35,7 +35,8 @@ function writeLines(doc: jsPDF, text: string, y: number, maxWidth: number, lh = 
 }
 
 export const pdfService = {
-  async buildBlob(recipe: Recipe): Promise<Blob> {
+  async buildBlob(recipe: Recipe, opts: { advanced?: boolean } = {}): Promise<Blob> {
+    const advanced = opts.advanced !== false;
     const doc = new jsPDF({ unit: "pt", format: "a4" });
     const pageWidth = doc.internal.pageSize.getWidth();
     const contentWidth = pageWidth - MARGIN * 2;
@@ -116,7 +117,7 @@ export const pdfService = {
       y += 6;
     });
 
-    if (recipe.keyPoints) {
+    if (advanced && recipe.keyPoints) {
       y = ensureSpace(doc, y, 80);
       y = addHeading(doc, "Puntos clave", y, 18);
       const groups: [string, string[]][] = [
@@ -136,17 +137,24 @@ export const pdfService = {
       });
     }
 
-    if (recipe.variations?.length) {
+    if (advanced && recipe.variations?.length) {
       y = ensureSpace(doc, y, 60);
       y = addHeading(doc, "Variaciones", y, 18);
       recipe.variations.forEach((v) => (y = writeLines(doc, `• ${v}`, y, contentWidth)));
     }
 
+    if (!advanced) {
+      y = ensureSpace(doc, y, 40);
+      doc.setTextColor(150, 120, 110);
+      doc.setFontSize(10);
+      y = writeLines(doc, "Versión básica. Hazte Premium para incluir técnicas, errores comunes y variaciones.", y + 10, contentWidth, 14);
+    }
+
     return doc.output("blob");
   },
 
-  async download(recipe: Recipe) {
-    const blob = await this.buildBlob(recipe);
+  async download(recipe: Recipe, opts: { advanced?: boolean } = {}) {
+    const blob = await this.buildBlob(recipe, opts);
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -158,8 +166,8 @@ export const pdfService = {
     URL.revokeObjectURL(url);
   },
 
-  async share(recipe: Recipe): Promise<boolean> {
-    const blob = await this.buildBlob(recipe);
+  async share(recipe: Recipe, opts: { advanced?: boolean } = {}): Promise<boolean> {
+    const blob = await this.buildBlob(recipe, opts);
     const file = new File([blob], `${recipe.title}.pdf`, { type: "application/pdf" });
     const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
     if (nav.canShare && nav.canShare({ files: [file] })) {

@@ -17,6 +17,8 @@ const SavedRecipesPage = lazy(() => import("@/features/saved-recipes/SavedRecipe
 const PricingPage = lazy(() => import("@/features/pricing/PricingPage"));
 const FridgePage = lazy(() => import("@/features/fridge/FridgePage"));
 const ProfilePage = lazy(() => import("@/features/profile/ProfilePage"));
+const MealPlannerPage = lazy(() => import("@/features/meal-planner/MealPlannerPage"));
+import { PremiumGate } from "@/components/PremiumGate";
 
 export function AppRouter() {
   return (
@@ -36,6 +38,17 @@ export function AppRouter() {
           <Route path="/pricing" element={<PricingPage />} />
           <Route path="/fridge" element={<FridgePage />} />
           <Route path="/profile" element={<ProfilePage />} />
+          <Route
+            path="/planner"
+            element={
+              <PremiumGate
+                title="Meal planner Premium"
+                description="Planifica tu semana con tus recetas guardadas. Disponible para usuarios Premium."
+              >
+                <MealPlannerPage />
+              </PremiumGate>
+            }
+          />
         </Route>
         <Route path="/404" element={<NotFound />} />
         <Route path="*" element={<Navigate to="/404" replace />} />

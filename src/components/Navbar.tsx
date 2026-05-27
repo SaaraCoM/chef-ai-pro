@@ -1,5 +1,5 @@
 import { Link, NavLink, useNavigate } from "react-router-dom";
-import { ChefHat, LogOut, Sparkles, BookMarked, Crown, Refrigerator, User } from "lucide-react";
+import { ChefHat, LogOut, Sparkles, BookMarked, Crown, Refrigerator, User, CalendarDays } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useAuthStore } from "@/features/auth/authStore";
@@ -12,6 +12,7 @@ const items = [
   { to: "/generate", label: "Generar", icon: Sparkles },
   { to: "/fridge", label: "Nevera", icon: Refrigerator },
   { to: "/saved", label: "Mis recetas", icon: BookMarked },
+  { to: "/planner", label: "Planner", icon: CalendarDays },
 ];
 
 export function Navbar() {
@@ -35,7 +36,7 @@ export function Navbar() {
         </Link>
 
         {user && (
-          <nav className="flex items-center gap-1">
+          <nav className="hidden items-center gap-1 md:flex">
             {items.map(({ to, label, icon: Icon }) => (
               <NavLink
                 key={to}
@@ -51,7 +52,7 @@ export function Navbar() {
                 }
               >
                 <Icon className="h-4 w-4" />
-                <span className="hidden sm:inline">{label}</span>
+                <span className="hidden lg:inline">{label}</span>
               </NavLink>
             ))}
           </nav>

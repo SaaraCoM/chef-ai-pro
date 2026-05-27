@@ -50,6 +50,10 @@ export default function FridgePage() {
       toast.error("Añade al menos un ingrediente.");
       return;
     }
+    if (!usage.canUseFridge) {
+      setPremiumOpen(true);
+      return;
+    }
     if (!usage.canGenerate) {
       setPremiumOpen(true);
       return;
@@ -69,6 +73,7 @@ export default function FridgePage() {
       });
       if (user && !usage.isPremium) {
         try { await usageService.incrementRecipes(user.uid); } catch (e) { console.error(e); }
+        try { await usageService.markFridgeUsed(user.uid); } catch (e) { console.error(e); }
         invalidateUsage();
       }
       setRecipe(recipe);
@@ -84,6 +89,16 @@ export default function FridgePage() {
       <PageHeader title="¿Qué hay en mi nevera?" subtitle="Dime qué tienes y la IA te propondrá una receta." />
 
       <div className="mb-6"><UsageStatusCard /></div>
+
+      {!usage.isPremium && (
+        <div className="mb-6 rounded-2xl border border-primary/30 bg-primary/5 p-4 text-sm">
+          {usage.fridgeEverUsed ? (
+            <p>Ya has usado tu prueba gratuita de esta función. <a href="/pricing" className="font-semibold text-primary underline">Hazte Premium</a> para acceso completo.</p>
+          ) : (
+            <p>Tienes <strong>1 prueba gratuita</strong> de esta función. Después necesitarás Premium.</p>
+          )}
+        </div>
+      )}
 
       <div className="space-y-6">
         <SectionCard title="Tus ingredientes" icon={<Refrigerator className="h-5 w-5" />}>

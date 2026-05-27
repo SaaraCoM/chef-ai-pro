@@ -6,6 +6,7 @@ export const recipeStepSchema = z.object({
   visualCue: z.string().default(""),
   timerSeconds: z.number().nonnegative().default(0),
   stepIngredients: z.array(z.string()).default([]),
+  imageUrl: z.string().optional(),
 });
 
 export type RecipeStep = z.infer<typeof recipeStepSchema>;

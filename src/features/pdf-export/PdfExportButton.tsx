@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { pdfService } from "@/services/pdfService";
 import type { Recipe } from "@/models/recipe";
 
-export function PdfExportButton({ recipe }: { recipe: Recipe }) {
+export function PdfExportButton({ recipe, advanced = true }: { recipe: Recipe; advanced?: boolean }) {
   const [loading, setLoading] = useState<"download" | "share" | null>(null);
   const canShare = typeof navigator !== "undefined" && "share" in navigator;
 
@@ -13,13 +13,13 @@ export function PdfExportButton({ recipe }: { recipe: Recipe }) {
     setLoading(mode);
     try {
       if (mode === "share") {
-        const ok = await pdfService.share(recipe);
+        const ok = await pdfService.share(recipe, { advanced });
         if (!ok) {
-          await pdfService.download(recipe);
+          await pdfService.download(recipe, { advanced });
           toast.info("Compartir no disponible: PDF descargado.");
         }
       } else {
-        await pdfService.download(recipe);
+        await pdfService.download(recipe, { advanced });
         toast.success("PDF descargado");
       }
     } catch (e) {
@@ -33,7 +33,7 @@ export function PdfExportButton({ recipe }: { recipe: Recipe }) {
     <div className="flex gap-2">
       <Button variant="outline" onClick={() => handle("download")} disabled={loading !== null}>
         {loading === "download" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
-        PDF
+        {advanced ? "PDF avanzado" : "PDF básico"}
       </Button>
       {canShare && (
         <Button variant="outline" onClick={() => handle("share")} disabled={loading !== null}>

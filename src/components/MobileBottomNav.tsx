@@ -1,0 +1,39 @@
+import { NavLink } from "react-router-dom";
+import { ChefHat, Sparkles, Refrigerator, BookMarked, CalendarDays } from "lucide-react";
+import { useAuthStore } from "@/features/auth/authStore";
+import { cn } from "@/lib/utils";
+
+const items = [
+  { to: "/", label: "Inicio", icon: ChefHat },
+  { to: "/generate", label: "Generar", icon: Sparkles },
+  { to: "/fridge", label: "Nevera", icon: Refrigerator },
+  { to: "/saved", label: "Recetas", icon: BookMarked },
+  { to: "/planner", label: "Planner", icon: CalendarDays },
+];
+
+export function MobileBottomNav() {
+  const user = useAuthStore((s) => s.user);
+  if (!user) return null;
+  return (
+    <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-border/40 bg-background/90 backdrop-blur-xl md:hidden">
+      <div className="mx-auto flex max-w-3xl items-center justify-between px-2 py-1.5">
+        {items.map(({ to, label, icon: Icon }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end={to === "/"}
+            className={({ isActive }) =>
+              cn(
+                "flex flex-1 flex-col items-center gap-0.5 rounded-xl px-2 py-1.5 text-[11px] font-medium transition-colors",
+                isActive ? "text-primary" : "text-muted-foreground"
+              )
+            }
+          >
+            <Icon className="h-5 w-5" />
+            {label}
+          </NavLink>
+        ))}
+      </div>
+    </nav>
+  );
+}

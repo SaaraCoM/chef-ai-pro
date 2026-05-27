@@ -45,6 +45,33 @@ export const usageService = {
     return { ...current, recipesGeneratedToday: next };
   },
 
+  async markFridgeUsed(uid: string): Promise<void> {
+    const current = await this.getToday(uid);
+    const { error } = await supabase
+      .from("usage_limits")
+      .upsert(
+        {
+          user_id: uid,
+          date: current.date,
+          recipes_generated_today: current.recipesGeneratedToday,
+          fridge_feature_used: true,
+        },
+        { onConflict: "user_id,date" }
+      );
+    if (error) throw error;
+  },
+
+  async hasEverUsedFridge(uid: string): Promise<boolean> {
+    const { data, error } = await supabase
+      .from("usage_limits")
+      .select("id")
+      .eq("user_id", uid)
+      .eq("fridge_feature_used", true)
+      .limit(1);
+    if (error) throw error;
+    return (data?.length ?? 0) > 0;
+  },
+
   async countSavedRecipes(uid: string): Promise<number> {
     const { count, error } = await supabase
       .from("recipes")

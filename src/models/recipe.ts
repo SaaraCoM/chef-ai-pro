@@ -28,6 +28,7 @@ export const recipeSchema = z.object({
   steps: z.array(recipeStepSchema).default([]),
   keyPoints: recipeKeyPointsSchema,
   variations: z.array(z.string()).default([]),
+  imageUrl: z.string().optional(),
   createdAt: z.number().optional(),
   updatedAt: z.number().optional(),
 });

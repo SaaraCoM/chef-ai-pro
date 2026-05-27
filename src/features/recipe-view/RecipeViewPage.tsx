@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { ChefHat, Save, Loader2, Lightbulb, AlertTriangle, CheckCircle2, Sparkles, Utensils } from "lucide-react";
+import { ChefHat, Save, Loader2, Lightbulb, AlertTriangle, CheckCircle2, Sparkles, Utensils, ImageIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/PageHeader";
@@ -18,18 +18,21 @@ import { ToolEditor } from "./ToolEditor";
 import { PdfExportButton } from "@/features/pdf-export/PdfExportButton";
 import { PremiumModal } from "@/features/freemium/PremiumModal";
 import { useUsageLimits, useInvalidateUsage } from "@/features/freemium/useUsageLimits";
+import { recipeImageService } from "@/services/recipeImageService";
 
 export default function RecipeViewPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const recipe = useRecipeStore((s) => s.current);
   const setRecipe = useRecipeStore((s) => s.setRecipe);
+  const patch = useRecipeStore((s) => s.patch);
   const user = useAuthStore((s) => s.user);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const usage = useUsageLimits();
   const invalidateUsage = useInvalidateUsage();
   const [premiumOpen, setPremiumOpen] = useState(false);
+  const [genImg, setGenImg] = useState(false);
 
   useEffect(() => {
     if (id && user && (!recipe || recipe.id !== id)) {
@@ -40,6 +43,16 @@ export default function RecipeViewPage() {
         .finally(() => setLoading(false));
     }
   }, [id, user, recipe, setRecipe]);
+
+  // Generate plated dish image automatically once (only when not present)
+  useEffect(() => {
+    if (!recipe || recipe.imageUrl || genImg) return;
+    setGenImg(true);
+    recipeImageService.forRecipe(recipe).then((url) => {
+      if (url) patch({ imageUrl: url });
+    }).finally(() => setGenImg(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recipe?.title]);
 
   if (loading) return <LoadingView label="Cargando receta..." />;
   if (!recipe) {
@@ -78,19 +91,40 @@ export default function RecipeViewPage() {
         title=""
         actions={
           <>
-            <PdfExportButton recipe={recipe} />
+            <PdfExportButton recipe={recipe} advanced={usage.isPremium} />
             <Button variant="outline" onClick={handleSave} disabled={saving}>
               {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
               Guardar
             </Button>
-            <PremiumButton onClick={() => navigate("/cook")}>
-              <ChefHat className="mr-2 h-4 w-4" /> Cocinar
-            </PremiumButton>
           </>
         }
       />
 
+      {/* Hero image of the plated dish */}
+      <div className="relative overflow-hidden rounded-3xl border border-border bg-card shadow-elegant">
+        {recipe.imageUrl ? (
+          <img src={recipe.imageUrl} alt={recipe.title} className="h-64 w-full object-cover sm:h-80 animate-fade-in" />
+        ) : (
+          <div className="flex h-64 w-full items-center justify-center bg-gradient-to-br from-primary/5 via-accent/5 to-primary/10 sm:h-80">
+            <div className="flex items-center gap-2 text-muted-foreground">
+              {genImg ? <Loader2 className="h-5 w-5 animate-spin" /> : <ImageIcon className="h-5 w-5" />}
+              <span>{genImg ? "Generando imagen del plato…" : "Imagen no disponible"}</span>
+            </div>
+          </div>
+        )}
+      </div>
+
       <SectionCard><RecipeDetails /></SectionCard>
+
+      {/* Big prominent Cook button */}
+      <div className="flex justify-center">
+        <PremiumButton
+          onClick={() => navigate("/cook")}
+          className="h-16 min-w-[260px] text-lg shadow-elegant hover:scale-[1.02] transition-transform animate-fade-in"
+        >
+          <ChefHat className="mr-3 h-6 w-6" /> Empezar a cocinar
+        </PremiumButton>
+      </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <SectionCard title="Ingredientes" icon={<Utensils className="h-5 w-5" />}>

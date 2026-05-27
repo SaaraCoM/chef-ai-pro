@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
-import type { Recipe, RecipeStep } from "@/models/recipe";
+import type { Recipe } from "@/models/recipe";
+import type { RecipeStep } from "@/models/recipeStep";
 
 async function callImage(prompt: string): Promise<string | null> {
   try {

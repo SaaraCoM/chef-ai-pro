@@ -1,5 +1,5 @@
 import { ReactNode } from "react";
-import { Navigate } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import { Crown } from "lucide-react";
 import { useAuthStore } from "@/features/auth/authStore";
 import { Button } from "@/components/ui/button";
@@ -25,7 +25,7 @@ export function PremiumGate({ children, title, description }: { children: ReactN
           {description ?? "Esta sección está disponible solo para usuarios Premium."}
         </p>
         <Button asChild className="gradient-primary text-primary-foreground shadow-elegant">
-          <a href="/pricing"><Crown className="mr-2 h-4 w-4" /> Hazte Premium</a>
+          <Link to="/pricing"><Crown className="mr-2 h-4 w-4" /> Hazte Premium</Link>
         </Button>
       </Card>
     </div>

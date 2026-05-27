@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import type { Json } from "@/integrations/supabase/types";
 
 export interface MealPlanData {
   /** Map "YYYY-MM-DD" -> { lunch?: { recipeId, title }, dinner?: {...} } */
@@ -30,7 +31,7 @@ export const mealPlanService = {
     const { error } = await supabase
       .from("meal_plans")
       .upsert(
-        { user_id: uid, week_start: weekStart, data: plan as unknown as Record<string, unknown> },
+        { user_id: uid, week_start: weekStart, data: plan as unknown as Json },
         { onConflict: "user_id,week_start" }
       );
     if (error) throw error;

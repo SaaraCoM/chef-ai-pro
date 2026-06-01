@@ -26,6 +26,32 @@ const FREE_DAILY_LIMIT = 5;
 const MAX_PROMPT_CHARS = 4000;
 const MAX_OUTPUT_TOKENS = 8192;
 
+function norm(s: unknown): string {
+  return String(s ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+}
+function normList(a: unknown): string[] {
+  if (!Array.isArray(a)) return [];
+  return Array.from(new Set(a.map((x) => norm(x)).filter(Boolean))).sort();
+}
+async function sha256Hex(input: string): Promise<string> {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+async function computePromptHash(req: Record<string, unknown>): Promise<string> {
+  const payload = JSON.stringify({
+    v: 1,
+    model: MODEL,
+    mode: req.mode === "fridge" ? "fridge" : "classic",
+    main: norm(req.mainIngredient),
+    dish: norm(req.desiredDish),
+    servings: Number(req.servings) || 0,
+    tools: normList(req.availableTools),
+    diet: normList(req.dietaryRestrictions),
+    fridge: normList(req.availableIngredients),
+  });
+  return await sha256Hex(payload);
+}
+
 function buildUserPrompt(req: {
   mainIngredient: string;
   desiredDish?: string;

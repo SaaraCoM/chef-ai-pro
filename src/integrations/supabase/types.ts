@@ -110,6 +110,39 @@ export type Database = {
         }
         Relationships: []
       }
+      recipe_cache: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          data: Json
+          hits: number
+          id: string
+          prompt_hash: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          data: Json
+          hits?: number
+          id?: string
+          prompt_hash: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          data?: Json
+          hits?: number
+          id?: string
+          prompt_hash?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       recipes: {
         Row: {
           created_at: string

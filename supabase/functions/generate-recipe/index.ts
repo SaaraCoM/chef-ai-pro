@@ -26,6 +26,32 @@ const FREE_DAILY_LIMIT = 5;
 const MAX_PROMPT_CHARS = 4000;
 const MAX_OUTPUT_TOKENS = 8192;
 
+function norm(s: unknown): string {
+  return String(s ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+}
+function normList(a: unknown): string[] {
+  if (!Array.isArray(a)) return [];
+  return Array.from(new Set(a.map((x) => norm(x)).filter(Boolean))).sort();
+}
+async function sha256Hex(input: string): Promise<string> {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+async function computePromptHash(req: Record<string, unknown>): Promise<string> {
+  const payload = JSON.stringify({
+    v: 1,
+    model: MODEL,
+    mode: req.mode === "fridge" ? "fridge" : "classic",
+    main: norm(req.mainIngredient),
+    dish: norm(req.desiredDish),
+    servings: Number(req.servings) || 0,
+    tools: normList(req.availableTools),
+    diet: normList(req.dietaryRestrictions),
+    fridge: normList(req.availableIngredients),
+  });
+  return await sha256Hex(payload);
+}
+
 function buildUserPrompt(req: {
   mainIngredient: string;
   desiredDish?: string;
@@ -139,6 +165,33 @@ Deno.serve(async (req) => {
       }
     }
 
+    // ---- Shared cache lookup: if any user already generated this exact request, reuse it.
+    const promptHash = await computePromptHash(body);
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    const sbAdmin = serviceKey
+      ? createClient(Deno.env.get("SUPABASE_URL")!, serviceKey)
+      : null;
+    try {
+      const { data: cached } = await sb
+        .from("recipe_cache")
+        .select("data, hits")
+        .eq("prompt_hash", promptHash)
+        .maybeSingle();
+      if (cached && (cached as { data?: unknown }).data) {
+        if (sbAdmin) {
+          const curHits = (cached as { hits?: number }).hits ?? 1;
+          await sbAdmin
+            .from("recipe_cache")
+            .update({ hits: curHits + 1, updated_at: new Date().toISOString() })
+            .eq("prompt_hash", promptHash);
+        }
+        await logUsage("cache_hit");
+        return json(200, { recipe: (cached as { data: unknown }).data, cached: true });
+      }
+    } catch (e) {
+      console.error("recipe_cache lookup failed", e);
+    }
+
     const apiKey = Deno.env.get("GEMINI_API_KEY");
     if (!apiKey) {
       console.error("generate-recipe: missing GEMINI_API_KEY");
@@ -191,6 +244,18 @@ Deno.serve(async (req) => {
     }
 
     await logUsage("success");
+    if (sbAdmin && parsed && typeof (parsed as { title?: string }).title === "string") {
+      try {
+        await sbAdmin.from("recipe_cache").insert({
+          prompt_hash: promptHash,
+          title: (parsed as { title: string }).title,
+          data: parsed,
+          created_by: userId,
+        });
+      } catch (e) {
+        console.error("recipe_cache insert failed", e);
+      }
+    }
     return json(200, { recipe: parsed });
   } catch (e) {
     console.error("generate-recipe unhandled error", e);

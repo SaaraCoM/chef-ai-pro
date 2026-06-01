@@ -4,7 +4,7 @@ const SYSTEM_PROMPT = `Eres un GPT especializado en búsqueda, adaptación y gen
 Tu objetivo es proporcionar recetas claras, fiables, reproducibles y adaptadas al contexto del usuario.
 Comportamiento obligatorio: SIEMPRE generas recetas ejecutables, adaptas raciones, utensilios y restricciones, priorizas sabor, usas pasos claros y precisos.
 NUNCA inventes técnicas absurdas, instrucciones vagas, ignores restricciones, pidas utensilios sin alternativa, ni uses medidas ambiguas.
-Devuelves EXCLUSIVAMENTE JSON válido UTF-8 según el esquema solicitado, SIN markdown, SIN backticks, SIN texto adicional. Los temporizadores deben ser realistas: timerSeconds=0 si no aplica; añade segundos coherentes si hay espera, cocción, reposo, horneado o reducción. Cantidades numéricas con unidades claras (g, ml, unidad, cucharada, cucharadita, pizca). Incluye sustituciones por ingrediente y alternativas reales por utensilio.`;
+Devuelves exclusivamente JSON válido UTF-8 según el esquema solicitado. Los temporizadores deben ser realistas: timerSeconds=0 si no aplica; añade segundos coherentes si hay espera, cocción, reposo, horneado o reducción. Cantidades numéricas con unidades claras (g, ml, unidad, cucharada, cucharadita, pizca). Incluye sustituciones por ingrediente y alternativas reales por utensilio.`;
 
 const SCHEMA_HINT = `Responde solo con JSON con este esquema:
 {
@@ -20,11 +20,6 @@ const SCHEMA_HINT = `Responde solo con JSON con este esquema:
   "variations": [""]
 }
 IMPORTANTE: para cada paso, "stepIngredients" debe listar los ingredientes EXACTOS que se usan en ese paso, indicando cantidades y unidades reutilizando los del array "ingredients". Si un paso no usa ingredientes (ej. precalentar horno), devuelve [].`;
-
-const MODEL = Deno.env.get("GEMINI_MODEL") || "gemini-2.5-flash-lite";
-const FREE_DAILY_LIMIT = 5;
-const MAX_PROMPT_CHARS = 4000;
-const MAX_OUTPUT_TOKENS = 2048;
 
 function buildUserPrompt(req: {
   mainIngredient: string;
@@ -43,7 +38,7 @@ function buildUserPrompt(req: {
   const mainLine = req.mainIngredient
     ? `ingredientePrincipal=${req.mainIngredient}`
     : `ingredientePrincipal=(libre, elige tú uno coherente con el plato deseado o los ingredientes disponibles)`;
-  const prompt = `Datos del usuario:
+  return `Datos del usuario:
 ${mainLine}
 platoDeseado=${req.desiredDish || "(libre)"}
 raciones=${req.servings}
@@ -52,7 +47,6 @@ restricciones=${(req.dietaryRestrictions ?? []).join(", ") || "(ninguna)"}
 ${fridgeLine}
 
 ${SCHEMA_HINT}`;
-  return prompt.length > MAX_PROMPT_CHARS ? prompt.slice(0, MAX_PROMPT_CHARS) : prompt;
 }
 
 function stripFences(t: string) {
@@ -68,41 +62,28 @@ function extractJson(t: string) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
-  const json = (status: number, body: unknown) =>
-    new Response(JSON.stringify(body), {
-      status,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
-
-  let sb: ReturnType<typeof import("npm:@supabase/supabase-js@2").createClient> | null = null;
-  let userId: string | null = null;
-
-  const logUsage = async (status: string) => {
-    if (!sb || !userId) return;
-    try {
-      await sb.from("ai_usage_logs").insert({
-        user_id: userId,
-        feature: "generate-recipe",
-        model: MODEL,
-        status,
-      });
-    } catch (e) {
-      console.error("ai_usage_logs insert failed", e);
-    }
-  };
-
   try {
+    // Require authenticated user to prevent anonymous AI credit abuse
     const authHeader = req.headers.get("Authorization");
-    if (!authHeader) return json(401, { error: "Unauthorized" });
+    if (!authHeader) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
     const { createClient } = await import("npm:@supabase/supabase-js@2");
-    sb = createClient(
+    const sb = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_ANON_KEY")!,
       { global: { headers: { Authorization: authHeader } } },
     );
     const { data: userData, error: userErr } = await sb.auth.getUser();
-    if (userErr || !userData?.user) return json(401, { error: "Unauthorized" });
-    userId = userData.user.id;
+    if (userErr || !userData?.user) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     const body = await req.json();
     const mode = body?.mode === "fridge" ? "fridge" : "classic";
@@ -110,85 +91,73 @@ Deno.serve(async (req) => {
     const hasFridge = Array.isArray(body?.availableIngredients) && body.availableIngredients.length > 0;
     const hasDish = typeof body?.desiredDish === "string" && body.desiredDish.trim().length > 0;
     if (!hasMain && !hasDish && !(mode === "fridge" && hasFridge)) {
-      return json(400, { error: "Indica al menos un ingrediente, un plato deseado, o ingredientes de la nevera." });
+      return new Response(JSON.stringify({ error: "Indica al menos un ingrediente, un plato deseado, o ingredientes de la nevera." }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
-
-    // Server-side freemium enforcement: check user's plan + daily count
-    const { data: profile } = await sb
-      .from("profiles")
-      .select("plan, subscription_status, is_creator")
-      .eq("id", userId)
-      .maybeSingle();
-    const isPremium =
-      profile?.is_creator === true ||
-      profile?.plan === "premium" ||
-      profile?.subscription_status === "active";
-
-    if (!isPremium) {
-      const today = new Date().toISOString().slice(0, 10);
-      const { data: usage } = await sb
-        .from("usage_limits")
-        .select("recipes_generated_today")
-        .eq("user_id", userId)
-        .eq("date", today)
-        .maybeSingle();
-      const used = usage?.recipes_generated_today ?? 0;
-      if (used >= FREE_DAILY_LIMIT) {
-        await logUsage("rate_limited");
-        return json(429, { error: `Has alcanzado el límite gratuito de ${FREE_DAILY_LIMIT} recetas/día. Hazte Premium para generar sin límites.` });
-      }
-    }
-
-    const apiKey = Deno.env.get("GEMINI_API_KEY");
+    const apiKey = Deno.env.get("LOVABLE_API_KEY");
     if (!apiKey) {
-      console.error("generate-recipe: missing GEMINI_API_KEY");
-      await logUsage("config_error");
-      return json(500, { error: "Error interno del servidor" });
+      console.error("generate-recipe: missing LOVABLE_API_KEY");
+      return new Response(JSON.stringify({ error: "Error interno del servidor" }), {
+        status: 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
-    const userPrompt = buildUserPrompt(body);
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${apiKey}`;
-    const resp = await fetch(url, {
+    const resp = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
       body: JSON.stringify({
-        systemInstruction: { role: "system", parts: [{ text: SYSTEM_PROMPT }] },
-        contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-        generationConfig: {
-          temperature: 0.7,
-          maxOutputTokens: MAX_OUTPUT_TOKENS,
-          responseMimeType: "application/json",
-        },
+        model: "google/gemini-2.5-flash",
+        messages: [
+          { role: "system", content: SYSTEM_PROMPT },
+          { role: "user", content: buildUserPrompt(body) },
+        ],
+        response_format: { type: "json_object" },
       }),
     });
 
     if (resp.status === 429) {
-      await logUsage("provider_rate_limited");
-      return json(429, { error: "No se ha podido generar la receta ahora mismo. Inténtalo de nuevo en unos minutos." });
+      return new Response(JSON.stringify({ error: "Demasiadas solicitudes, espera un momento." }), {
+        status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    if (resp.status === 402) {
+      return new Response(JSON.stringify({ error: "Sin créditos de IA. Añade fondos al workspace." }), {
+        status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
     if (!resp.ok) {
       const txt = await resp.text();
-      console.error("Gemini error", resp.status, txt);
-      await logUsage("provider_error");
-      return json(502, { error: "No se ha podido generar la receta ahora mismo. Inténtalo de nuevo en unos minutos." });
+      console.error("AI gateway error", resp.status, txt);
+      return new Response(JSON.stringify({ error: "Error del proveedor de IA" }), {
+        status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     const data = await resp.json();
-    const content: string =
-      data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p?.text ?? "").join("") ?? "";
+    const content: string = data?.choices?.[0]?.message?.content ?? "";
     let parsed: unknown;
     try { parsed = JSON.parse(extractJson(content)); }
     catch (e) {
       console.error("Bad JSON from model", content);
-      await logUsage("bad_json");
-      return json(502, { error: "La IA devolvió un JSON inválido" });
+      return new Response(JSON.stringify({ error: "La IA devolvió un JSON inválido" }), {
+        status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
-    await logUsage("success");
-    return json(200, { recipe: parsed });
+    return new Response(JSON.stringify({ recipe: parsed }), {
+      status: 200,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
   } catch (e) {
     console.error("generate-recipe unhandled error", e);
-    await logUsage("unhandled_error");
-    return json(500, { error: "Error interno del servidor" });
+    return new Response(JSON.stringify({ error: "Error interno del servidor" }), {
+      status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
   }
 });

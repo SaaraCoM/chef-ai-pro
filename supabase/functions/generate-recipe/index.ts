@@ -165,6 +165,33 @@ Deno.serve(async (req) => {
       }
     }
 
+    // ---- Shared cache lookup: if any user already generated this exact request, reuse it.
+    const promptHash = await computePromptHash(body);
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    const sbAdmin = serviceKey
+      ? createClient(Deno.env.get("SUPABASE_URL")!, serviceKey)
+      : null;
+    try {
+      const { data: cached } = await sb
+        .from("recipe_cache")
+        .select("data, hits")
+        .eq("prompt_hash", promptHash)
+        .maybeSingle();
+      if (cached && (cached as { data?: unknown }).data) {
+        if (sbAdmin) {
+          const curHits = (cached as { hits?: number }).hits ?? 1;
+          await sbAdmin
+            .from("recipe_cache")
+            .update({ hits: curHits + 1, updated_at: new Date().toISOString() })
+            .eq("prompt_hash", promptHash);
+        }
+        await logUsage("cache_hit");
+        return json(200, { recipe: (cached as { data: unknown }).data, cached: true });
+      }
+    } catch (e) {
+      console.error("recipe_cache lookup failed", e);
+    }
+
     const apiKey = Deno.env.get("GEMINI_API_KEY");
     if (!apiKey) {
       console.error("generate-recipe: missing GEMINI_API_KEY");
@@ -217,6 +244,18 @@ Deno.serve(async (req) => {
     }
 
     await logUsage("success");
+    if (sbAdmin && parsed && typeof (parsed as { title?: string }).title === "string") {
+      try {
+        await sbAdmin.from("recipe_cache").insert({
+          prompt_hash: promptHash,
+          title: (parsed as { title: string }).title,
+          data: parsed,
+          created_by: userId,
+        });
+      } catch (e) {
+        console.error("recipe_cache insert failed", e);
+      }
+    }
     return json(200, { recipe: parsed });
   } catch (e) {
     console.error("generate-recipe unhandled error", e);

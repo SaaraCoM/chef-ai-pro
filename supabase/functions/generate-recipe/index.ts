@@ -24,7 +24,7 @@ IMPORTANTE: para cada paso, "stepIngredients" debe listar los ingredientes EXACT
 const MODEL = Deno.env.get("GEMINI_MODEL") || "gemini-2.5-flash-lite";
 const FREE_DAILY_LIMIT = 5;
 const MAX_PROMPT_CHARS = 4000;
-const MAX_OUTPUT_TOKENS = 2048;
+const MAX_OUTPUT_TOKENS = 8192;
 
 function buildUserPrompt(req: {
   mainIngredient: string;
@@ -174,8 +174,14 @@ Deno.serve(async (req) => {
     }
 
     const data = await resp.json();
+    const finishReason: string | undefined = data?.candidates?.[0]?.finishReason;
     const content: string =
       data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p?.text ?? "").join("") ?? "";
+    if (finishReason && finishReason !== "STOP") {
+      console.error("Gemini finishReason", finishReason, "len", content.length);
+      await logUsage(`truncated_${finishReason.toLowerCase()}`);
+      return json(502, { error: "La receta es demasiado larga. Inténtalo de nuevo o reduce las raciones." });
+    }
     let parsed: unknown;
     try { parsed = JSON.parse(extractJson(content)); }
     catch (e) {

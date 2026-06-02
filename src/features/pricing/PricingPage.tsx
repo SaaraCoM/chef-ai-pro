@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Check, Crown, Loader2, Sparkles, Tag } from "lucide-react";
+import { Check, Crown, Loader2, Sparkles, Tag, Smartphone, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { useAuthStore } from "@/features/auth/authStore";
 import { isFreeCoupon, subscriptionService } from "@/services/subscriptionService";
+import { BIZUM_PHONE, bizumService } from "@/services/bizumService";
 import { PageHeader } from "@/components/PageHeader";
 import { cn } from "@/lib/utils";
 
@@ -28,19 +29,36 @@ export default function PricingPage() {
   const { user, profile, isPremium, refreshProfile } = useAuthStore();
   const [coupon, setCoupon] = useState("");
   const [loading, setLoading] = useState<"monthly" | "yearly" | "coupon" | null>(null);
+  const [phoneLast4, setPhoneLast4] = useState("");
 
   const couponValid = isFreeCoupon(coupon);
   const monthlyPrice = useMemo(() => (couponValid ? "0 €" : "1 €"), [couponValid]);
   const yearlyPrice = useMemo(() => (couponValid ? "0 €" : "10 €"), [couponValid]);
 
-  const handleCheckout = async (_plan: "monthly" | "yearly") => {
+  const handleCheckout = async (plan: "monthly" | "yearly") => {
     if (!user) { navigate("/login"); return; }
     if (couponValid) {
       await handleApplyCoupon();
       return;
     }
-    // Stripe checkout will be wired in next phase
-    toast.info("El pago con tarjeta estará disponible muy pronto. Mientras tanto, puedes usar un cupón.");
+    setLoading(plan);
+    try {
+      const amount = plan === "monthly" ? 1 : 10;
+      await bizumService.create({
+        userId: user.uid,
+        email: user.email,
+        plan,
+        amount,
+        phoneLast4: phoneLast4 || undefined,
+      });
+      const mailto = bizumService.buildMailto(plan, amount, user.email);
+      window.location.href = mailto;
+      toast.success("Solicitud registrada. Envía el Bizum y recibirás Premium en cuanto se confirme.");
+    } catch (e) {
+      toast.error((e as Error).message || "No se pudo registrar la solicitud.");
+    } finally {
+      setLoading(null);
+    }
   };
 
   const handleApplyCoupon = async () => {
@@ -84,7 +102,7 @@ export default function PricingPage() {
           title="Premium Mensual"
           price={monthlyPrice}
           period="/mes"
-          ctaText="Empezar Premium mensual"
+          ctaText="Solicitar con Bizum"
           loading={loading === "monthly" || (loading === "coupon" && couponValid)}
           onCta={() => handleCheckout("monthly")}
         />
@@ -95,11 +113,39 @@ export default function PricingPage() {
           highlighted
           ribbon="Mejor oferta"
           originalPrice={couponValid ? undefined : "12 €"}
-          ctaText="Empezar Premium anual"
+          ctaText="Solicitar con Bizum"
           loading={loading === "yearly" || (loading === "coupon" && couponValid)}
           onCta={() => handleCheckout("yearly")}
         />
       </div>
+
+      <Card className="mt-8 p-5 animate-fade-in">
+        <div className="flex items-center gap-2 text-sm font-medium">
+          <Smartphone className="h-4 w-4 text-primary" /> Cómo pagar con Bizum
+        </div>
+        <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
+          <li>Envía un Bizum por el importe del plan al número <span className="font-semibold text-foreground">{BIZUM_PHONE}</span>.</li>
+          <li>En el concepto del Bizum escribe tu email de la cuenta.</li>
+          <li>Pulsa "Solicitar con Bizum" — se registra tu solicitud y se abre un correo prerellenado.</li>
+          <li>Tu Premium se activa manualmente en cuanto se verifique el pago (normalmente en pocas horas).</li>
+        </ol>
+        <div className="mt-3 max-w-xs">
+          <label className="text-xs text-muted-foreground">Últimos 4 dígitos de tu teléfono (opcional, ayuda a identificarte)</label>
+          <Input
+            value={phoneLast4}
+            maxLength={4}
+            inputMode="numeric"
+            onChange={(e) => setPhoneLast4(e.target.value.replace(/\D/g, "").slice(0, 4))}
+            placeholder="0000"
+            className="mt-1"
+          />
+        </div>
+        <Button variant="outline" size="sm" className="mt-3" asChild>
+          <a href={`mailto:${"castellanomateossara@gmail.com"}?subject=Solicitud%20Premium%20Bizum`}>
+            <Mail className="mr-2 h-4 w-4" /> Contactar directamente
+          </a>
+        </Button>
+      </Card>
 
       <Card className="mt-8 p-5 animate-fade-in">
         <div className="flex items-center gap-2 text-sm font-medium">

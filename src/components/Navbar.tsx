@@ -19,6 +19,7 @@ const items = [
 export function Navbar() {
   const user = useAuthStore((s) => s.user);
   const isPremium = useAuthStore((s) => s.isPremium);
+  const isCreator = useAuthStore((s) => s.profile?.isCreator ?? false);
   const navigate = useNavigate();
 
   const handleLogout = async () => {
@@ -74,7 +75,7 @@ export function Navbar() {
               <Button variant="ghost" size="sm" asChild>
                 <Link to="/profile"><User className="h-4 w-4 sm:mr-2" /><span className="hidden sm:inline">Perfil</span></Link>
               </Button>
-              {useAuthStore.getState().profile?.isCreator && (
+              {isCreator && (
                 <Button variant="ghost" size="sm" asChild>
                   <Link to="/admin/bizum"><Shield className="h-4 w-4 sm:mr-2" /><span className="hidden sm:inline">Admin</span></Link>
                 </Button>

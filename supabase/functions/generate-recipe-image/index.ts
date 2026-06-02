@@ -1,8 +1,8 @@
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 
 /**
- * Generates an illustrative image for a recipe or for one of its steps,
- * using the Lovable AI Gateway's Gemini image model. Returns a data URL.
+ * Generates an illustrative image for a recipe using Google's Gemini image
+ * model directly with the project's GEMINI_API_KEY. Returns a data URL.
  */
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -34,20 +34,21 @@ Deno.serve(async (req) => {
       });
     }
 
-    const apiKey = Deno.env.get("LOVABLE_API_KEY");
+    const apiKey = Deno.env.get("GEMINI_API_KEY");
     if (!apiKey) {
       return new Response(JSON.stringify({ error: "Error interno" }), {
         status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    const resp = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    const model = "gemini-2.5-flash-image";
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+    const resp = await fetch(url, {
       method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: "google/gemini-2.5-flash-image",
-        messages: [{ role: "user", content: prompt }],
-        modalities: ["image", "text"],
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        generationConfig: { responseModalities: ["IMAGE", "TEXT"] },
       }),
     });
 
@@ -56,33 +57,27 @@ Deno.serve(async (req) => {
         status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
-    if (resp.status === 402) {
-      return new Response(JSON.stringify({ error: "no_credits" }), {
-        status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
     if (!resp.ok) {
       const txt = await resp.text();
-      console.error("Image gateway error", resp.status, txt);
-      return new Response(JSON.stringify({ error: "Image gateway error" }), {
+      console.error("Gemini image error", resp.status, txt);
+      return new Response(JSON.stringify({ error: "image_error" }), {
         status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
     const data = await resp.json();
-    const msg = data?.choices?.[0]?.message ?? {};
+    const parts = data?.candidates?.[0]?.content?.parts ?? [];
     let imageUrl: string | null = null;
-    // Common shape: message.images: [{ image_url: { url } }]
-    const imgs = msg.images;
-    if (Array.isArray(imgs) && imgs.length > 0) {
-      imageUrl = imgs[0]?.image_url?.url ?? imgs[0]?.url ?? null;
-    }
-    if (!imageUrl && typeof msg.content === "string") {
-      const m = msg.content.match(/data:image\/[a-zA-Z+]+;base64,[A-Za-z0-9+/=]+/);
-      if (m) imageUrl = m[0];
+    for (const p of parts) {
+      const inline = p?.inlineData ?? p?.inline_data;
+      if (inline?.data) {
+        const mime = inline.mimeType ?? inline.mime_type ?? "image/png";
+        imageUrl = `data:${mime};base64,${inline.data}`;
+        break;
+      }
     }
     if (!imageUrl) {
-      console.error("No image in response", JSON.stringify(data).slice(0, 500));
+      console.error("No image in Gemini response", JSON.stringify(data).slice(0, 500));
       return new Response(JSON.stringify({ error: "No image returned" }), {
         status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });

@@ -41,6 +41,45 @@ export type Database = {
         }
         Relationships: []
       }
+      bizum_requests: {
+        Row: {
+          amount: number
+          created_at: string
+          id: string
+          note: string | null
+          phone_last4: string | null
+          plan: string
+          reviewed_at: string | null
+          status: string
+          user_email: string | null
+          user_id: string
+        }
+        Insert: {
+          amount: number
+          created_at?: string
+          id?: string
+          note?: string | null
+          phone_last4?: string | null
+          plan: string
+          reviewed_at?: string | null
+          status?: string
+          user_email?: string | null
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          id?: string
+          note?: string | null
+          phone_last4?: string | null
+          plan?: string
+          reviewed_at?: string | null
+          status?: string
+          user_email?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       meal_plans: {
         Row: {
           created_at: string
@@ -205,7 +244,8 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      activate_premium_for_user: { Args: { _uid: string }; Returns: undefined }
+      is_creator: { Args: { _uid: string }; Returns: boolean }
     }
     Enums: {
       [_ in never]: never

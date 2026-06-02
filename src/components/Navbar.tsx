@@ -1,5 +1,5 @@
 import { Link, NavLink, useNavigate } from "react-router-dom";
-import { ChefHat, LogOut, Sparkles, BookMarked, Crown, Refrigerator, User, CalendarDays } from "lucide-react";
+import { ChefHat, LogOut, Sparkles, BookMarked, Crown, Refrigerator, User, CalendarDays, Layers, Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useAuthStore } from "@/features/auth/authStore";
@@ -13,11 +13,13 @@ const items = [
   { to: "/fridge", label: "Nevera", icon: Refrigerator },
   { to: "/saved", label: "Mis recetas", icon: BookMarked },
   { to: "/planner", label: "Planner", icon: CalendarDays },
+  { to: "/batch-cooking", label: "Batch", icon: Layers },
 ];
 
 export function Navbar() {
   const user = useAuthStore((s) => s.user);
   const isPremium = useAuthStore((s) => s.isPremium);
+  const isCreator = useAuthStore((s) => s.profile?.isCreator ?? false);
   const navigate = useNavigate();
 
   const handleLogout = async () => {
@@ -73,6 +75,11 @@ export function Navbar() {
               <Button variant="ghost" size="sm" asChild>
                 <Link to="/profile"><User className="h-4 w-4 sm:mr-2" /><span className="hidden sm:inline">Perfil</span></Link>
               </Button>
+              {isCreator && (
+                <Button variant="ghost" size="sm" asChild>
+                  <Link to="/admin/bizum"><Shield className="h-4 w-4 sm:mr-2" /><span className="hidden sm:inline">Admin</span></Link>
+                </Button>
+              )}
               <Button variant="ghost" size="sm" onClick={handleLogout}>
                 <LogOut className="h-4 w-4 sm:mr-2" />
                 <span className="hidden sm:inline">Salir</span>

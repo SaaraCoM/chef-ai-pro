@@ -14,6 +14,33 @@ export type Database = {
   }
   public: {
     Tables: {
+      ai_usage_logs: {
+        Row: {
+          created_at: string
+          feature: string
+          id: string
+          model: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          feature: string
+          id?: string
+          model: string
+          status: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          feature?: string
+          id?: string
+          model?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       meal_plans: {
         Row: {
           created_at: string
@@ -79,6 +106,39 @@ export type Database = {
           stripe_customer_id?: string | null
           stripe_subscription_id?: string | null
           subscription_status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      recipe_cache: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          data: Json
+          hits: number
+          id: string
+          prompt_hash: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          data: Json
+          hits?: number
+          id?: string
+          prompt_hash: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          data?: Json
+          hits?: number
+          id?: string
+          prompt_hash?: string
+          title?: string
           updated_at?: string
         }
         Relationships: []

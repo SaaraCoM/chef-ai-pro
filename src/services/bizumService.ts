@@ -1,5 +1,8 @@
 import { supabase } from "@/integrations/supabase/client";
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const sb = supabase as any;
+
 export const BIZUM_PHONE = "682666487";
 export const CREATOR_EMAIL = "castellanomateossara@gmail.com";
 
@@ -18,7 +21,7 @@ export interface BizumRequest {
 
 export const bizumService = {
   async create(input: { userId: string; email: string | null; plan: "monthly" | "yearly"; amount: number; phoneLast4?: string; note?: string; }) {
-    const { data, error } = await supabase
+    const { data, error } = await sb
       .from("bizum_requests")
       .insert({
         user_id: input.userId,
@@ -35,7 +38,7 @@ export const bizumService = {
   },
 
   async listAll(): Promise<BizumRequest[]> {
-    const { data, error } = await supabase
+    const { data, error } = await sb
       .from("bizum_requests")
       .select("*")
       .order("created_at", { ascending: false });
@@ -44,9 +47,9 @@ export const bizumService = {
   },
 
   async approve(req: BizumRequest) {
-    const { error: rpcErr } = await supabase.rpc("activate_premium_for_user", { _uid: req.user_id });
+    const { error: rpcErr } = await sb.rpc("activate_premium_for_user", { _uid: req.user_id });
     if (rpcErr) throw rpcErr;
-    const { error } = await supabase
+    const { error } = await sb
       .from("bizum_requests")
       .update({ status: "approved", reviewed_at: new Date().toISOString() })
       .eq("id", req.id);
@@ -54,7 +57,7 @@ export const bizumService = {
   },
 
   async reject(req: BizumRequest) {
-    const { error } = await supabase
+    const { error } = await sb
       .from("bizum_requests")
       .update({ status: "rejected", reviewed_at: new Date().toISOString() })
       .eq("id", req.id);

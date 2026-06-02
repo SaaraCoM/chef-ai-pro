@@ -96,39 +96,30 @@ Deno.serve(async (req) => {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
-    const apiKey = Deno.env.get("LOVABLE_API_KEY");
+    const apiKey = Deno.env.get("GEMINI_API_KEY");
     if (!apiKey) {
-      console.error("generate-recipe: missing LOVABLE_API_KEY");
+      console.error("generate-recipe: missing GEMINI_API_KEY");
       return new Response(JSON.stringify({ error: "Error interno del servidor" }), {
         status: 500,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    const resp = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    const model = "gemini-2.5-flash";
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+    const resp = await fetch(url, {
       method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: "google/gemini-2.5-flash",
-        messages: [
-          { role: "system", content: SYSTEM_PROMPT },
-          { role: "user", content: buildUserPrompt(body) },
-        ],
-        response_format: { type: "json_object" },
+        systemInstruction: { role: "system", parts: [{ text: SYSTEM_PROMPT }] },
+        contents: [{ role: "user", parts: [{ text: buildUserPrompt(body) }] }],
+        generationConfig: { responseMimeType: "application/json", temperature: 0.7 },
       }),
     });
 
     if (resp.status === 429) {
       return new Response(JSON.stringify({ error: "Demasiadas solicitudes, espera un momento." }), {
         status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-    if (resp.status === 402) {
-      return new Response(JSON.stringify({ error: "Sin créditos de IA. Añade fondos al workspace." }), {
-        status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
     if (!resp.ok) {
@@ -140,7 +131,8 @@ Deno.serve(async (req) => {
     }
 
     const data = await resp.json();
-    const content: string = data?.choices?.[0]?.message?.content ?? "";
+    const content: string =
+      data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("") ?? "";
     let parsed: unknown;
     try { parsed = JSON.parse(extractJson(content)); }
     catch (e) {

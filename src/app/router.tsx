@@ -18,6 +18,8 @@ const PricingPage = lazy(() => import("@/features/pricing/PricingPage"));
 const FridgePage = lazy(() => import("@/features/fridge/FridgePage"));
 const ProfilePage = lazy(() => import("@/features/profile/ProfilePage"));
 const MealPlannerPage = lazy(() => import("@/features/meal-planner/MealPlannerPage"));
+const BatchCookingPage = lazy(() => import("@/features/batch-cooking/BatchCookingPage"));
+const AdminBizumPage = lazy(() => import("@/features/admin/AdminBizumPage"));
 import { PremiumGate } from "@/components/PremiumGate";
 
 export function AppRouter() {
@@ -49,6 +51,18 @@ export function AppRouter() {
               </PremiumGate>
             }
           />
+          <Route
+            path="/batch-cooking"
+            element={
+              <PremiumGate
+                title="Batch cooking Premium"
+                description="Cocina toda la semana en una jornada con un plan optimizado por IA."
+              >
+                <BatchCookingPage />
+              </PremiumGate>
+            }
+          />
+          <Route path="/admin/bizum" element={<AdminBizumPage />} />
         </Route>
         <Route path="/404" element={<NotFound />} />
         <Route path="*" element={<Navigate to="/404" replace />} />

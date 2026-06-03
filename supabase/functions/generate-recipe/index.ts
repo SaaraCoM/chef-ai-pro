@@ -133,8 +133,6 @@ Deno.serve(async (req) => {
         .eq("prompt_hash", promptHash)
         .maybeSingle();
       if (cached?.data) {
-        // increment hit counter (best-effort)
-        await sb.rpc("noop").catch(() => {});
         return new Response(JSON.stringify({ recipe: cached.data, cached: true }), {
           status: 200,
           headers: { ...corsHeaders, "Content-Type": "application/json" },

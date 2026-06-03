@@ -59,6 +59,28 @@ function extractJson(t: string) {
   return a !== -1 && b !== -1 ? c.slice(a, b + 1) : c;
 }
 
+// Normalises the request body so semantically-equal requests produce the
+// same cache key (case, whitespace and order should not matter).
+function normalizeRequest(body: Record<string, unknown>) {
+  const norm = (s: unknown) => (typeof s === "string" ? s.trim().toLowerCase() : "");
+  const arr = (v: unknown) =>
+    Array.isArray(v) ? [...new Set(v.map((x) => norm(x)).filter(Boolean))].sort() : [];
+  return {
+    mode: body?.mode === "fridge" ? "fridge" : "classic",
+    mainIngredient: norm(body?.mainIngredient),
+    desiredDish: norm(body?.desiredDish),
+    servings: Number(body?.servings ?? 2) || 2,
+    availableTools: arr(body?.availableTools),
+    dietaryRestrictions: arr(body?.dietaryRestrictions),
+    availableIngredients: arr(body?.availableIngredients),
+  };
+}
+
+async function sha256Hex(s: string) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
@@ -96,6 +118,28 @@ Deno.serve(async (req) => {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+
+    // --- Per-user cache lookup ---
+    const userId = userData.user.id;
+    const normalized = normalizeRequest(body);
+    const cacheKeySrc = JSON.stringify(normalized);
+    const promptHash = await sha256Hex(cacheKeySrc);
+    const useCache = body?.noCache !== true;
+    if (useCache) {
+      const { data: cached } = await sb
+        .from("recipe_cache")
+        .select("data")
+        .eq("user_id", userId)
+        .eq("prompt_hash", promptHash)
+        .maybeSingle();
+      if (cached?.data) {
+        return new Response(JSON.stringify({ recipe: cached.data, cached: true }), {
+          status: 200,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+    }
+
     const apiKey = Deno.env.get("GEMINI_API_KEY");
     if (!apiKey) {
       console.error("generate-recipe: missing GEMINI_API_KEY");
@@ -142,7 +186,19 @@ Deno.serve(async (req) => {
       });
     }
 
-    return new Response(JSON.stringify({ recipe: parsed }), {
+    // Persist in user cache (best-effort, ignore conflicts)
+    if (useCache && parsed && typeof parsed === "object") {
+      const title = (parsed as { title?: string })?.title ?? "";
+      await sb
+        .from("recipe_cache")
+        .upsert(
+          { user_id: userId, prompt_hash: promptHash, title, data: parsed, created_by: userId },
+          { onConflict: "user_id,prompt_hash" },
+        )
+        .then(({ error }) => { if (error) console.error("cache upsert", error); });
+    }
+
+    return new Response(JSON.stringify({ recipe: parsed, cached: false }), {
       status: 200,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

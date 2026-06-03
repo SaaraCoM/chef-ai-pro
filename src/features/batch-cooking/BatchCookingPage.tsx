@@ -11,6 +11,62 @@ import { batchCookingService, type BatchCookingPlan } from "@/services/batchCook
 import { useAuthStore } from "@/features/auth/authStore";
 import { mealPlanService } from "@/services/mealPlanService";
 import { firestoreService } from "@/services/firestoreService";
+import type { Recipe } from "@/models/recipe";
+
+function isoAddDays(start: string, n: number) {
+  const d = new Date(start + "T00:00:00");
+  d.setDate(d.getDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+async function persistPlanToPlanner(uid: string, plan: BatchCookingPlan) {
+  const weekStart = mealPlanService.weekStart();
+  const week = await mealPlanService.getWeek(uid, weekStart);
+  const days = { ...week.days };
+  // Build slot order: lunch d0, dinner d0, lunch d1, dinner d1, ...
+  const slots: Array<{ date: string; slot: "lunch" | "dinner" }> = [];
+  for (let i = 0; i < 7; i++) {
+    slots.push({ date: isoAddDays(weekStart, i), slot: "lunch" });
+    slots.push({ date: isoAddDays(weekStart, i), slot: "dinner" });
+  }
+
+  let slotIdx = 0;
+  for (const r of plan.recipes) {
+    // Build a minimal Recipe and persist it so it has a real id
+    const recipe: Recipe = {
+      title: r.title,
+      summary: { whatItIs: r.notes ?? "", difficulty: "Fácil", estimatedTimeMinutes: r.cookMinutes },
+      assumptions: [],
+      kcal: 0,
+      servings: r.servings,
+      baseServings: r.servings,
+      ingredients: (r.mainIngredients ?? []).map((name) => ({ name, quantity: 0, unit: "", substitutions: [] })),
+      tools: [],
+      steps: [],
+      keyPoints: { criticalTechniques: [], commonMistakes: [], howToKnowItIsDone: [] },
+      variations: [],
+    };
+    const id = await firestoreService.saveRecipe(uid, recipe);
+
+    // Find next free slot, skipping the ones already filled with this recipe id/title
+    while (slotIdx < slots.length) {
+      const { date, slot } = slots[slotIdx];
+      const dayObj = days[date] ?? {};
+      const existing = dayObj[slot];
+      const alreadyHere = existing && (existing.recipeId === id || existing.title.toLowerCase() === r.title.toLowerCase());
+      if (!existing) {
+        days[date] = { ...dayObj, [slot]: { recipeId: id, title: r.title } };
+        slotIdx++;
+        break;
+      }
+      if (alreadyHere) { slotIdx++; break; } // de-dup
+      slotIdx++;
+    }
+    if (slotIdx >= slots.length) break;
+  }
+
+  await mealPlanService.upsertWeek(uid, weekStart, { days });
+}
 
 export default function BatchCookingPage() {
   const { user, profile } = useAuthStore();
@@ -52,6 +108,10 @@ export default function BatchCookingPage() {
         servings, meals, restrictions, tools, preferences,
       });
       setPlan(p);
+      if (user) {
+        try { await persistPlanToPlanner(user.uid, p); toast.success("Plan añadido al meal planner."); }
+        catch (e) { console.error(e); toast.error("No se pudo guardar el plan en el planner."); }
+      }
     } catch (e) { toast.error((e as Error).message); }
     finally { setLoading(false); }
   };
@@ -66,6 +126,10 @@ export default function BatchCookingPage() {
         existingRecipes: plannerTitles,
       });
       setPlan(p);
+      if (user) {
+        try { await persistPlanToPlanner(user.uid, p); toast.success("Plan añadido al meal planner."); }
+        catch (e) { console.error(e); }
+      }
     } catch (e) { toast.error((e as Error).message); }
     finally { setLoading(false); }
   };

@@ -1,22 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, ArrowRight, X, ListChecks, Loader2, ImageIcon } from "lucide-react";
+import { ArrowLeft, ArrowRight, X, ListChecks } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { useRecipeStore } from "../recipe-view/recipeStore";
 import { EmptyState } from "@/components/EmptyState";
 import { TimerControls } from "./TimerControls";
-import { recipeImageService } from "@/services/recipeImageService";
 import type { Recipe } from "@/models/recipe";
 
 export default function CookModePage() {
   const recipe = useRecipeStore((s) => s.current);
-  const patch = useRecipeStore((s) => s.patch);
   const navigate = useNavigate();
   const [idx, setIdx] = useState(0);
-  const [imgLoading, setImgLoading] = useState(false);
-  const requested = useRef<Set<number>>(new Set());
 
   if (!recipe || !recipe.steps.length) {
     return <EmptyState title="Sin pasos" description="Genera una receta primero." />;
@@ -29,20 +25,8 @@ export default function CookModePage() {
   const stepIdx = idx - 1;
   const step = !isIntro ? recipe.steps[stepIdx] : null;
 
-  // Lazily request the step image when a step slide becomes active
-  useEffect(() => {
-    if (isIntro || !step) return;
-    if (step.imageUrl) return;
-    if (requested.current.has(stepIdx)) return;
-    requested.current.add(stepIdx);
-    setImgLoading(true);
-    recipeImageService.forStep(recipe, step, stepIdx).then((url) => {
-      if (!url) return;
-      const steps = recipe.steps.map((s, i) => (i === stepIdx ? { ...s, imageUrl: url } : s));
-      patch({ steps });
-    }).finally(() => setImgLoading(false));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [idx]);
+  // Cook mode never triggers AI image generation: we only show images
+  // that were already attached to the recipe/step elsewhere.
 
   return (
     <div className="min-h-[calc(100vh-100px)]">
@@ -72,19 +56,11 @@ export default function CookModePage() {
               <div className="mb-6 inline-flex h-12 w-12 items-center justify-center rounded-2xl gradient-primary text-xl font-bold text-primary-foreground shadow-elegant">{stepIdx + 1}</div>
               <p className="mb-6 text-2xl leading-relaxed">{step.text}</p>
 
-              <div className="mb-6 overflow-hidden rounded-2xl border border-border bg-card/60">
-                {step.imageUrl ? (
+              {step.imageUrl && (
+                <div className="mb-6 overflow-hidden rounded-2xl border border-border bg-card/60">
                   <img src={step.imageUrl} alt={`Paso ${stepIdx + 1}`} className="h-56 w-full object-cover sm:h-64 animate-fade-in" />
-                ) : (
-                  <div className="flex h-40 items-center justify-center text-muted-foreground">
-                    {imgLoading ? (
-                      <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Generando imagen del paso…</>
-                    ) : (
-                      <><ImageIcon className="mr-2 h-4 w-4" /> Imagen no disponible</>
-                    )}
-                  </div>
-                )}
-              </div>
+                </div>
+              )}
 
               {step.stepIngredients && step.stepIngredients.length > 0 && (
                 <div className="mb-6 rounded-2xl border border-border bg-card/60 p-4">

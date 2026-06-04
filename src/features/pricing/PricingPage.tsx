@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Check, Crown, Loader2, Sparkles, Tag, Smartphone, Mail } from "lucide-react";
+import { Check, Crown, Loader2, Sparkles, Tag, Smartphone, Mail, CreditCard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
@@ -11,6 +11,18 @@ import { subscriptionService } from "@/services/subscriptionService";
 import { BIZUM_PHONE, bizumService } from "@/services/bizumService";
 import { PageHeader } from "@/components/PageHeader";
 import { cn } from "@/lib/utils";
+
+const STRIPE_LINKS = {
+  monthly: "https://buy.stripe.com/fZucN792ggup8SwdNL4sE01",
+  yearly: "https://buy.stripe.com/7sYfZja6kemh6Ko7pn4sE02",
+} as const;
+
+function buildStripeUrl(plan: "monthly" | "yearly", uid?: string, email?: string | null) {
+  const u = new URL(STRIPE_LINKS[plan]);
+  if (uid) u.searchParams.set("client_reference_id", uid);
+  if (email) u.searchParams.set("prefilled_email", email);
+  return u.toString();
+}
 
 const features = [
   "Recetas ilimitadas (sin límite diario)",
@@ -33,6 +45,11 @@ export default function PricingPage() {
 
   const monthlyPrice = useMemo(() => "1 €", []);
   const yearlyPrice = useMemo(() => "10 €", []);
+
+  const handleStripe = (plan: "monthly" | "yearly") => {
+    if (!user) { navigate("/login"); return; }
+    window.location.href = buildStripeUrl(plan, user.uid, user.email);
+  };
 
   const handleCheckout = async (plan: "monthly" | "yearly") => {
     if (!user) { navigate("/login"); return; }
@@ -100,6 +117,7 @@ export default function PricingPage() {
           ctaText="Solicitar con Bizum"
           loading={loading === "monthly"}
           onCta={() => handleCheckout("monthly")}
+          onStripe={() => handleStripe("monthly")}
         />
         <PlanCard
           title="Premium Anual"
@@ -111,6 +129,7 @@ export default function PricingPage() {
           ctaText="Solicitar con Bizum"
           loading={loading === "yearly"}
           onCta={() => handleCheckout("yearly")}
+          onStripe={() => handleStripe("yearly")}
         />
       </div>
 
@@ -178,13 +197,14 @@ export default function PricingPage() {
 }
 
 function PlanCard({
-  title, price, period, ctaText, onCta, loading, highlighted, ribbon, originalPrice,
+  title, price, period, ctaText, onCta, onStripe, loading, highlighted, ribbon, originalPrice,
 }: {
   title: string;
   price: string;
   period: string;
   ctaText: string;
   onCta: () => void;
+  onStripe?: () => void;
   loading?: boolean;
   highlighted?: boolean;
   ribbon?: string;
@@ -223,6 +243,18 @@ function PlanCard({
         {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Crown className="mr-2 h-4 w-4" />}
         {ctaText}
       </Button>
+      {onStripe && (
+        <Button
+          onClick={onStripe}
+          variant="outline"
+          className="mt-2 w-full"
+        >
+          <CreditCard className="mr-2 h-4 w-4" /> Pagar con tarjeta (instantáneo)
+        </Button>
+      )}
+      <p className="mt-2 text-center text-xs text-muted-foreground">
+        Tarjeta = Premium al instante · Bizum = activación manual
+      </p>
     </Card>
   );
 }

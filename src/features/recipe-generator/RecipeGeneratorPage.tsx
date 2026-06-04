@@ -124,11 +124,11 @@ export default function RecipeGeneratorPage() {
               name="servings"
               render={({ field }) => (
                 <div className="flex items-center gap-3">
-                  <Button type="button" variant="outline" size="icon" onClick={() => field.onChange(Math.max(1, field.value - 1))}>
+                  <Button aria-label="Disminuir raciones" type="button" variant="outline" size="icon" onClick={() => field.onChange(Math.max(1, field.value - 1))}>
                     <Minus className="h-4 w-4" />
                   </Button>
                   <span className="min-w-[3rem] text-center text-2xl font-semibold tabular-nums">{field.value}</span>
-                  <Button type="button" variant="outline" size="icon" onClick={() => field.onChange(Math.min(20, field.value + 1))}>
+                  <Button aria-label="Aumentar raciones" type="button" variant="outline" size="icon" onClick={() => field.onChange(Math.min(20, field.value + 1))}>
                     <Plus className="h-4 w-4" />
                   </Button>
                 </div>

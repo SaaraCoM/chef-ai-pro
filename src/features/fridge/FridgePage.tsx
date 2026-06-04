@@ -110,7 +110,7 @@ export default function FridgePage() {
               onChange={(e) => setDraft(e.target.value)}
               maxLength={50}
             />
-            <Button type="submit" variant="outline"><Plus className="h-4 w-4" /></Button>
+            <Button aria-label="Añadir ingrediente" type="submit" variant="outline"><Plus className="h-4 w-4" /></Button>
           </form>
 
           {items.length > 0 && (
@@ -152,9 +152,9 @@ export default function FridgePage() {
 
         <SectionCard title="Raciones">
           <div className="flex items-center gap-3">
-            <Button type="button" variant="outline" size="icon" onClick={() => setServings(Math.max(1, servings - 1))}>−</Button>
+            <Button aria-label="Disminuir raciones" type="button" variant="outline" size="icon" onClick={() => setServings(Math.max(1, servings - 1))}>−</Button>
             <span className="min-w-[3rem] text-center text-2xl font-semibold tabular-nums">{servings}</span>
-            <Button type="button" variant="outline" size="icon" onClick={() => setServings(Math.min(20, servings + 1))}>+</Button>
+            <Button aria-label="Aumentar raciones" type="button" variant="outline" size="icon" onClick={() => setServings(Math.min(20, servings + 1))}>+</Button>
           </div>
         </SectionCard>
 

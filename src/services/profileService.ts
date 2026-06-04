@@ -76,15 +76,4 @@ export const profileService = {
     return data ? rowToProfile(data as ProfileRow) : null;
   },
 
-  /** Free internal activation used by coupon CHEFFGRATIS. */
-  async activatePremiumFree(uid: string): Promise<UserProfile | null> {
-    const { data, error } = await supabase
-      .from("profiles")
-      .update({ plan: "premium", subscription_status: "active" })
-      .eq("id", uid)
-      .select(SELECT_COLS)
-      .maybeSingle();
-    if (error) throw error;
-    return data ? rowToProfile(data as ProfileRow) : null;
-  },
 };

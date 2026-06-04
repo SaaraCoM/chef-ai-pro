@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { useAuthStore } from "@/features/auth/authStore";
-import { isFreeCoupon, subscriptionService } from "@/services/subscriptionService";
+import { subscriptionService } from "@/services/subscriptionService";
 import { BIZUM_PHONE, bizumService } from "@/services/bizumService";
 import { PageHeader } from "@/components/PageHeader";
 import { cn } from "@/lib/utils";
@@ -31,16 +31,11 @@ export default function PricingPage() {
   const [loading, setLoading] = useState<"monthly" | "yearly" | "coupon" | null>(null);
   const [phoneLast4, setPhoneLast4] = useState("");
 
-  const couponValid = isFreeCoupon(coupon);
-  const monthlyPrice = useMemo(() => (couponValid ? "0 €" : "1 €"), [couponValid]);
-  const yearlyPrice = useMemo(() => (couponValid ? "0 €" : "10 €"), [couponValid]);
+  const monthlyPrice = useMemo(() => "1 €", []);
+  const yearlyPrice = useMemo(() => "10 €", []);
 
   const handleCheckout = async (plan: "monthly" | "yearly") => {
     if (!user) { navigate("/login"); return; }
-    if (couponValid) {
-      await handleApplyCoupon();
-      return;
-    }
     setLoading(plan);
     try {
       const amount = plan === "monthly" ? 1 : 10;
@@ -63,13 +58,13 @@ export default function PricingPage() {
 
   const handleApplyCoupon = async () => {
     if (!user) { navigate("/login"); return; }
-    if (!couponValid) {
-      toast.error("Cupón no válido.");
+    if (!coupon.trim()) {
+      toast.error("Introduce un código.");
       return;
     }
     setLoading("coupon");
     try {
-      await subscriptionService.applyFreeCoupon(user.uid);
+      await subscriptionService.applyCoupon(coupon);
       await refreshProfile();
       toast.success("Cupón aplicado correctamente. Tu cuenta Premium está activa.");
       navigate("/", { replace: true });
@@ -103,7 +98,7 @@ export default function PricingPage() {
           price={monthlyPrice}
           period="/mes"
           ctaText="Solicitar con Bizum"
-          loading={loading === "monthly" || (loading === "coupon" && couponValid)}
+          loading={loading === "monthly"}
           onCta={() => handleCheckout("monthly")}
         />
         <PlanCard
@@ -112,9 +107,9 @@ export default function PricingPage() {
           period="/año"
           highlighted
           ribbon="Mejor oferta"
-          originalPrice={couponValid ? undefined : "12 €"}
+          originalPrice="12 €"
           ctaText="Solicitar con Bizum"
-          loading={loading === "yearly" || (loading === "coupon" && couponValid)}
+          loading={loading === "yearly"}
           onCta={() => handleCheckout("yearly")}
         />
       </div>
@@ -168,11 +163,6 @@ export default function PricingPage() {
             Aplicar cupón
           </Button>
         </div>
-        {couponValid && (
-          <p className="mt-2 text-sm text-primary animate-fade-in">
-            Cupón válido. Al activar tendrás Premium sin coste.
-          </p>
-        )}
       </Card>
 
       <div className="mt-10 grid gap-3 sm:grid-cols-2">

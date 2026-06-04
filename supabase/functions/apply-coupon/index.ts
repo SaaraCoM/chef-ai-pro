@@ -1,0 +1,72 @@
+import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+
+/**
+ * Validates a coupon code against a server-side allowlist (COUPON_CODES env,
+ * comma-separated) and, on success, activates Premium for the calling user.
+ * The coupon list is NEVER shipped to the browser.
+ */
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  try {
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    const { createClient } = await import("npm:@supabase/supabase-js@2");
+    const sb = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_ANON_KEY")!,
+      { global: { headers: { Authorization: authHeader } } },
+    );
+    const { data: u, error: ue } = await sb.auth.getUser();
+    if (ue || !u?.user) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const body = await req.json().catch(() => ({}));
+    const code = typeof body?.code === "string" ? body.code.trim().toUpperCase() : "";
+    if (!code || code.length > 64) {
+      return new Response(JSON.stringify({ error: "Código inválido" }), {
+        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const allowed = (Deno.env.get("COUPON_CODES") ?? "")
+      .split(",")
+      .map((c) => c.trim().toUpperCase())
+      .filter(Boolean);
+    if (!allowed.includes(code)) {
+      return new Response(JSON.stringify({ error: "Cupón no válido" }), {
+        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const admin = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    );
+    const { error: updateErr } = await admin
+      .from("profiles")
+      .update({ plan: "premium", subscription_status: "active" })
+      .eq("id", u.user.id);
+    if (updateErr) {
+      console.error("apply-coupon update error", updateErr);
+      return new Response(JSON.stringify({ error: "No se pudo activar Premium" }), {
+        status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    return new Response(JSON.stringify({ ok: true }), {
+      status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  } catch (e) {
+    console.error("apply-coupon error", e);
+    return new Response(JSON.stringify({ error: "Error interno" }), {
+      status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+});

@@ -27,6 +27,22 @@ Deno.serve(async (req) => {
       });
     }
 
+    // Server-side Premium check (recipe image generation is premium-only).
+    const admin = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    );
+    const { data: profileRow } = await admin
+      .from("profiles")
+      .select("plan, is_creator")
+      .eq("id", u.user.id)
+      .maybeSingle();
+    if (!(profileRow?.plan === "premium" || profileRow?.is_creator === true)) {
+      return new Response(JSON.stringify({ error: "La generación de imágenes es Premium." }), {
+        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     const { prompt } = await req.json();
     if (typeof prompt !== "string" || prompt.trim().length === 0 || prompt.length > 2000) {
       return new Response(JSON.stringify({ error: "Prompt inválido" }), {

@@ -72,8 +72,6 @@ export default function FridgePage() {
         mode: "fridge",
       });
       if (user && !usage.isPremium) {
-        try { await usageService.incrementRecipes(user.uid); } catch (e) { console.error(e); }
-        try { await usageService.markFridgeUsed(user.uid); } catch (e) { console.error(e); }
         invalidateUsage();
       }
       setRecipe(recipe);

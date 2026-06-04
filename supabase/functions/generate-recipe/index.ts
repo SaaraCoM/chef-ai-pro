@@ -107,6 +107,40 @@ Deno.serve(async (req) => {
       });
     }
 
+    // Service-role client for plan/quota enforcement (cannot be tampered by client).
+    const admin = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    );
+    const userId = userData.user.id;
+
+    const { data: profileRow } = await admin
+      .from("profiles")
+      .select("plan, is_creator")
+      .eq("id", userId)
+      .maybeSingle();
+    const isPremium =
+      profileRow?.plan === "premium" || profileRow?.is_creator === true;
+
+    // Daily quota for free users — enforced server-side.
+    const FREE_DAILY_RECIPES = 5;
+    const today = new Date().toISOString().slice(0, 10);
+    if (!isPremium) {
+      const { data: usageRow } = await admin
+        .from("usage_limits")
+        .select("recipes_generated_today")
+        .eq("user_id", userId)
+        .eq("date", today)
+        .maybeSingle();
+      const used = usageRow?.recipes_generated_today ?? 0;
+      if (used >= FREE_DAILY_RECIPES) {
+        return new Response(
+          JSON.stringify({ error: "Has alcanzado el límite diario gratuito. Hazte Premium para recetas ilimitadas." }),
+          { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+    }
+
     const body = await req.json();
     const mode = body?.mode === "fridge" ? "fridge" : "classic";
     const hasMain = typeof body?.mainIngredient === "string" && body.mainIngredient.trim().length > 0;
@@ -119,8 +153,23 @@ Deno.serve(async (req) => {
       });
     }
 
+    // Fridge mode is premium-only.
+    if (mode === "fridge" && !isPremium) {
+      // Allow first free trial: only if the free user has never used fridge before.
+      const { data: everUsed } = await admin
+        .from("usage_limits")
+        .select("id")
+        .eq("user_id", userId)
+        .eq("fridge_feature_used", true)
+        .limit(1);
+      if ((everUsed?.length ?? 0) > 0) {
+        return new Response(JSON.stringify({ error: "El modo nevera completo es Premium." }), {
+          status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+    }
+
     // --- Per-user cache lookup ---
-    const userId = userData.user.id;
     const normalized = normalizeRequest(body);
     const cacheKeySrc = JSON.stringify(normalized);
     const promptHash = await sha256Hex(cacheKeySrc);
@@ -196,6 +245,25 @@ Deno.serve(async (req) => {
           { onConflict: "user_id,prompt_hash" },
         )
         .then(({ error }) => { if (error) console.error("cache upsert", error); });
+    }
+
+    // Increment server-side daily quota (free users) and mark fridge usage.
+    if (!isPremium) {
+      const { data: usageRow } = await admin
+        .from("usage_limits")
+        .select("recipes_generated_today, fridge_feature_used")
+        .eq("user_id", userId)
+        .eq("date", today)
+        .maybeSingle();
+      const next = (usageRow?.recipes_generated_today ?? 0) + 1;
+      const fridgeUsed = (usageRow?.fridge_feature_used ?? false) || mode === "fridge";
+      await admin
+        .from("usage_limits")
+        .upsert(
+          { user_id: userId, date: today, recipes_generated_today: next, fridge_feature_used: fridgeUsed },
+          { onConflict: "user_id,date" },
+        )
+        .then(({ error }) => { if (error) console.error("usage upsert", error); });
     }
 
     return new Response(JSON.stringify({ recipe: parsed, cached: false }), {

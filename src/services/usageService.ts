@@ -27,39 +27,10 @@ export const usageService = {
     };
   },
 
-  async incrementRecipes(uid: string): Promise<UsageToday> {
-    const current = await this.getToday(uid);
-    const next = current.recipesGeneratedToday + 1;
-    const { error } = await supabase
-      .from("usage_limits")
-      .upsert(
-        {
-          user_id: uid,
-          date: current.date,
-          recipes_generated_today: next,
-          fridge_feature_used: current.fridgeFeatureUsed,
-        },
-        { onConflict: "user_id,date" }
-      );
-    if (error) throw error;
-    return { ...current, recipesGeneratedToday: next };
-  },
-
-  async markFridgeUsed(uid: string): Promise<void> {
-    const current = await this.getToday(uid);
-    const { error } = await supabase
-      .from("usage_limits")
-      .upsert(
-        {
-          user_id: uid,
-          date: current.date,
-          recipes_generated_today: current.recipesGeneratedToday,
-          fridge_feature_used: true,
-        },
-        { onConflict: "user_id,date" }
-      );
-    if (error) throw error;
-  },
+  // Note: incrementRecipes and markFridgeUsed used to live here, but quota
+  // writes are now enforced server-side (generate-recipe edge function) using
+  // the service role. RLS no longer allows authenticated users to write
+  // usage_limits directly.
 
   async hasEverUsedFridge(uid: string): Promise<boolean> {
     const { data, error } = await supabase

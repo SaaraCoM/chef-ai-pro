@@ -82,7 +82,6 @@ export default function RecipeGeneratorPage() {
     try {
       const recipe = await generator.mutateAsync(data);
       if (user && !usage.isPremium) {
-        try { await usageService.incrementRecipes(user.uid); } catch (e) { console.error(e); }
         invalidateUsage();
       }
       setRecipe(recipe);

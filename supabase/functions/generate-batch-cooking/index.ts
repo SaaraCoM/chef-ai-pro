@@ -40,6 +40,22 @@ Deno.serve(async (req) => {
       });
     }
 
+    // Server-side Premium check (batch cooking is premium-only).
+    const admin = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    );
+    const { data: profileRow } = await admin
+      .from("profiles")
+      .select("plan, is_creator")
+      .eq("id", u.user.id)
+      .maybeSingle();
+    if (!(profileRow?.plan === "premium" || profileRow?.is_creator === true)) {
+      return new Response(JSON.stringify({ error: "Batch cooking es una función Premium." }), {
+        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     const body = await req.json();
     const mode = body?.mode === "consolidate" ? "consolidate" : "generate";
     const servings = Number(body?.servings ?? 2);

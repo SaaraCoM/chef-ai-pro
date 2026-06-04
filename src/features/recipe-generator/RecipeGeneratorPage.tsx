@@ -22,6 +22,7 @@ import { PremiumModal } from "@/features/freemium/PremiumModal";
 import { useUsageLimits, useInvalidateUsage } from "@/features/freemium/useUsageLimits";
 import { useAuthStore } from "@/features/auth/authStore";
 import { usageService } from "@/services/usageService";
+import { Seo } from "@/components/Seo";
 
 export default function RecipeGeneratorPage() {
   const navigate = useNavigate();
@@ -94,6 +95,12 @@ export default function RecipeGeneratorPage() {
 
   return (
     <div>
+      <Seo
+        title="Generar receta con IA — ChefIA Pro"
+        description="Crea recetas personalizadas con IA según tus ingredientes, utensilios, raciones y restricciones alimentarias."
+        path="/generate"
+        noIndex
+      />
       <PageHeader
         title="Generar receta con IA"
         subtitle="Cuéntale a tu chef qué quieres cocinar y la IA hará el resto"

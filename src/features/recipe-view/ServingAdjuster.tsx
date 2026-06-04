@@ -12,11 +12,11 @@ export function ServingAdjuster() {
       <Users className="h-5 w-5 text-primary" />
       <span className="text-sm font-medium">Raciones</span>
       <div className="ml-2 flex items-center gap-2">
-        <Button variant="outline" size="icon" onClick={() => setServings(recipe.servings - 1)} disabled={recipe.servings <= 1}>
+        <Button aria-label="Disminuir raciones" variant="outline" size="icon" onClick={() => setServings(recipe.servings - 1)} disabled={recipe.servings <= 1}>
           <Minus className="h-4 w-4" />
         </Button>
         <span className="min-w-[2.5rem] text-center text-xl font-semibold tabular-nums">{recipe.servings}</span>
-        <Button variant="outline" size="icon" onClick={() => setServings(recipe.servings + 1)} disabled={recipe.servings >= 20}>
+        <Button aria-label="Aumentar raciones" variant="outline" size="icon" onClick={() => setServings(recipe.servings + 1)} disabled={recipe.servings >= 20}>
           <Plus className="h-4 w-4" />
         </Button>
       </div>

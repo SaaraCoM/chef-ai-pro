@@ -12,6 +12,7 @@ import { useAuthStore } from "@/features/auth/authStore";
 import { mealPlanService } from "@/services/mealPlanService";
 import { firestoreService } from "@/services/firestoreService";
 import type { Recipe } from "@/models/recipe";
+import { Seo } from "@/components/Seo";
 
 function isoAddDays(start: string, n: number) {
   const d = new Date(start + "T00:00:00");
@@ -136,6 +137,7 @@ export default function BatchCookingPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8">
+      <Seo title="Batch cooking — ChefIA Pro" description="Cocina una vez y come toda la semana con un plan optimizado por IA: lista de la compra, pasos y conservación." path="/batch-cooking" noIndex />
       <PageHeader
         title="Batch cooking"
         subtitle="Cocina una vez, come toda la semana. Genera un plan optimizado o consolida tu planner."

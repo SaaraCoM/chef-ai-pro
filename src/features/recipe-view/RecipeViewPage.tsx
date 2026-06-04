@@ -19,6 +19,7 @@ import { PdfExportButton } from "@/features/pdf-export/PdfExportButton";
 import { PremiumModal } from "@/features/freemium/PremiumModal";
 import { useUsageLimits, useInvalidateUsage } from "@/features/freemium/useUsageLimits";
 import { recipeImageService } from "@/services/recipeImageService";
+import { Seo } from "@/components/Seo";
 
 export default function RecipeViewPage() {
   const { id } = useParams();
@@ -87,18 +88,34 @@ export default function RecipeViewPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title=""
-        actions={
-          <>
-            <PdfExportButton recipe={recipe} advanced={usage.isPremium} />
-            <Button variant="outline" onClick={handleSave} disabled={saving}>
-              {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-              Guardar
-            </Button>
-          </>
-        }
+      <Seo
+        title={`${recipe.title} — ChefIA Pro`}
+        description={(typeof recipe.summary === "string" ? recipe.summary : recipe.summary?.whatItIs) || `Receta de ${recipe.title} con ingredientes, pasos y técnicas clave.`}
+        path={recipe.id ? `/recipe/${recipe.id}` : "/recipe"}
+        image={recipe.imageUrl}
+        type="article"
+        noIndex={!recipe.id}
+        jsonLd={{
+          "@context": "https://schema.org",
+          "@type": "Recipe",
+          name: recipe.title,
+          description: typeof recipe.summary === "string" ? recipe.summary : recipe.summary?.whatItIs,
+          image: recipe.imageUrl ? [recipe.imageUrl] : undefined,
+          recipeYield: `${recipe.servings} raciones`,
+          recipeIngredient: recipe.ingredients.map((i) => `${i.quantity ?? ""} ${i.unit ?? ""} ${i.name}`.trim()),
+          recipeInstructions: recipe.steps.map((s, i) => ({ "@type": "HowToStep", position: i + 1, text: s.text })),
+        }}
       />
+      <header className="mb-2 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <h1 className="text-3xl sm:text-4xl">{recipe.title}</h1>
+        <div className="flex flex-wrap gap-2">
+          <PdfExportButton recipe={recipe} advanced={usage.isPremium} />
+          <Button variant="outline" onClick={handleSave} disabled={saving}>
+            {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+            Guardar
+          </Button>
+        </div>
+      </header>
 
       {/* Hero image of the plated dish */}
       <div className="relative overflow-hidden rounded-3xl border border-border bg-card shadow-elegant">

@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { authRepository } from "@/repositories/authRepository";
 import { friendlyAuthError } from "@/core/errors";
 import { APP_NAME } from "@/core/constants";
+import { Seo } from "@/components/Seo";
 
 const schema = z.object({
   displayName: z.string().min(2, "Mínimo 2 caracteres"),
@@ -39,7 +40,8 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center gradient-hero px-4 py-12">
+    <main className="flex min-h-screen items-center justify-center gradient-hero px-4 py-12">
+      <Seo title="Crear cuenta — ChefIA Pro" description="Crea tu cuenta en ChefIA Pro y empieza a generar recetas con IA adaptadas a ti." path="/register" />
       <div className="w-full max-w-md">
         <div className="mb-8 flex flex-col items-center gap-3 text-center">
           <span className="flex h-14 w-14 items-center justify-center rounded-2xl gradient-primary text-primary-foreground shadow-elegant">
@@ -74,6 +76,6 @@ export default function RegisterPage() {
           </p>
         </form>
       </div>
-    </div>
+    </main>
   );
 }

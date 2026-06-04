@@ -11,6 +11,7 @@ import { useAuthStore } from "@/features/auth/authStore";
 import { profileService } from "@/services/profileService";
 import { emptyPreferences, type UserPreferences } from "@/models/appUser";
 import { PreferencesEditor } from "./PreferencesEditor";
+import { Seo } from "@/components/Seo";
 
 export default function ProfilePage() {
   const user = useAuthStore((s) => s.user);
@@ -47,6 +48,7 @@ export default function ProfilePage() {
 
   return (
     <div>
+      <Seo title="Mi perfil — ChefIA Pro" description="Personaliza la IA con tus preferencias de cocina, intolerancias y utensilios disponibles." path="/profile" noIndex />
       <PageHeader title="Mi perfil" subtitle="Personaliza la IA con tus preferencias de cocina" />
 
       <div className="space-y-6">

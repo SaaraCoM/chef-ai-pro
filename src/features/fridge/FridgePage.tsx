@@ -15,6 +15,7 @@ import { usageService } from "@/services/usageService";
 import { useUsageLimits, useInvalidateUsage } from "@/features/freemium/useUsageLimits";
 import { PremiumModal } from "@/features/freemium/PremiumModal";
 import { UsageStatusCard } from "@/features/freemium/UsageStatusCard";
+import { Seo } from "@/components/Seo";
 
 const SUGGESTIONS = [
   "Pollo", "Huevos", "Cebolla", "Ajo", "Tomate", "Patata", "Arroz",
@@ -84,6 +85,7 @@ export default function FridgePage() {
 
   return (
     <div>
+      <Seo title="Nevera inteligente — ChefIA Pro" description="Indica los ingredientes que tienes en la nevera y la IA te propondrá recetas reproducibles al instante." path="/fridge" noIndex />
       <PageHeader title="¿Qué hay en mi nevera?" subtitle="Dime qué tienes y la IA te propondrá una receta." />
 
       <div className="mb-6"><UsageStatusCard /></div>
@@ -110,7 +112,7 @@ export default function FridgePage() {
               onChange={(e) => setDraft(e.target.value)}
               maxLength={50}
             />
-            <Button type="submit" variant="outline"><Plus className="h-4 w-4" /></Button>
+            <Button aria-label="Añadir ingrediente" type="submit" variant="outline"><Plus className="h-4 w-4" /></Button>
           </form>
 
           {items.length > 0 && (
@@ -152,9 +154,9 @@ export default function FridgePage() {
 
         <SectionCard title="Raciones">
           <div className="flex items-center gap-3">
-            <Button type="button" variant="outline" size="icon" onClick={() => setServings(Math.max(1, servings - 1))}>−</Button>
+            <Button aria-label="Disminuir raciones" type="button" variant="outline" size="icon" onClick={() => setServings(Math.max(1, servings - 1))}>−</Button>
             <span className="min-w-[3rem] text-center text-2xl font-semibold tabular-nums">{servings}</span>
-            <Button type="button" variant="outline" size="icon" onClick={() => setServings(Math.min(20, servings + 1))}>+</Button>
+            <Button aria-label="Aumentar raciones" type="button" variant="outline" size="icon" onClick={() => setServings(Math.min(20, servings + 1))}>+</Button>
           </div>
         </SectionCard>
 

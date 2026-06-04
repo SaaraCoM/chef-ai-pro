@@ -90,7 +90,7 @@ export default function RecipeViewPage() {
     <div className="space-y-6">
       <Seo
         title={`${recipe.title} — ChefIA Pro`}
-        description={(recipe.summary || `Receta de ${recipe.title} con ingredientes, pasos y técnicas clave.`).slice(0, 160)}
+        description={(typeof recipe.summary === "string" ? recipe.summary : recipe.summary?.whatItIs) || `Receta de ${recipe.title} con ingredientes, pasos y técnicas clave.`}
         path={recipe.id ? `/recipe/${recipe.id}` : "/recipe"}
         image={recipe.imageUrl}
         type="article"
@@ -99,7 +99,7 @@ export default function RecipeViewPage() {
           "@context": "https://schema.org",
           "@type": "Recipe",
           name: recipe.title,
-          description: recipe.summary || undefined,
+          description: typeof recipe.summary === "string" ? recipe.summary : recipe.summary?.whatItIs,
           image: recipe.imageUrl ? [recipe.imageUrl] : undefined,
           recipeYield: `${recipe.servings} raciones`,
           recipeIngredient: recipe.ingredients.map((i) => `${i.quantity ?? ""} ${i.unit ?? ""} ${i.name}`.trim()),

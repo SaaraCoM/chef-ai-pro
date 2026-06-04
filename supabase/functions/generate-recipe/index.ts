@@ -247,6 +247,25 @@ Deno.serve(async (req) => {
         .then(({ error }) => { if (error) console.error("cache upsert", error); });
     }
 
+    // Increment server-side daily quota (free users) and mark fridge usage.
+    if (!isPremium) {
+      const { data: usageRow } = await admin
+        .from("usage_limits")
+        .select("recipes_generated_today, fridge_feature_used")
+        .eq("user_id", userId)
+        .eq("date", today)
+        .maybeSingle();
+      const next = (usageRow?.recipes_generated_today ?? 0) + 1;
+      const fridgeUsed = (usageRow?.fridge_feature_used ?? false) || mode === "fridge";
+      await admin
+        .from("usage_limits")
+        .upsert(
+          { user_id: userId, date: today, recipes_generated_today: next, fridge_feature_used: fridgeUsed },
+          { onConflict: "user_id,date" },
+        )
+        .then(({ error }) => { if (error) console.error("usage upsert", error); });
+    }
+
     return new Response(JSON.stringify({ recipe: parsed, cached: false }), {
       status: 200,
       headers: { ...corsHeaders, "Content-Type": "application/json" },

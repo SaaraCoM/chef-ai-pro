@@ -11,6 +11,7 @@ import { useAuthStore } from "@/features/auth/authStore";
 import { mealPlanService, type MealPlanData } from "@/services/mealPlanService";
 import { recipeRepository } from "@/repositories/recipeRepository";
 import type { Recipe } from "@/models/recipe";
+import { Seo } from "@/components/Seo";
 
 const DAYS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
 const SLOTS = [
@@ -74,6 +75,7 @@ export default function MealPlannerPage() {
 
   return (
     <div>
+      <Seo title="Meal planner — ChefIA Pro" description="Planifica la semana con tus recetas guardadas: organiza comidas y cenas en un calendario." path="/planner" noIndex />
       <PageHeader
         title="Meal planner semanal"
         subtitle="Organiza tus comidas de la semana con tus recetas guardadas."

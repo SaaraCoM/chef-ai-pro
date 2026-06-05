@@ -8,7 +8,6 @@ export function RecipeDetails() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-3xl sm:text-4xl text-gradient">{recipe.title}</h1>
       {recipe.summary.whatItIs && (
         <p className="text-lg text-muted-foreground">{recipe.summary.whatItIs}</p>
       )}

@@ -1,4 +1,4 @@
-# ChefIA Pro
+# NotCooked
 
 Aplicación web profesional de recetas con IA. Genera, ajusta, cocina paso a paso, exporta a PDF y guarda recetas en tu cuenta.
 

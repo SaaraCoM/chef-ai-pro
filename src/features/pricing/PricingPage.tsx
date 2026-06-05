@@ -96,8 +96,8 @@ export default function PricingPage() {
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:py-12">
       <Seo
-        title="Precios y planes — ChefIA Pro"
-        description="Planes Premium de ChefIA Pro: recetas ilimitadas, meal planner, batch cooking y exportación PDF avanzada. Cancela cuando quieras."
+        title="Precios y planes — NotCooked"
+        description="Planes Premium de NotCooked: recetas ilimitadas, meal planner, batch cooking y exportación PDF avanzada. Cancela cuando quieras."
         path="/pricing"
       />
       <PageHeader

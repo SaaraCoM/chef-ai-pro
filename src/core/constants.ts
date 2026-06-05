@@ -1,4 +1,4 @@
-export const APP_NAME = "ChefIA Pro";
+export const APP_NAME = "NotCooked";
 export const APP_TAGLINE = "Recetas inteligentes con IA";
 
 /** Freemium limits applied to users on the "free" plan. */

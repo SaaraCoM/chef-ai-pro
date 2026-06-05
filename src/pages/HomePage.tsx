@@ -10,7 +10,7 @@ export default function HomePage() {
   return (
     <div className="space-y-10">
       <Seo
-        title="ChefIA Pro — Genera recetas con IA"
+        title="NotCooked — Genera recetas con IA"
         description="Tu chef personal con IA: genera recetas, ajusta raciones, cocina paso a paso y exporta a PDF. Recetas adaptadas a tus ingredientes y restricciones."
         path="/"
       />

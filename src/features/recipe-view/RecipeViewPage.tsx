@@ -20,6 +20,7 @@ import { PremiumModal } from "@/features/freemium/PremiumModal";
 import { useUsageLimits, useInvalidateUsage } from "@/features/freemium/useUsageLimits";
 import { recipeImageService } from "@/services/recipeImageService";
 import { Seo } from "@/components/Seo";
+import { geminiRecipeAIService } from "@/services/geminiRecipeAIService";
 
 export default function RecipeViewPage() {
   const { id } = useParams();
@@ -34,6 +35,7 @@ export default function RecipeViewPage() {
   const invalidateUsage = useInvalidateUsage();
   const [premiumOpen, setPremiumOpen] = useState(false);
   const [genImg, setGenImg] = useState(false);
+  const [genFull, setGenFull] = useState(false);
 
   useEffect(() => {
     if (id && user && (!recipe || recipe.id !== id)) {
@@ -54,6 +56,39 @@ export default function RecipeViewPage() {
     }).finally(() => setGenImg(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recipe?.title]);
+
+  // If recipe was persisted without full content (e.g. saved from Batch Cooking),
+  // lazily generate the full recipe (steps, key points, etc.) and persist it.
+  useEffect(() => {
+    if (!recipe || !user || genFull) return;
+    if (recipe.steps.length > 0) return;
+    setGenFull(true);
+    const dish = recipe.title;
+    const mainIngredient = recipe.ingredients[0]?.name ?? "";
+    geminiRecipeAIService
+      .generateRecipe({
+        mainIngredient,
+        desiredDish: dish,
+        servings: recipe.servings || 2,
+        availableTools: [],
+        dietaryRestrictions: [],
+        availableIngredients: recipe.ingredients.map((i) => i.name),
+        mode: "classic",
+      })
+      .then(async (full) => {
+        const merged = { ...full, id: recipe.id, title: recipe.title, imageUrl: recipe.imageUrl };
+        setRecipe(merged);
+        if (recipe.id) {
+          try {
+            const id = await recipeRepository.save(user.uid, merged);
+            setRecipe({ ...merged, id });
+          } catch { /* keep in-memory copy */ }
+        }
+      })
+      .catch(() => toast.error("No se pudo completar la receta"))
+      .finally(() => setGenFull(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recipe?.id, recipe?.title, user?.uid]);
 
   if (loading) return <LoadingView label="Cargando receta..." />;
   if (!recipe) {
@@ -89,7 +124,7 @@ export default function RecipeViewPage() {
   return (
     <div className="space-y-6">
       <Seo
-        title={`${recipe.title} — ChefIA Pro`}
+        title={`${recipe.title} — NotCooked`}
         description={(typeof recipe.summary === "string" ? recipe.summary : recipe.summary?.whatItIs) || `Receta de ${recipe.title} con ingredientes, pasos y técnicas clave.`}
         path={recipe.id ? `/recipe/${recipe.id}` : "/recipe"}
         image={recipe.imageUrl}
@@ -107,8 +142,8 @@ export default function RecipeViewPage() {
         }}
       />
       <header className="mb-2 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <h1 className="text-3xl sm:text-4xl">{recipe.title}</h1>
-        <div className="flex flex-wrap gap-2">
+        <h1 className="min-w-0 break-words text-2xl sm:text-4xl">{recipe.title}</h1>
+        <div className="flex flex-wrap gap-2 sm:shrink-0">
           <PdfExportButton recipe={recipe} advanced={usage.isPremium} />
           <Button variant="outline" onClick={handleSave} disabled={saving}>
             {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
@@ -120,9 +155,9 @@ export default function RecipeViewPage() {
       {/* Hero image of the plated dish */}
       <div className="relative overflow-hidden rounded-3xl border border-border bg-card shadow-elegant">
         {recipe.imageUrl ? (
-          <img src={recipe.imageUrl} alt={recipe.title} className="h-64 w-full object-cover sm:h-80 animate-fade-in" />
+          <img src={recipe.imageUrl} alt={recipe.title} className="h-48 w-full object-cover sm:h-80 animate-fade-in" />
         ) : (
-          <div className="flex h-64 w-full items-center justify-center bg-gradient-to-br from-primary/5 via-accent/5 to-primary/10 sm:h-80">
+          <div className="flex h-48 w-full items-center justify-center bg-gradient-to-br from-primary/5 via-accent/5 to-primary/10 sm:h-80">
             <div className="flex items-center gap-2 text-muted-foreground">
               {genImg ? <Loader2 className="h-5 w-5 animate-spin" /> : <ImageIcon className="h-5 w-5" />}
               <span>{genImg ? "Generando imagen del plato…" : "Imagen no disponible"}</span>
@@ -136,10 +171,21 @@ export default function RecipeViewPage() {
       {/* Big prominent Cook button */}
       <div className="flex justify-center">
         <PremiumButton
-          onClick={() => navigate("/cook")}
-          className="h-16 min-w-[260px] text-lg shadow-elegant hover:scale-[1.02] transition-transform animate-fade-in"
+          onClick={() => {
+            if (recipe.steps.length === 0) {
+              toast.info(genFull ? "Completando la receta…" : "La receta aún no tiene pasos.");
+              return;
+            }
+            navigate("/cook");
+          }}
+          disabled={genFull}
+          className="h-14 w-full max-w-[320px] text-base shadow-elegant hover:scale-[1.02] transition-transform animate-fade-in sm:h-16 sm:text-lg"
         >
-          <ChefHat className="mr-3 h-6 w-6" /> Empezar a cocinar
+          {genFull ? (
+            <><Loader2 className="mr-3 h-5 w-5 animate-spin" /> Preparando pasos…</>
+          ) : (
+            <><ChefHat className="mr-3 h-5 w-5 sm:h-6 sm:w-6" /> Empezar a cocinar</>
+          )}
         </PremiumButton>
       </div>
 

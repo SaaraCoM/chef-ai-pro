@@ -43,7 +43,7 @@ export default function LoginPage() {
 
   return (
     <main className="flex min-h-screen items-center justify-center gradient-hero px-4 py-12">
-      <Seo title="Iniciar sesión — ChefIA Pro" description="Accede a tu cuenta de ChefIA Pro para generar recetas, guardar favoritas y planificar tu semana." path="/login" noIndex />
+      <Seo title="Iniciar sesión — NotCooked" description="Accede a tu cuenta de NotCooked para generar recetas, guardar favoritas y planificar tu semana." path="/login" noIndex />
       <div className="w-full max-w-md">
         <div className="mb-8 flex flex-col items-center gap-3 text-center">
           <span className="flex h-14 w-14 items-center justify-center rounded-2xl gradient-primary text-primary-foreground shadow-elegant">

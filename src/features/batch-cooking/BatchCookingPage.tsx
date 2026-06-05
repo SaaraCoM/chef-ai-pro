@@ -137,7 +137,7 @@ export default function BatchCookingPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8">
-      <Seo title="Batch cooking — ChefIA Pro" description="Cocina una vez y come toda la semana con un plan optimizado por IA: lista de la compra, pasos y conservación." path="/batch-cooking" noIndex />
+      <Seo title="Batch cooking — NotCooked" description="Cocina una vez y come toda la semana con un plan optimizado por IA: lista de la compra, pasos y conservación." path="/batch-cooking" noIndex />
       <PageHeader
         title="Batch cooking"
         subtitle="Cocina una vez, come toda la semana. Genera un plan optimizado o consolida tu planner."

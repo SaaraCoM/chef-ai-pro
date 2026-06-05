@@ -47,7 +47,7 @@ export const pdfService = {
     doc.setFont("helvetica", "bold");
     doc.setFontSize(12);
     doc.setTextColor(200, 80, 30);
-    doc.text("ChefIA Pro", MARGIN, 80);
+    doc.text("NotCooked", MARGIN, 80);
 
     doc.setFontSize(32);
     doc.setTextColor(30, 25, 20);
@@ -171,7 +171,7 @@ export const pdfService = {
     const file = new File([blob], `${recipe.title}.pdf`, { type: "application/pdf" });
     const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
     if (nav.canShare && nav.canShare({ files: [file] })) {
-      await nav.share({ files: [file], title: recipe.title, text: "Mi receta de ChefIA Pro" });
+      await nav.share({ files: [file], title: recipe.title, text: "Mi receta de NotCooked" });
       return true;
     }
     return false;

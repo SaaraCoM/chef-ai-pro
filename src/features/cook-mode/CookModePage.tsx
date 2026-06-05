@@ -31,7 +31,7 @@ export default function CookModePage() {
 
   return (
     <div className="min-h-[calc(100vh-100px)]">
-      <Seo title={`Cocinando: ${recipe.title} — ChefIA Pro`} description="Modo cocinar paso a paso con temporizadores integrados." path="/cook" noIndex />
+      <Seo title={`Cocinando: ${recipe.title} — NotCooked`} description="Modo cocinar paso a paso con temporizadores integrados." path="/cook" noIndex />
       <div className="mb-6 flex items-center justify-between gap-4">
         <Button variant="ghost" onClick={() => navigate(-1)}><X className="mr-2 h-4 w-4" />Salir</Button>
         <div className="flex-1">

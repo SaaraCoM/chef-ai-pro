@@ -89,7 +89,7 @@ export default function RecipeViewPage() {
   return (
     <div className="space-y-6">
       <Seo
-        title={`${recipe.title} — ChefIA Pro`}
+        title={`${recipe.title} — NotCooked`}
         description={(typeof recipe.summary === "string" ? recipe.summary : recipe.summary?.whatItIs) || `Receta de ${recipe.title} con ingredientes, pasos y técnicas clave.`}
         path={recipe.id ? `/recipe/${recipe.id}` : "/recipe"}
         image={recipe.imageUrl}

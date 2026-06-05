@@ -41,7 +41,7 @@ export default function RegisterPage() {
 
   return (
     <main className="flex min-h-screen items-center justify-center gradient-hero px-4 py-12">
-      <Seo title="Crear cuenta — ChefIA Pro" description="Crea tu cuenta en ChefIA Pro y empieza a generar recetas con IA adaptadas a ti." path="/register" />
+      <Seo title="Crear cuenta — NotCooked" description="Crea tu cuenta en NotCooked y empieza a generar recetas con IA adaptadas a ti." path="/register" />
       <div className="w-full max-w-md">
         <div className="mb-8 flex flex-col items-center gap-3 text-center">
           <span className="flex h-14 w-14 items-center justify-center rounded-2xl gradient-primary text-primary-foreground shadow-elegant">

@@ -32,7 +32,7 @@ export default function SavedRecipesPage() {
 
   return (
     <div>
-      <Seo title="Mis recetas — ChefIA Pro" description="Tu colección personal de recetas guardadas. Búscalas, edítalas y cocínalas paso a paso." path="/saved" noIndex />
+      <Seo title="Mis recetas — NotCooked" description="Tu colección personal de recetas guardadas. Búscalas, edítalas y cocínalas paso a paso." path="/saved" noIndex />
       <PageHeader title="Mis recetas" subtitle="Tu colección culinaria personal" />
       <div className="mb-6 grid gap-4 sm:grid-cols-[1fr_auto] sm:items-start">
         <div className="relative max-w-md">

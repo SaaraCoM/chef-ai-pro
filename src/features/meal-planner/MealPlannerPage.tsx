@@ -75,7 +75,7 @@ export default function MealPlannerPage() {
 
   return (
     <div>
-      <Seo title="Meal planner — ChefIA Pro" description="Planifica la semana con tus recetas guardadas: organiza comidas y cenas en un calendario." path="/planner" noIndex />
+      <Seo title="Meal planner — NotCooked" description="Planifica la semana con tus recetas guardadas: organiza comidas y cenas en un calendario." path="/planner" noIndex />
       <PageHeader
         title="Meal planner semanal"
         subtitle="Organiza tus comidas de la semana con tus recetas guardadas."

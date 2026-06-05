@@ -96,7 +96,7 @@ export default function RecipeGeneratorPage() {
   return (
     <div>
       <Seo
-        title="Generar receta con IA — ChefIA Pro"
+        title="Generar receta con IA — NotCooked"
         description="Crea recetas personalizadas con IA según tus ingredientes, utensilios, raciones y restricciones alimentarias."
         path="/generate"
         noIndex

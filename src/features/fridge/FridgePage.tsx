@@ -85,7 +85,7 @@ export default function FridgePage() {
 
   return (
     <div>
-      <Seo title="Nevera inteligente — ChefIA Pro" description="Indica los ingredientes que tienes en la nevera y la IA te propondrá recetas reproducibles al instante." path="/fridge" noIndex />
+      <Seo title="Nevera inteligente — NotCooked" description="Indica los ingredientes que tienes en la nevera y la IA te propondrá recetas reproducibles al instante." path="/fridge" noIndex />
       <PageHeader title="¿Qué hay en mi nevera?" subtitle="Dime qué tienes y la IA te propondrá una receta." />
 
       <div className="mb-6"><UsageStatusCard /></div>

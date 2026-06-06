@@ -15,8 +15,10 @@ import { Seo } from "@/components/Seo";
 
 const DAYS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
 const SLOTS = [
+  { key: "breakfast" as const, label: "Desayuno" },
   { key: "lunch" as const, label: "Comida" },
   { key: "dinner" as const, label: "Cena" },
+  { key: "snack" as const, label: "Snack" },
 ];
 
 function addDays(iso: string, n: number): string {
@@ -47,7 +49,7 @@ export default function MealPlannerPage() {
 
   const dayList = useMemo(() => DAYS.map((d, i) => ({ label: d, iso: addDays(weekStart, i) })), [weekStart]);
 
-  const setSlot = (iso: string, slot: "lunch" | "dinner", recipeId: string | null) => {
+  const setSlot = (iso: string, slot: "breakfast" | "lunch" | "dinner" | "snack", recipeId: string | null) => {
     setPlan((prev) => {
       const current = prev.days[iso] ?? {};
       const next = { ...current };
@@ -56,7 +58,7 @@ export default function MealPlannerPage() {
       } else {
         const recipe = recipes.find((r) => r.id === recipeId);
         if (!recipe?.id) return prev;
-        next[slot] = { recipeId: recipe.id, title: recipe.title };
+        next[slot] = { recipeId: recipe.id, title: recipe.title, source: "manual" };
       }
       return { ...prev, days: { ...prev.days, [iso]: next } };
     });

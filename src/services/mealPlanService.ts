@@ -1,9 +1,22 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 
+export type MealSlotKey = "breakfast" | "lunch" | "dinner" | "snack";
+
+export interface MealSlotEntry {
+  recipeId: string;
+  title: string;
+  source?: "manual" | "batch_cooking" | "imported" | "generated";
+  batchId?: string;
+  /** Optional second option for the same slot. */
+  alt?: { recipeId: string; title: string; source?: MealSlotEntry["source"]; batchId?: string };
+}
+
+export type MealDay = Partial<Record<MealSlotKey, MealSlotEntry>>;
+
 export interface MealPlanData {
-  /** Map "YYYY-MM-DD" -> { lunch?: { recipeId, title }, dinner?: {...} } */
-  days: Record<string, { lunch?: { recipeId: string; title: string }; dinner?: { recipeId: string; title: string } }>;
+  /** Map "YYYY-MM-DD" -> day slots */
+  days: Record<string, MealDay>;
 }
 
 function isoMonday(date: Date): string {

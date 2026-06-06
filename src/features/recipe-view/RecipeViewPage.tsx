@@ -141,9 +141,9 @@ export default function RecipeViewPage() {
           recipeInstructions: recipe.steps.map((s, i) => ({ "@type": "HowToStep", position: i + 1, text: s.text })),
         }}
       />
-      <header className="mb-2 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <header className="mb-2 flex flex-col items-center gap-4 text-center sm:flex-row sm:items-end sm:justify-between sm:text-left">
         <h1 className="min-w-0 break-words text-2xl sm:text-4xl">{recipe.title}</h1>
-        <div className="flex flex-wrap gap-2 sm:shrink-0">
+        <div className="flex w-full flex-wrap justify-center gap-2 sm:w-auto sm:justify-end sm:shrink-0">
           <PdfExportButton recipe={recipe} advanced={usage.isPremium} />
           <Button variant="outline" onClick={handleSave} disabled={saving}>
             {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}

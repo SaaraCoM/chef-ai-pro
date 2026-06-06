@@ -4,12 +4,19 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Loader2, ChefHat, ShoppingBasket, Clock, Refrigerator, ListOrdered, Sparkles } from "lucide-react";
+import {
+  Loader2, ChefHat, ShoppingBasket, Clock, Refrigerator, ListOrdered, Sparkles,
+  CalendarPlus, Shuffle, Plus,
+} from "lucide-react";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
+} from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PageHeader } from "@/components/PageHeader";
 import { toast } from "sonner";
 import { batchCookingService, type BatchCookingPlan } from "@/services/batchCookingService";
 import { useAuthStore } from "@/features/auth/authStore";
-import { mealPlanService } from "@/services/mealPlanService";
+import { mealPlanService, type MealSlotKey, type MealDay } from "@/services/mealPlanService";
 import { firestoreService } from "@/services/firestoreService";
 import type { Recipe } from "@/models/recipe";
 import { Seo } from "@/components/Seo";
@@ -20,54 +27,30 @@ function isoAddDays(start: string, n: number) {
   return d.toISOString().slice(0, 10);
 }
 
-async function persistPlanToPlanner(uid: string, plan: BatchCookingPlan) {
-  const weekStart = mealPlanService.weekStart();
-  const week = await mealPlanService.getWeek(uid, weekStart);
-  const days = { ...week.days };
-  // Build slot order: lunch d0, dinner d0, lunch d1, dinner d1, ...
-  const slots: Array<{ date: string; slot: "lunch" | "dinner" }> = [];
-  for (let i = 0; i < 7; i++) {
-    slots.push({ date: isoAddDays(weekStart, i), slot: "lunch" });
-    slots.push({ date: isoAddDays(weekStart, i), slot: "dinner" });
-  }
-
-  let slotIdx = 0;
-  for (const r of plan.recipes) {
-    // Build a minimal Recipe and persist it so it has a real id
-    const recipe: Recipe = {
-      title: r.title,
-      summary: { whatItIs: r.notes ?? "", difficulty: "Fácil", estimatedTimeMinutes: r.cookMinutes },
-      assumptions: [],
-      kcal: 0,
-      servings: r.servings,
-      baseServings: r.servings,
-      ingredients: (r.mainIngredients ?? []).map((name) => ({ name, quantity: 0, unit: "", substitutions: [] })),
-      tools: [],
-      steps: [],
-      keyPoints: { criticalTechniques: [], commonMistakes: [], howToKnowItIsDone: [] },
-      variations: [],
-    };
-    const id = await firestoreService.saveRecipe(uid, recipe);
-
-    // Find next free slot, skipping the ones already filled with this recipe id/title
-    while (slotIdx < slots.length) {
-      const { date, slot } = slots[slotIdx];
-      const dayObj = days[date] ?? {};
-      const existing = dayObj[slot];
-      const alreadyHere = existing && (existing.recipeId === id || existing.title.toLowerCase() === r.title.toLowerCase());
-      if (!existing) {
-        days[date] = { ...dayObj, [slot]: { recipeId: id, title: r.title } };
-        slotIdx++;
-        break;
-      }
-      if (alreadyHere) { slotIdx++; break; } // de-dup
-      slotIdx++;
-    }
-    if (slotIdx >= slots.length) break;
-  }
-
-  await mealPlanService.upsertWeek(uid, weekStart, { days });
+function buildRecipeFromBatch(r: BatchCookingPlan["recipes"][number]): Recipe {
+  return {
+    title: r.title,
+    summary: { whatItIs: r.notes ?? "", difficulty: "Fácil", estimatedTimeMinutes: r.cookMinutes },
+    assumptions: [],
+    kcal: 0,
+    servings: r.servings,
+    baseServings: r.servings,
+    ingredients: (r.mainIngredients ?? []).map((name) => ({ name, quantity: 0, unit: "", substitutions: [] })),
+    tools: [],
+    steps: [],
+    keyPoints: { criticalTechniques: [], commonMistakes: [], howToKnowItIsDone: [] },
+    variations: [],
+  };
 }
+
+const SLOT_OPTIONS: Array<{ key: MealSlotKey; label: string }> = [
+  { key: "breakfast", label: "Desayuno" },
+  { key: "lunch", label: "Comida" },
+  { key: "dinner", label: "Cena" },
+  { key: "snack", label: "Snack" },
+];
+
+const AUTO_ROTATION: MealSlotKey[] = ["lunch", "dinner"];
 
 export default function BatchCookingPage() {
   const { user, profile } = useAuthStore();
@@ -76,6 +59,18 @@ export default function BatchCookingPage() {
   const [preferences, setPreferences] = useState("");
   const [plan, setPlan] = useState<BatchCookingPlan | null>(null);
   const [loading, setLoading] = useState(false);
+  const [batchId] = useState<string>(() => crypto.randomUUID());
+  const [busy, setBusy] = useState(false);
+
+  // Add-to-planner dialog state
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [dialogMode, setDialogMode] = useState<"single" | "all">("single");
+  const [dialogRecipeIdx, setDialogRecipeIdx] = useState<number | null>(null);
+  const [dialogWeekStart, setDialogWeekStart] = useState<string>(mealPlanService.weekStart());
+  const [dialogDate, setDialogDate] = useState<string>(mealPlanService.weekStart());
+  const [dialogSlot, setDialogSlot] = useState<MealSlotKey>("lunch");
+  const [conflictChoice, setConflictChoice] = useState<"replace" | "alt" | "cancel">("replace");
+
   const [plannerTitles, setPlannerTitles] = useState<string[]>([]);
 
   const restrictions = useMemo(() => profile?.preferences.intolerances ?? [], [profile]);
@@ -109,10 +104,7 @@ export default function BatchCookingPage() {
         servings, meals, restrictions, tools, preferences,
       });
       setPlan(p);
-      if (user) {
-        try { await persistPlanToPlanner(user.uid, p); toast.success("Plan añadido al meal planner."); }
-        catch (e) { console.error(e); toast.error("No se pudo guardar el plan en el planner."); }
-      }
+      toast.success("Plan generado. Añádelo al planificador cuando quieras.");
     } catch (e) { toast.error((e as Error).message); }
     finally { setLoading(false); }
   };
@@ -127,13 +119,121 @@ export default function BatchCookingPage() {
         existingRecipes: plannerTitles,
       });
       setPlan(p);
-      if (user) {
-        try { await persistPlanToPlanner(user.uid, p); toast.success("Plan añadido al meal planner."); }
-        catch (e) { console.error(e); }
-      }
+      toast.success("Plan consolidado.");
     } catch (e) { toast.error((e as Error).message); }
     finally { setLoading(false); }
   };
+
+  const openSingleDialog = (idx: number) => {
+    setDialogMode("single");
+    setDialogRecipeIdx(idx);
+    setDialogDate(dialogWeekStart);
+    setDialogSlot("lunch");
+    setConflictChoice("replace");
+    setDialogOpen(true);
+  };
+  const openAllDialog = () => {
+    setDialogMode("all");
+    setDialogRecipeIdx(null);
+    setConflictChoice("replace");
+    setDialogOpen(true);
+  };
+
+  async function persistRecipeAndGetId(r: BatchCookingPlan["recipes"][number]): Promise<string> {
+    if (!user) throw new Error("no user");
+    return await firestoreService.saveRecipe(user.uid, buildRecipeFromBatch(r));
+  }
+
+  const handleAddSingle = async () => {
+    if (!plan || !user || dialogRecipeIdx === null) return;
+    setBusy(true);
+    try {
+      const r = plan.recipes[dialogRecipeIdx];
+      const id = await persistRecipeAndGetId(r);
+      const week = await mealPlanService.getWeek(user.uid, dialogWeekStart);
+      const days: Record<string, MealDay> = { ...week.days };
+      const day: MealDay = { ...(days[dialogDate] ?? {}) };
+      const existing = day[dialogSlot];
+      if (existing) {
+        if (conflictChoice === "cancel") { setDialogOpen(false); setBusy(false); return; }
+        if (conflictChoice === "alt") {
+          day[dialogSlot] = { ...existing, alt: { recipeId: id, title: r.title, source: "batch_cooking", batchId } };
+        } else {
+          day[dialogSlot] = { recipeId: id, title: r.title, source: "batch_cooking", batchId };
+        }
+      } else {
+        day[dialogSlot] = { recipeId: id, title: r.title, source: "batch_cooking", batchId };
+      }
+      days[dialogDate] = day;
+      await mealPlanService.upsertWeek(user.uid, dialogWeekStart, { days });
+      toast.success(`"${r.title}" añadida al planificador.`);
+      setDialogOpen(false);
+    } catch (e) {
+      console.error(e);
+      toast.error("No se pudo añadir al planificador.");
+    } finally { setBusy(false); }
+  };
+
+  const handleAddAll = async (auto: boolean) => {
+    if (!plan || !user) return;
+    setBusy(true);
+    try {
+      const week = await mealPlanService.getWeek(user.uid, dialogWeekStart);
+      const days: Record<string, MealDay> = { ...week.days };
+      let added = 0;
+      let skipped = 0;
+      // Build distribution: starts at dialogDate / dialogSlot when manual, else lunch d0/dinner d0...
+      const slotQueue: Array<{ date: string; slot: MealSlotKey }> = [];
+      if (auto) {
+        for (let i = 0; i < 7; i++) {
+          for (const s of AUTO_ROTATION) slotQueue.push({ date: isoAddDays(dialogWeekStart, i), slot: s });
+        }
+      } else {
+        // start from dialogDate/dialogSlot, then continue alternating in the week
+        const startIdx = Math.max(0, (new Date(dialogDate + "T00:00:00").getTime() - new Date(dialogWeekStart + "T00:00:00").getTime()) / 86400000);
+        for (let i = Math.floor(startIdx); i < 7; i++) {
+          for (const s of AUTO_ROTATION) {
+            if (i === Math.floor(startIdx) && AUTO_ROTATION.indexOf(s) < AUTO_ROTATION.indexOf(dialogSlot === "breakfast" || dialogSlot === "snack" ? "lunch" : dialogSlot)) continue;
+            slotQueue.push({ date: isoAddDays(dialogWeekStart, i), slot: s });
+          }
+        }
+      }
+      let qi = 0;
+      for (const r of plan.recipes) {
+        const id = await persistRecipeAndGetId(r);
+        // find next free slot
+        let placed = false;
+        while (qi < slotQueue.length) {
+          const { date, slot } = slotQueue[qi++];
+          const day = days[date] ?? {};
+          const existing = day[slot];
+          if (existing) {
+            if (conflictChoice === "replace") {
+              days[date] = { ...day, [slot]: { recipeId: id, title: r.title, source: "batch_cooking", batchId } };
+              placed = true; break;
+            }
+            // alt or cancel: skip this slot
+            continue;
+          }
+          days[date] = { ...day, [slot]: { recipeId: id, title: r.title, source: "batch_cooking", batchId } };
+          placed = true; break;
+        }
+        if (placed) added++; else skipped++;
+        if (qi >= slotQueue.length) break;
+      }
+      await mealPlanService.upsertWeek(user.uid, dialogWeekStart, { days });
+      if (skipped > 0) toast.success(`Distribuidas ${added} recetas. ${skipped} sin hueco libre.`);
+      else toast.success(`Distribuidas ${added} recetas en el planificador.`);
+      setDialogOpen(false);
+    } catch (e) {
+      console.error(e);
+      toast.error("No se pudo distribuir en el planificador.");
+    } finally { setBusy(false); }
+  };
+
+  const weekDays = useMemo(() => {
+    return Array.from({ length: 7 }).map((_, i) => isoAddDays(dialogWeekStart, i));
+  }, [dialogWeekStart]);
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8">
@@ -199,6 +299,16 @@ export default function BatchCookingPage() {
               <span className="inline-flex items-center gap-1"><Clock className="h-4 w-4" /> {plan.totalTimeMinutes} min</span>
               <span className="inline-flex items-center gap-1"><ChefHat className="h-4 w-4" /> {plan.servingsTotal} raciones</span>
             </div>
+            {user && (
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Button size="sm" onClick={openAllDialog} className="gradient-primary text-primary-foreground">
+                  <CalendarPlus className="mr-2 h-4 w-4" /> Añadir todo al planificador
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => { setDialogMode("all"); setConflictChoice("replace"); setDialogOpen(true); }}>
+                  <Shuffle className="mr-2 h-4 w-4" /> Distribuir automáticamente
+                </Button>
+              </div>
+            )}
           </Card>
 
           <Card className="p-5">
@@ -210,6 +320,13 @@ export default function BatchCookingPage() {
                   <div className="text-xs text-muted-foreground">{r.servings} raciones · {r.cookMinutes} min</div>
                   <div className="mt-1 text-xs">{r.mainIngredients?.join(", ")}</div>
                   {r.notes && <div className="mt-1 text-xs text-muted-foreground">{r.notes}</div>}
+                  {user && (
+                    <div className="mt-2">
+                      <Button size="sm" variant="outline" onClick={() => openSingleDialog(i)}>
+                        <Plus className="mr-1 h-3 w-3" /> Añadir al planificador
+                      </Button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -252,6 +369,85 @@ export default function BatchCookingPage() {
           )}
         </div>
       )}
+
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {dialogMode === "single" ? "Añadir receta al planificador" : "Añadir lote al planificador"}
+            </DialogTitle>
+            <DialogDescription>
+              {dialogMode === "single"
+                ? "Elige fecha y tipo de comida."
+                : "Se distribuirán las recetas del lote en huecos libres alternando comida y cena."}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="grid gap-3">
+            <div>
+              <label className="text-xs text-muted-foreground">Semana (lunes)</label>
+              <Input type="date" value={dialogWeekStart} onChange={(e) => {
+                const v = e.target.value || mealPlanService.weekStart();
+                setDialogWeekStart(v);
+                setDialogDate(v);
+              }} />
+            </div>
+
+            {dialogMode === "single" && (
+              <>
+                <div>
+                  <label className="text-xs text-muted-foreground">Día</label>
+                  <Select value={dialogDate} onValueChange={setDialogDate}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {weekDays.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <label className="text-xs text-muted-foreground">Tipo de comida</label>
+                  <Select value={dialogSlot} onValueChange={(v) => setDialogSlot(v as MealSlotKey)}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {SLOT_OPTIONS.map((s) => <SelectItem key={s.key} value={s.key}>{s.label}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </>
+            )}
+
+            <div>
+              <label className="text-xs text-muted-foreground">Si hay receta existente en ese hueco</label>
+              <Select value={conflictChoice} onValueChange={(v) => setConflictChoice(v as "replace" | "alt" | "cancel")}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="replace">Sustituir</SelectItem>
+                  <SelectItem value="alt">Añadir como segunda opción</SelectItem>
+                  <SelectItem value="cancel">Cancelar / saltar</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDialogOpen(false)} disabled={busy}>Cancelar</Button>
+            {dialogMode === "single" ? (
+              <Button onClick={handleAddSingle} disabled={busy} className="gradient-primary text-primary-foreground">
+                {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CalendarPlus className="mr-2 h-4 w-4" />} Añadir
+              </Button>
+            ) : (
+              <>
+                <Button variant="outline" onClick={() => handleAddAll(false)} disabled={busy}>
+                  {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CalendarPlus className="mr-2 h-4 w-4" />} Añadir todo
+                </Button>
+                <Button onClick={() => handleAddAll(true)} disabled={busy} className="gradient-primary text-primary-foreground">
+                  {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Shuffle className="mr-2 h-4 w-4" />} Distribuir auto
+                </Button>
+              </>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

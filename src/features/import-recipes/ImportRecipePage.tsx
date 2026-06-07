@@ -51,8 +51,8 @@ export default function ImportRecipePage() {
       const recipe = await importRecipeService.parse({ url: url.trim() || undefined, text: text.trim() || undefined });
       setDraft(recipe);
       toast.success("Receta interpretada. Revisala antes de guardar.");
-    } catch {
-      toast.error("No se ha podido leer automaticamente la receta. Pega el texto y la procesaremos con IA.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "No se ha podido leer automaticamente la receta.");
     } finally {
       setLoading(false);
     }

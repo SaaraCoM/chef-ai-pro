@@ -19,6 +19,8 @@ const SCHEMA = `{
 
 function decodeHtmlEntities(value: string): string {
   return value
+    .replace(/&#(\d+);/g, (_match, code) => String.fromCharCode(Number(code)))
+    .replace(/&#x([0-9a-f]+);/gi, (_match, code) => String.fromCharCode(Number.parseInt(code, 16)))
     .replace(/&quot;/g, '"')
     .replace(/&#34;/g, '"')
     .replace(/&amp;/g, "&")
@@ -142,7 +144,7 @@ function parseJsonLdRecipe(html: string, sourceUrl: string): Record<string, unkn
 
 function extractMetaContent(html: string): string {
   const values: string[] = [];
-  const metaRegex = /<meta\s+[^>]*(?:property|name)=["'](?:og:title|og:description|description|twitter:title|twitter:description)["'][^>]*content=["']([^"']+)["'][^>]*>/gi;
+  const metaRegex = /<meta\s+[^>]*(?:property|name)=["'](?:og:title|og:description|description|twitter:title|twitter:description|title)["'][^>]*content=["']([^"']+)["'][^>]*>/gi;
   let match: RegExpExecArray | null;
 
   while ((match = metaRegex.exec(html)) !== null) {
@@ -151,6 +153,51 @@ function extractMetaContent(html: string): string {
   }
 
   return values.join("\n").slice(0, 3000);
+}
+
+function extractTitle(html: string): string {
+  const match = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  return decodeHtmlEntities((match?.[1] ?? "").replace(/\s+/g, " ")).trim();
+}
+
+function compactText(value: string): string {
+  return decodeHtmlEntities(value)
+    .replace(/\\n/g, "\n")
+    .replace(/\\u0026/g, "&")
+    .replace(/\\"/g, '"')
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function extractSocialVideoText(html: string): string {
+  const values = new Set<string>();
+  const meta = extractMetaContent(html);
+  const title = extractTitle(html);
+  if (title) values.add(title);
+  if (meta) values.add(meta);
+
+  const patterns = [
+    /"desc"\s*:\s*"([^"]{20,4000})"/gi,
+    /"description"\s*:\s*"([^"]{20,4000})"/gi,
+    /"caption"\s*:\s*"([^"]{20,4000})"/gi,
+    /"text"\s*:\s*"([^"]{20,4000})"/gi,
+    /"video_description"\s*:\s*"([^"]{20,4000})"/gi,
+    /"accessibility_caption"\s*:\s*"([^"]{20,4000})"/gi,
+    /"share_title"\s*:\s*"([^"]{20,4000})"/gi,
+  ];
+
+  for (const pattern of patterns) {
+    let match: RegExpExecArray | null;
+    while ((match = pattern.exec(html)) !== null) {
+      const text = compactText(match[1] ?? "");
+      if (text && !text.includes("__typename") && !text.includes("http")) values.add(text);
+    }
+  }
+
+  return Array.from(values)
+    .filter((part) => part.length >= 12)
+    .join("\n\n")
+    .slice(0, 22000);
 }
 
 function stripHtml(html: string): string {
@@ -181,6 +228,124 @@ function slugHint(sourceUrl: string): string {
   } catch {
     return sourceUrl;
   }
+}
+
+async function fetchTextWithTimeout(url: string, timeoutMs: number, headers?: HeadersInit): Promise<{ ok: boolean; status: number; text: string }> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(url, { headers, signal: controller.signal });
+    return { ok: response.ok, status: response.status, text: response.ok ? await response.text() : "" };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+const PAGE_HEADERS = {
+  "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+  "Accept-Language": "es-ES,es;q=0.9,en;q=0.6",
+  "User-Agent": "Mozilla/5.0 (compatible; NotCookedBot/1.0; +https://notcooked.vercel.app)",
+};
+
+function youtubeIdFromUrl(sourceUrl: string): string {
+  try {
+    const url = new URL(sourceUrl);
+    const host = url.hostname.replace(/^www\./, "");
+    if (host === "youtu.be") return url.pathname.split("/").filter(Boolean)[0] ?? "";
+    if (host.endsWith("youtube.com")) {
+      if (url.pathname.startsWith("/shorts/")) return url.pathname.split("/").filter(Boolean)[1] ?? "";
+      if (url.pathname.startsWith("/embed/")) return url.pathname.split("/").filter(Boolean)[1] ?? "";
+      return url.searchParams.get("v") ?? "";
+    }
+  } catch {
+    return "";
+  }
+  return "";
+}
+
+function isLikelyVideoUrl(sourceUrl: string): boolean {
+  try {
+    const host = new URL(sourceUrl).hostname.replace(/^www\./, "").toLowerCase();
+    return host === "youtu.be"
+      || host.endsWith("youtube.com")
+      || host.endsWith("tiktok.com")
+      || host.endsWith("instagram.com")
+      || host.endsWith("facebook.com")
+      || host === "fb.watch"
+      || host.endsWith("fb.watch")
+      || host.endsWith("vimeo.com");
+  } catch {
+    return false;
+  }
+}
+
+function parseCaptionXml(xml: string): string {
+  const lines: string[] = [];
+  const regex = /<text\b[^>]*>([\s\S]*?)<\/text>/gi;
+  let match: RegExpExecArray | null;
+
+  while ((match = regex.exec(xml)) !== null) {
+    const line = decodeHtmlEntities((match[1] ?? "").replace(/\s+/g, " ")).trim();
+    if (line) lines.push(line);
+  }
+
+  return lines.join("\n").slice(0, 22000);
+}
+
+function pickCaptionTrack(tracks: Array<Record<string, unknown>>): Record<string, unknown> | null {
+  const preferred = tracks.find((track) => String(track.languageCode ?? "").toLowerCase().startsWith("es"))
+    ?? tracks.find((track) => String(track.languageCode ?? "").toLowerCase().startsWith("en"))
+    ?? tracks[0];
+  return preferred ?? null;
+}
+
+async function transcriptFromYouTube(sourceUrl: string): Promise<string> {
+  const videoId = youtubeIdFromUrl(sourceUrl);
+  if (!videoId) return "";
+
+  const watch = await fetchTextWithTimeout(`https://www.youtube.com/watch?v=${videoId}`, 12000, PAGE_HEADERS);
+
+  if (watch.ok) {
+    const match = watch.text.match(/"captionTracks":(\[[\s\S]*?\])\s*,\s*"audioTracks"/);
+    if (match?.[1]) {
+      try {
+        const tracks = JSON.parse(match[1].replace(/\\u0026/g, "&")) as Array<Record<string, unknown>>;
+        const track = pickCaptionTrack(tracks);
+        const baseUrl = typeof track?.baseUrl === "string" ? decodeHtmlEntities(track.baseUrl) : "";
+        if (baseUrl) {
+          const captions = await fetchTextWithTimeout(baseUrl, 12000);
+          if (captions.ok) return parseCaptionXml(captions.text);
+        }
+      } catch (error) {
+        console.error("youtube captions parse failed", error);
+      }
+    }
+  }
+
+  const list = await fetchTextWithTimeout(`https://video.google.com/timedtext?type=list&v=${videoId}`, 12000);
+  if (!list.ok || !list.text) return "";
+
+  const tracks = Array.from(list.text.matchAll(/<track\b[^>]*lang_code="([^"]+)"[^>]*(?:name="([^"]*)")?[^>]*>/gi));
+  const chosen = tracks.find((track) => track[1]?.toLowerCase().startsWith("es")) ?? tracks[0];
+  const lang = chosen?.[1];
+  const name = chosen?.[2] ? `&name=${encodeURIComponent(decodeHtmlEntities(chosen[2]))}` : "";
+  if (!lang) return "";
+
+  const captions = await fetchTextWithTimeout(`https://video.google.com/timedtext?v=${videoId}&lang=${encodeURIComponent(lang)}${name}`, 12000);
+  return captions.ok ? parseCaptionXml(captions.text) : "";
+}
+
+async function textFromSocialVideoPage(sourceUrl: string): Promise<string> {
+  const page = await fetchTextWithTimeout(sourceUrl, 12000, PAGE_HEADERS);
+  if (!page.ok || !page.text) return "";
+  return extractSocialVideoText(page.text);
+}
+
+async function transcriptFromVideo(sourceUrl: string): Promise<string> {
+  if (youtubeIdFromUrl(sourceUrl)) {
+    return await transcriptFromYouTube(sourceUrl) || await textFromSocialVideoPage(sourceUrl);
+  }
+  return textFromSocialVideoPage(sourceUrl);
 }
 
 function extractJson(text: string): string {
@@ -235,29 +400,32 @@ Deno.serve(async (req) => {
 
     if (sourceUrl) {
       try {
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 12000);
-        const response = await fetch(sourceUrl, {
-          headers: {
-            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-            "Accept-Language": "es-ES,es;q=0.9,en;q=0.6",
-            "User-Agent": "Mozilla/5.0 (compatible; NotCookedBot/1.0; +https://notcooked.vercel.app)",
-          },
-          signal: controller.signal,
-        });
-        clearTimeout(timeout);
-        if (response.ok) {
-          const html = await response.text();
-          const structuredRecipe = parseJsonLdRecipe(html, sourceUrl);
-          if (structuredRecipe && Array.isArray(structuredRecipe.ingredients) && structuredRecipe.ingredients.length > 0) {
-            return new Response(JSON.stringify({ recipe: toRecipe(structuredRecipe) }), {
-              status: 200,
+        if (isLikelyVideoUrl(sourceUrl)) {
+          const transcript = await transcriptFromVideo(sourceUrl);
+          if (!transcript) {
+            return new Response(JSON.stringify({
+              error: "No se ha podido leer el video. En YouTube hacen falta subtitulos publicos; en Instagram, Facebook o TikTok hace falta que la publicacion exponga una descripcion o caption con la receta.",
+            }), {
+              status: 400,
               headers: { ...corsHeaders, "Content-Type": "application/json" },
             });
           }
-          sourceText = `${sourceText}\n\n${buildSourceTextFromHtml(html)}`.trim();
+          sourceText = `${sourceText}\n\nTexto publico extraido del video:\n${transcript}`.trim();
         } else {
-          console.error("import url status", response.status, sourceUrl);
+          const response = await fetchTextWithTimeout(sourceUrl, 12000, PAGE_HEADERS);
+          if (response.ok) {
+            const html = response.text;
+            const structuredRecipe = parseJsonLdRecipe(html, sourceUrl);
+            if (structuredRecipe && Array.isArray(structuredRecipe.ingredients) && structuredRecipe.ingredients.length > 0) {
+              return new Response(JSON.stringify({ recipe: toRecipe(structuredRecipe) }), {
+                status: 200,
+                headers: { ...corsHeaders, "Content-Type": "application/json" },
+              });
+            }
+            sourceText = `${sourceText}\n\n${buildSourceTextFromHtml(html)}`.trim();
+          } else {
+            console.error("import url status", response.status, sourceUrl);
+          }
         }
       } catch (error) {
         console.error("import url failed", error);
@@ -265,7 +433,12 @@ Deno.serve(async (req) => {
     }
 
     if (!sourceText) {
-      sourceText = `No se pudo descargar el contenido de la URL. Usa solo esta pista del titulo de la URL y devuelve una receta cocinable, marcando cantidades ambiguas con quantity=0 cuando no sean deducibles: ${slugHint(sourceUrl)}`;
+      return new Response(JSON.stringify({
+        error: `No se ha podido leer contenido suficiente de la URL: ${slugHint(sourceUrl) || sourceUrl}`,
+      }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     const apiKey = Deno.env.get("GEMINI_API_KEY");
@@ -305,6 +478,16 @@ ${SCHEMA}`;
     const content = data?.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text ?? "").join("") ?? "";
     const parsed = JSON.parse(extractJson(content));
     if (sourceUrl && !parsed.source_url) parsed.source_url = sourceUrl;
+    const hasIngredients = Array.isArray(parsed.ingredients) && parsed.ingredients.length > 0;
+    const hasSteps = Array.isArray(parsed.steps) && parsed.steps.length > 0;
+    if (!hasIngredients || !hasSteps) {
+      return new Response(JSON.stringify({
+        error: "La URL se ha podido leer, pero no contiene ingredientes y pasos suficientes para exportar una receta.",
+      }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     return new Response(JSON.stringify({ recipe: toRecipe(parsed) }), {
       status: 200,

@@ -1,6 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
 import { AppError } from "@/core/errors";
-import { recipeSchema } from "@/models/recipe";
 import type { Recipe } from "@/models/recipe";
 
 export interface RecipeImportInput {
@@ -8,74 +7,31 @@ export interface RecipeImportInput {
   text?: string;
 }
 
-function recipeTitleFromUrl(url: string): string {
-  try {
-    const parsed = new URL(url);
-    const parts = parsed.pathname
-      .split("/")
-      .map((part) => decodeURIComponent(part).trim())
-      .filter(Boolean);
-    const last = parts[parts.length - 1] ?? parsed.hostname;
-    return last
-      .replace(/\.[a-z0-9]+$/i, "")
-      .replace(/[-_]+/g, " ")
-      .replace(/\s+/g, " ")
-      .trim();
-  } catch {
-    return url.replace(/[-_/:.]+/g, " ").replace(/\s+/g, " ").trim();
-  }
-}
+async function functionErrorMessage(error: unknown): Promise<string> {
+  const context = error && typeof error === "object" && "context" in error
+    ? (error as { context?: unknown }).context
+    : null;
 
-function markAsImported(recipe: Recipe, url: string): Recipe {
-  return {
-    ...recipe,
-    source: "imported",
-    sourceUrl: url,
-    importedAt: new Date().toISOString(),
-    baseServings: recipe.baseServings ?? recipe.servings,
-    ingredients: recipe.ingredients.map((ingredient) => ({
-      ...ingredient,
-      baseQuantity: ingredient.baseQuantity ?? ingredient.quantity,
-    })),
-  };
+  if (context && typeof context === "object" && "json" in context && typeof (context as { json?: unknown }).json === "function") {
+    try {
+      const body = await (context as { json: () => Promise<unknown> }).json();
+      if (body && typeof body === "object" && "error" in body && typeof (body as { error?: unknown }).error === "string") {
+        return (body as { error: string }).error;
+      }
+    } catch {
+      // Fall back to the SDK error message below.
+    }
+  }
+
+  return error instanceof Error ? error.message : "No se pudo importar la receta";
 }
 
 export class ImportRecipeService {
   async parse(input: RecipeImportInput): Promise<Recipe> {
-    try {
-      const { data, error } = await supabase.functions.invoke("import-recipe", { body: input });
-      if (error) throw new AppError(error.message || "No se pudo importar la receta", "import/request", error);
-      if (!data?.recipe) throw new AppError(data?.error || "No se pudo interpretar la receta", "import/empty");
-      return data.recipe as Recipe;
-    } catch (error) {
-      if (!input.url?.trim() || input.text?.trim()) throw error;
-      return this.parseFromUrlHint(input.url.trim());
-    }
-  }
-
-  private async parseFromUrlHint(url: string): Promise<Recipe> {
-    const title = recipeTitleFromUrl(url);
-    const { data, error } = await supabase.functions.invoke("generate-recipe", {
-      body: {
-        mainIngredient: "",
-        desiredDish: title || "receta importada",
-        servings: 2,
-        availableTools: [],
-        dietaryRestrictions: [],
-        availableIngredients: [],
-        mode: "classic",
-      },
-    });
-
-    if (error) throw new AppError(error.message || "No se pudo importar la receta desde la URL", "import/url-fallback", error);
-    if (!data?.recipe) throw new AppError(data?.error || "No se pudo interpretar la URL de la receta", "import/url-empty");
-
-    const validation = recipeSchema.safeParse(data.recipe);
-    if (!validation.success) {
-      throw new AppError("La receta importada no cumple el esquema esperado.", "import/url-schema", validation.error);
-    }
-
-    return markAsImported(validation.data, url);
+    const { data, error } = await supabase.functions.invoke("import-recipe", { body: input });
+    if (error) throw new AppError(await functionErrorMessage(error), "import/request", error);
+    if (!data?.recipe) throw new AppError(data?.error || "No se pudo interpretar la receta", "import/empty");
+    return data.recipe as Recipe;
   }
 }
 

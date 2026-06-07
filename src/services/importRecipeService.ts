@@ -7,6 +7,24 @@ export interface RecipeImportInput {
   text?: string;
 }
 
+async function parseWithVercelApi(input: RecipeImportInput): Promise<Recipe> {
+  const response = await fetch("/api/import-recipe", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    throw new AppError(data?.error || "No se pudo importar la receta", "import/vercel-api");
+  }
+  if (!data?.recipe) {
+    throw new AppError(data?.error || "No se pudo interpretar la receta", "import/vercel-empty");
+  }
+
+  return data.recipe as Recipe;
+}
+
 async function functionErrorMessage(error: unknown): Promise<string> {
   const context = error && typeof error === "object" && "context" in error
     ? (error as { context?: unknown }).context
@@ -28,10 +46,16 @@ async function functionErrorMessage(error: unknown): Promise<string> {
 
 export class ImportRecipeService {
   async parse(input: RecipeImportInput): Promise<Recipe> {
-    const { data, error } = await supabase.functions.invoke("import-recipe", { body: input });
-    if (error) throw new AppError(await functionErrorMessage(error), "import/request", error);
-    if (!data?.recipe) throw new AppError(data?.error || "No se pudo interpretar la receta", "import/empty");
-    return data.recipe as Recipe;
+    try {
+      const { data, error } = await supabase.functions.invoke("import-recipe", { body: input });
+      if (error) throw new AppError(await functionErrorMessage(error), "import/request", error);
+      if (!data?.recipe) throw new AppError(data?.error || "No se pudo interpretar la receta", "import/empty");
+      return data.recipe as Recipe;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (!message.toLowerCase().includes("failed to send")) throw error;
+      return parseWithVercelApi(input);
+    }
   }
 }
 

@@ -21,6 +21,23 @@ const SCHEMA_HINT = `Responde solo con JSON con este esquema:
 }
 IMPORTANTE: para cada paso, "stepIngredients" debe listar los ingredientes EXACTOS que se usan en ese paso, indicando cantidades y unidades reutilizando los del array "ingredients". Si un paso no usa ingredientes (ej. precalentar horno), devuelve [].`;
 
+const FAST_SYSTEM_PROMPT = "Genera recetas reales, claras y cocinables. Respeta raciones, utensilios y restricciones. Devuelve solo JSON valido segun el esquema. Usa pasos breves, cantidades numericas con unidades claras y timerSeconds solo cuando haya espera, coccion o reposo.";
+
+const FAST_SCHEMA_HINT = `JSON:
+{
+  "title": "",
+  "summary": { "whatItIs": "", "difficulty": "", "estimatedTimeMinutes": 0 },
+  "assumptions": [],
+  "kcal": 0,
+  "servings": 0,
+  "ingredients": [ { "name": "", "quantity": 0, "unit": "", "substitutions": [] } ],
+  "tools": [ { "name": "", "alternative": "" } ],
+  "steps": [ { "text": "", "timeMinutes": 0, "visualCue": "", "timerSeconds": 0, "stepIngredients": [] } ],
+  "keyPoints": { "criticalTechniques": [], "commonMistakes": [], "howToKnowItIsDone": [] },
+  "variations": []
+}
+Maximo: 10 ingredientes, 8 pasos, 3 puntos por lista y 3 variaciones.`;
+
 function buildUserPrompt(req: {
   mainIngredient: string;
   desiredDish?: string;
@@ -47,6 +64,30 @@ restricciones=${(req.dietaryRestrictions ?? []).join(", ") || "(ninguna)"}
 ${fridgeLine}
 
 ${SCHEMA_HINT}`;
+}
+
+function buildFastUserPrompt(req: {
+  mainIngredient: string;
+  desiredDish?: string;
+  servings: number;
+  availableTools?: string[];
+  dietaryRestrictions?: string[];
+  availableIngredients?: string[];
+  mode?: "classic" | "fridge";
+}) {
+  const mode = req.mode ?? "classic";
+  const fridgeLine =
+    mode === "fridge"
+      ? `Nevera: usar preferentemente ${(req.availableIngredients ?? []).join(", ") || "(ninguno)"}.`
+      : "";
+  return `Ingrediente=${req.mainIngredient || "(libre)"}
+Plato=${req.desiredDish || "(libre)"}
+Raciones=${req.servings}
+Utensilios=${(req.availableTools ?? []).join(", ") || "(no especificado)"}
+Restricciones=${(req.dietaryRestrictions ?? []).join(", ") || "(ninguna)"}
+${fridgeLine}
+
+${FAST_SCHEMA_HINT}`;
 }
 
 function stripFences(t: string) {
@@ -200,15 +241,19 @@ Deno.serve(async (req) => {
 
     const model = "gemini-2.5-flash";
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 22000);
     const resp = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      signal: controller.signal,
       body: JSON.stringify({
-        systemInstruction: { role: "system", parts: [{ text: SYSTEM_PROMPT }] },
-        contents: [{ role: "user", parts: [{ text: buildUserPrompt(body) }] }],
-        generationConfig: { responseMimeType: "application/json", temperature: 0.7 },
+        systemInstruction: { role: "system", parts: [{ text: FAST_SYSTEM_PROMPT }] },
+        contents: [{ role: "user", parts: [{ text: buildFastUserPrompt(body) }] }],
+        generationConfig: { responseMimeType: "application/json", temperature: 0.45, maxOutputTokens: 2400 },
       }),
     });
+    clearTimeout(timeout);
 
     if (resp.status === 429) {
       return new Response(JSON.stringify({ error: "Demasiadas solicitudes, espera un momento." }), {

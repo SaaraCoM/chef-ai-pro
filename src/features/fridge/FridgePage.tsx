@@ -1,6 +1,27 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Loader2, Plus, Refrigerator, Sparkles, Trash2, X } from "lucide-react";
+import {
+  Apple,
+  Bean,
+  Beef,
+  Carrot,
+  Cherry,
+  Drumstick,
+  Egg,
+  Fish,
+  Grape,
+  Leaf,
+  Loader2,
+  Milk,
+  Plus,
+  Refrigerator,
+  Salad,
+  Sparkles,
+  Trash2,
+  Wheat,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -27,6 +48,69 @@ const QUICK_PACKS = [
   { name: "Proteico", items: ["Pollo", "Arroz", "Espinacas"] },
   { name: "Vegetal", items: ["Garbanzos", "Tomate", "Calabacín"] },
 ];
+
+const INGREDIENT_ICONS: Array<{ words: string[]; icon: LucideIcon }> = [
+  { words: ["pollo", "pavo"], icon: Drumstick },
+  { words: ["ternera", "cerdo", "carne"], icon: Beef },
+  { words: ["huevo"], icon: Egg },
+  { words: ["leche", "queso", "yogur", "nata"], icon: Milk },
+  { words: ["arroz", "pasta", "pan", "harina", "avena"], icon: Wheat },
+  { words: ["zanahoria", "patata", "cebolla", "ajo", "pimiento", "calabacin"], icon: Carrot },
+  { words: ["tomate", "espinacas", "lechuga"], icon: Salad },
+  { words: ["lentejas", "garbanzos", "alubias"], icon: Bean },
+  { words: ["atun", "salmon", "merluza", "pescado"], icon: Fish },
+  { words: ["manzana"], icon: Apple },
+  { words: ["uva"], icon: Grape },
+  { words: ["fruta"], icon: Cherry },
+];
+
+function normalizeIngredient(value: string): string {
+  return value.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+
+function iconForIngredient(name: string): LucideIcon {
+  const clean = normalizeIngredient(name);
+  const match = INGREDIENT_ICONS.find((entry) => entry.words.some((word) => clean.includes(word)));
+  return match?.icon ?? Leaf;
+}
+
+function IngredientIcon({ name, className = "h-4 w-4" }: { name: string; className?: string }) {
+  const Icon = iconForIngredient(name);
+  return <Icon className={className} aria-hidden="true" />;
+}
+
+function FridgeAnimation({ items, loading }: { items: string[]; loading: boolean }) {
+  const displayItems = items.slice(0, 8);
+
+  return (
+    <div className="fridge-stage" aria-hidden="true">
+      <div className={`fridge-illustration ${items.length > 0 || loading ? "is-open" : ""}`}>
+        <div className="fridge-cabinet">
+          <div className="fridge-shelf shelf-top">
+            {displayItems.slice(0, 4).map((item, index) => (
+              <span key={`${item}-${index}`} className="fridge-ingredient" style={{ animationDelay: `${index * 70}ms` }}>
+                <IngredientIcon name={item} className="h-5 w-5" />
+              </span>
+            ))}
+          </div>
+          <div className="fridge-shelf shelf-bottom">
+            {displayItems.slice(4, 8).map((item, index) => (
+              <span key={`${item}-${index}`} className="fridge-ingredient" style={{ animationDelay: `${(index + 4) * 70}ms` }}>
+                <IngredientIcon name={item} className="h-5 w-5" />
+              </span>
+            ))}
+          </div>
+          <div className="fridge-drawer" />
+        </div>
+        <div className="fridge-door">
+          <div className="fridge-handle" />
+          <div className="fridge-note">IA</div>
+        </div>
+        {loading && <div className="fridge-glow" />}
+      </div>
+    </div>
+  );
+}
 
 export default function FridgePage() {
   const navigate = useNavigate();
@@ -107,6 +191,24 @@ export default function FridgePage() {
         </div>
       )}
 
+      <div className="mb-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-center">
+        <div className="rounded-2xl border border-border bg-card/70 p-4 shadow-glass">
+          <div className="flex flex-wrap items-center gap-2">
+            {items.length === 0 ? (
+              <span className="text-sm text-muted-foreground">Añade ingredientes para abrir la nevera inteligente.</span>
+            ) : (
+              items.slice(0, 10).map((item) => (
+                <span key={item} className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/5 px-3 py-1.5 text-sm text-primary">
+                  <IngredientIcon name={item} />
+                  {item}
+                </span>
+              ))
+            )}
+          </div>
+        </div>
+        <FridgeAnimation items={items} loading={generator.isPending} />
+      </div>
+
       <div className="space-y-6">
         <SectionCard
           title="Tus ingredientes"
@@ -145,6 +247,7 @@ export default function FridgePage() {
             <div className="mt-4 flex flex-wrap gap-2">
               {items.map((item, index) => (
                 <Badge key={item} variant="secondary" className="gap-1 py-1.5 pl-3 pr-1.5 stagger-in" style={{ animationDelay: `${index * 35}ms` }}>
+                  <IngredientIcon name={item} className="h-3.5 w-3.5" />
                   {item}
                   <button
                     type="button"
@@ -170,7 +273,10 @@ export default function FridgePage() {
                     onClick={() => add(suggestion)}
                     className="rounded-full border border-border bg-card px-3 py-1.5 text-sm transition-all hover:-translate-y-0.5 hover:border-primary/50"
                   >
-                    + {suggestion}
+                    <span className="inline-flex items-center gap-1.5">
+                      <IngredientIcon name={suggestion} className="h-3.5 w-3.5" />
+                      {suggestion}
+                    </span>
                   </button>
                 ))}
               </div>

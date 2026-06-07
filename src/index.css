@@ -148,6 +148,122 @@ All colors MUST be HSL.
   .stagger-in {
     animation: stagger-in 0.45s ease both;
   }
+
+  .fridge-stage {
+    @apply flex min-h-[220px] items-center justify-center rounded-2xl border border-border bg-card/70 p-5;
+    box-shadow: var(--shadow-glass);
+    perspective: 900px;
+  }
+
+  .fridge-illustration {
+    position: relative;
+    width: min(190px, 72vw);
+    height: 210px;
+    transform-style: preserve-3d;
+  }
+
+  .fridge-cabinet {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border: 2px solid hsl(var(--border));
+    border-radius: 20px;
+    background: linear-gradient(180deg, hsl(190 34% 96%), hsl(180 18% 88%));
+    box-shadow: inset 0 0 0 8px hsl(0 0% 100% / 0.45), 0 18px 36px hsl(20 25% 12% / 0.12);
+  }
+
+  .fridge-shelf {
+    position: absolute;
+    left: 18px;
+    right: 18px;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: center;
+    gap: 8px;
+    border-bottom: 2px solid hsl(var(--border));
+    padding: 8px 4px 10px;
+  }
+
+  .shelf-top {
+    top: 34px;
+  }
+
+  .shelf-bottom {
+    top: 92px;
+  }
+
+  .fridge-drawer {
+    position: absolute;
+    left: 22px;
+    right: 22px;
+    bottom: 18px;
+    height: 42px;
+    border: 2px solid hsl(var(--border));
+    border-radius: 12px;
+    background: hsl(145 55% 42% / 0.08);
+  }
+
+  .fridge-door {
+    position: absolute;
+    inset: 0;
+    transform-origin: left center;
+    border: 2px solid hsl(var(--border));
+    border-radius: 20px;
+    background: linear-gradient(140deg, hsl(0 0% 100%), hsl(30 45% 95%));
+    box-shadow: 0 18px 36px hsl(20 25% 12% / 0.16);
+    transition: transform 0.9s var(--transition-smooth), box-shadow 0.9s var(--transition-smooth);
+  }
+
+  .fridge-illustration.is-open .fridge-door {
+    transform: rotateY(-62deg) translateX(-8px);
+    box-shadow: 12px 18px 28px hsl(20 25% 12% / 0.14);
+  }
+
+  .fridge-handle {
+    position: absolute;
+    top: 72px;
+    right: 20px;
+    width: 8px;
+    height: 72px;
+    border-radius: 999px;
+    background: hsl(var(--primary));
+    box-shadow: 0 0 0 4px hsl(var(--primary) / 0.1);
+  }
+
+  .fridge-note {
+    position: absolute;
+    left: 22px;
+    top: 28px;
+    display: grid;
+    height: 42px;
+    width: 42px;
+    place-items: center;
+    border-radius: 12px;
+    background: hsl(var(--primary) / 0.1);
+    color: hsl(var(--primary));
+    font-weight: 800;
+  }
+
+  .fridge-ingredient {
+    display: grid;
+    height: 32px;
+    width: 32px;
+    place-items: center;
+    border-radius: 999px;
+    background: hsl(var(--card));
+    color: hsl(var(--accent));
+    box-shadow: 0 8px 18px hsl(20 25% 12% / 0.12);
+    animation: fridge-item-in 0.42s ease both;
+  }
+
+  .fridge-glow {
+    position: absolute;
+    inset: -18px;
+    z-index: -1;
+    border-radius: 28px;
+    background: radial-gradient(circle, hsl(var(--primary) / 0.22), transparent 65%);
+    animation: soft-pulse 1.8s ease-in-out infinite;
+  }
 }
 
 @keyframes float {
@@ -178,6 +294,17 @@ All colors MUST be HSL.
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes fridge-item-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }
 

@@ -59,14 +59,18 @@ Deno.serve(async (req) => {
 
     const model = "gemini-2.5-flash-image";
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 18000);
     const resp = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      signal: controller.signal,
       body: JSON.stringify({
         contents: [{ role: "user", parts: [{ text: prompt }] }],
         generationConfig: { responseModalities: ["IMAGE", "TEXT"] },
       }),
     });
+    clearTimeout(timeout);
 
     if (resp.status === 429) {
       return new Response(JSON.stringify({ error: "rate_limited" }), {

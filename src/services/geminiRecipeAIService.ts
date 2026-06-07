@@ -3,9 +3,29 @@ import { AppError } from "@/core/errors";
 import { recipeSchema, type Recipe } from "@/models/recipe";
 import type { RecipeRequest } from "@/models/recipeRequest";
 
+const GENERATION_TIMEOUT_MS = 28000;
+
+async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timeoutId = setTimeout(() => {
+      reject(new AppError("La IA está tardando demasiado. Prueba con una petición más concreta.", "ai/timeout"));
+    }, timeoutMs);
+  });
+
+  try {
+    return await Promise.race([promise, timeout]);
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
+  }
+}
+
 export const geminiRecipeAIService = {
   async generateRecipe(req: RecipeRequest): Promise<Recipe> {
-    const { data, error } = await supabase.functions.invoke("generate-recipe", { body: req });
+    const { data, error } = await withTimeout(
+      supabase.functions.invoke("generate-recipe", { body: req }),
+      GENERATION_TIMEOUT_MS,
+    );
     if (error) {
       throw new AppError(error.message || "Error al generar la receta", "ai/request", error);
     }

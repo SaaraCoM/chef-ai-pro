@@ -48,16 +48,6 @@ export default function RecipeViewPage() {
     }
   }, [id, user, recipe, setRecipe]);
 
-  // Generate plated dish image automatically once (only when not present)
-  useEffect(() => {
-    if (!recipe || recipe.imageUrl || genImg) return;
-    setGenImg(true);
-    recipeImageService.forRecipe(recipe).then((url) => {
-      if (url) patch({ imageUrl: url });
-    }).finally(() => setGenImg(false));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recipe?.title]);
-
   // If recipe was persisted without full content (e.g. saved from Batch Cooking),
   // lazily generate the full recipe (steps, key points, etc.) and persist it.
   useEffect(() => {
@@ -139,6 +129,22 @@ export default function RecipeViewPage() {
     }
   };
 
+  const handleGenerateImage = async () => {
+    if (!recipe || recipe.imageUrl || genImg) return;
+    setGenImg(true);
+    try {
+      const url = await recipeImageService.forRecipe(recipe);
+      if (url) {
+        patch({ imageUrl: url });
+        toast.success("Imagen generada");
+      } else {
+        toast.error("No se pudo generar la imagen");
+      }
+    } finally {
+      setGenImg(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <Seo
@@ -180,9 +186,17 @@ export default function RecipeViewPage() {
           <img src={recipe.imageUrl} alt={recipe.title} className="h-48 w-full object-cover sm:h-80 animate-fade-in" />
         ) : (
           <div className="flex h-48 w-full items-center justify-center bg-gradient-to-br from-primary/5 via-accent/5 to-primary/10 sm:h-80">
-            <div className="flex items-center gap-2 text-muted-foreground">
+            <div className="flex flex-col items-center gap-3 text-muted-foreground">
+              <div className="flex items-center gap-2">
               {genImg ? <Loader2 className="h-5 w-5 animate-spin" /> : <ImageIcon className="h-5 w-5" />}
               <span>{genImg ? "Generando imagen del plato…" : "Imagen no disponible"}</span>
+              </div>
+              {!genImg && (
+                <Button type="button" variant="outline" size="sm" onClick={handleGenerateImage}>
+                  <ImageIcon className="mr-2 h-4 w-4" />
+                  Generar imagen
+                </Button>
+              )}
             </div>
           </div>
         )}

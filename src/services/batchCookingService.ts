@@ -45,9 +45,29 @@ export interface BatchCookingInput {
   existingRecipes?: string[];
 }
 
+const BATCH_TIMEOUT_MS = 30000;
+
+async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timeoutId = setTimeout(() => {
+      reject(new AppError("La IA está tardando demasiado en generar el batch cooking.", "ai/timeout"));
+    }, timeoutMs);
+  });
+
+  try {
+    return await Promise.race([promise, timeout]);
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
+  }
+}
+
 export const batchCookingService = {
   async generate(input: BatchCookingInput): Promise<BatchCookingPlan> {
-    const { data, error } = await supabase.functions.invoke("generate-batch-cooking", { body: input });
+    const { data, error } = await withTimeout(
+      supabase.functions.invoke("generate-batch-cooking", { body: input }),
+      BATCH_TIMEOUT_MS,
+    );
     if (error) throw new AppError(error.message || "Error al generar el plan", "ai/request", error);
     if (!data?.plan) throw new AppError(data?.error || "Respuesta vacía", "ai/empty");
     return data.plan as BatchCookingPlan;

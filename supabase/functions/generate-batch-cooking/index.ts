@@ -80,15 +80,19 @@ ${SCHEMA}`;
       });
     }
     const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 24000);
     const resp = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      signal: controller.signal,
       body: JSON.stringify({
         systemInstruction: { role: "system", parts: [{ text: SYSTEM_PROMPT }] },
         contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-        generationConfig: { responseMimeType: "application/json", temperature: 0.6 },
+        generationConfig: { responseMimeType: "application/json", temperature: 0.45, maxOutputTokens: 2200 },
       }),
     });
+    clearTimeout(timeout);
     if (!resp.ok) {
       const txt = await resp.text();
       console.error("batch cooking error", resp.status, txt);

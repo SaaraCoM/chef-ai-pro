@@ -44,6 +44,102 @@ function extractJsonLd(html: string): string {
   return blocks.join("\n\n").slice(0, 12000);
 }
 
+function jsonLdBlocks(html: string): string[] {
+  const blocks: string[] = [];
+  const scriptRegex = /<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+  let match: RegExpExecArray | null;
+
+  while ((match = scriptRegex.exec(html)) !== null) {
+    const content = decodeHtmlEntities(match[1] ?? "").trim();
+    if (content) blocks.push(content);
+  }
+
+  return blocks;
+}
+
+function asArray(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : value === undefined || value === null ? [] : [value];
+}
+
+function readString(value: unknown): string {
+  if (typeof value === "string") return value.trim();
+  if (Array.isArray(value)) return value.map((item) => readString(item)).filter(Boolean).join(", ");
+  if (value && typeof value === "object" && "text" in value) return readString((value as { text?: unknown }).text);
+  if (value && typeof value === "object" && "name" in value) return readString((value as { name?: unknown }).name);
+  return "";
+}
+
+function findRecipeNode(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== "object") return null;
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const found = findRecipeNode(item);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  const candidate = value as Record<string, unknown>;
+  const type = candidate["@type"];
+  const types = Array.isArray(type) ? type.map((item) => String(item).toLowerCase()) : [String(type ?? "").toLowerCase()];
+  if (types.some((item) => item === "recipe" || item.endsWith("/recipe") || item.endsWith("#recipe"))) return candidate;
+
+  for (const key of ["@graph", "mainEntity", "mainEntityOfPage", "itemListElement"]) {
+    const nested = candidate[key];
+    for (const item of asArray(nested)) {
+      const found = findRecipeNode(item);
+      if (found) return found;
+    }
+  }
+
+  return null;
+}
+
+function parseJsonLdRecipe(html: string, sourceUrl: string): Record<string, unknown> | null {
+  for (const block of jsonLdBlocks(html)) {
+    try {
+      const parsed = JSON.parse(block);
+      const recipe = findRecipeNode(parsed);
+      if (!recipe) continue;
+
+      const instructions = asArray(recipe.recipeInstructions).map((item) => {
+        if (typeof item === "string") return { text: item, timeMinutes: 0, visualCue: "", timerSeconds: 0, stepIngredients: [] };
+        const text = readString(item);
+        return { text, timeMinutes: 0, visualCue: "", timerSeconds: 0, stepIngredients: [] };
+      }).filter((step) => step.text);
+
+      const ingredients = asArray(recipe.recipeIngredient).map((item) => ({
+        name: readString(item),
+        quantity: 0,
+        unit: "",
+        substitutions: [],
+      })).filter((ingredient) => ingredient.name);
+
+      const imageValue = Array.isArray(recipe.image) ? recipe.image[0] : recipe.image;
+      const imageUrl = typeof imageValue === "string" ? imageValue : readString(imageValue);
+
+      return {
+        title: readString(recipe.name) || slugHint(sourceUrl) || "Receta importada",
+        description: readString(recipe.description),
+        ingredients,
+        steps: instructions,
+        servings: Number.parseInt(readString(recipe.recipeYield), 10) || 2,
+        prep_time: 0,
+        cook_time: 0,
+        total_time: 0,
+        difficulty: "Facil",
+        tags: asArray(recipe.keywords).map((item) => readString(item)).filter(Boolean),
+        source_url: sourceUrl,
+        image_url: imageUrl,
+      };
+    } catch (error) {
+      console.error("json-ld parse failed", error);
+    }
+  }
+
+  return null;
+}
+
 function extractMetaContent(html: string): string {
   const values: string[] = [];
   const metaRegex = /<meta\s+[^>]*(?:property|name)=["'](?:og:title|og:description|description|twitter:title|twitter:description)["'][^>]*content=["']([^"']+)["'][^>]*>/gi;
@@ -139,15 +235,26 @@ Deno.serve(async (req) => {
 
     if (sourceUrl) {
       try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 12000);
         const response = await fetch(sourceUrl, {
           headers: {
             "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
             "Accept-Language": "es-ES,es;q=0.9,en;q=0.6",
             "User-Agent": "Mozilla/5.0 (compatible; NotCookedBot/1.0; +https://notcooked.vercel.app)",
           },
+          signal: controller.signal,
         });
+        clearTimeout(timeout);
         if (response.ok) {
           const html = await response.text();
+          const structuredRecipe = parseJsonLdRecipe(html, sourceUrl);
+          if (structuredRecipe && Array.isArray(structuredRecipe.ingredients) && structuredRecipe.ingredients.length > 0) {
+            return new Response(JSON.stringify({ recipe: toRecipe(structuredRecipe) }), {
+              status: 200,
+              headers: { ...corsHeaders, "Content-Type": "application/json" },
+            });
+          }
           sourceText = `${sourceText}\n\n${buildSourceTextFromHtml(html)}`.trim();
         } else {
           console.error("import url status", response.status, sourceUrl);

@@ -1,5 +1,5 @@
 import { Link, NavLink, useNavigate } from "react-router-dom";
-import { ChefHat, LogOut, Sparkles, BookMarked, Crown, Refrigerator, User, CalendarDays, Layers, Shield, ShoppingBasket, Upload, Bot } from "lucide-react";
+import { ChefHat, LogOut, Sparkles, BookMarked, Crown, Refrigerator, User, CalendarDays, Layers, Shield, ShoppingBasket, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useAuthStore } from "@/features/auth/authStore";
@@ -16,7 +16,6 @@ const items = [
   { to: "/batch-cooking", label: "Batch", icon: Layers },
   { to: "/shopping-list", label: "Compra", icon: ShoppingBasket },
   { to: "/import", label: "Importar", icon: Upload },
-  { to: "/chef", label: "Chef", icon: Bot },
 ];
 
 export function Navbar() {

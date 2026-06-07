@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Sparkles, BookMarked, ChefHat, Clock, Wand2 } from "lucide-react";
+import { Sparkles, BookMarked, ChefHat, Clock, Wand2, ShoppingBasket, Upload, CalendarDays } from "lucide-react";
 import { PremiumButton } from "@/components/PremiumButton";
 import { SectionCard } from "@/components/SectionCard";
 import { useAuthStore } from "@/features/auth/authStore";
@@ -28,6 +28,27 @@ export default function HomePage() {
           <PremiumButton asChild size="lg" className="!bg-card !text-foreground !bg-none border border-border"><Link to="/saved"><BookMarked className="mr-2 h-5 w-5" />Mis recetas</Link></PremiumButton>
         </div>
       </section>
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <SectionCard title="Lista de la compra" icon={<ShoppingBasket className="h-5 w-5" />}>
+          <p className="mb-4 text-sm text-muted-foreground">Consulta, edita y marca ingredientes generados desde recetas o tu planner semanal.</p>
+          <PremiumButton asChild className="w-full !bg-card !text-foreground !bg-none border border-border">
+            <Link to="/shopping-list">Abrir lista de compra</Link>
+          </PremiumButton>
+        </SectionCard>
+        <SectionCard title="Importar receta por URL" icon={<Upload className="h-5 w-5" />}>
+          <p className="mb-4 text-sm text-muted-foreground">Pega una URL o texto de una receta externa y guardala en NotCooked.</p>
+          <PremiumButton asChild className="w-full !bg-card !text-foreground !bg-none border border-border">
+            <Link to="/import">Importar receta</Link>
+          </PremiumButton>
+        </SectionCard>
+        <SectionCard title="Plan semanal" icon={<CalendarDays className="h-5 w-5" />}>
+          <p className="mb-4 text-sm text-muted-foreground">Organiza tus recetas y genera una lista de compra semanal consolidada.</p>
+          <PremiumButton asChild className="w-full !bg-card !text-foreground !bg-none border border-border">
+            <Link to="/planner">Abrir planner</Link>
+          </PremiumButton>
+        </SectionCard>
+      </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
         <SectionCard title="IA culinaria" icon={<Wand2 className="h-5 w-5" />}>

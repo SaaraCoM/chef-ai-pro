@@ -27,16 +27,6 @@ export interface KnowledgeDocument {
   updatedAt: string;
 }
 
-export interface AgentInstructions {
-  id?: string;
-  name: string;
-  systemPrompt: string;
-  tone: string;
-  maxChunks: number;
-  temperature: number;
-  active: boolean;
-}
-
 function asString(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
@@ -54,18 +44,6 @@ function rowToDocument(row: Record<string, unknown>): KnowledgeDocument {
     chunkCount: Number(row.chunk_count ?? 0),
     createdAt: asString(row.created_at),
     updatedAt: asString(row.updated_at),
-  };
-}
-
-function rowToInstructions(row: Record<string, unknown>): AgentInstructions {
-  return {
-    id: asString(row.id),
-    name: asString(row.name),
-    systemPrompt: asString(row.system_prompt),
-    tone: asString(row.tone),
-    maxChunks: Number(row.max_chunks ?? 5),
-    temperature: Number(row.temperature),
-    active: row.active === true,
   };
 }
 
@@ -109,44 +87,6 @@ export class KnowledgeService {
     if (error) throw error;
   }
 
-  async getInstructions(): Promise<AgentInstructions | null> {
-    const { data, error } = await sb
-      .from("agent_instructions")
-      .select("*")
-      .eq("active", true)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (error) throw error;
-    return data ? rowToInstructions(data as Record<string, unknown>) : null;
-  }
-
-  async saveInstructions(input: AgentInstructions): Promise<void> {
-    if (input.id) {
-      const { error } = await sb
-        .from("agent_instructions")
-        .update({
-          name: input.name,
-          system_prompt: input.systemPrompt,
-          tone: input.tone,
-          max_chunks: input.maxChunks,
-          temperature: input.temperature,
-          active: input.active,
-        })
-        .eq("id", input.id);
-      if (error) throw error;
-      return;
-    }
-    const { error } = await sb.from("agent_instructions").insert({
-      name: input.name,
-      system_prompt: input.systemPrompt,
-      tone: input.tone,
-      max_chunks: input.maxChunks,
-      temperature: input.temperature,
-      active: input.active,
-    });
-    if (error) throw error;
-  }
 }
 
 export const knowledgeService = new KnowledgeService();

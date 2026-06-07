@@ -110,32 +110,8 @@ CREATE TABLE IF NOT EXISTS public.knowledge_chunks (
 CREATE INDEX IF NOT EXISTS knowledge_chunks_document_idx ON public.knowledge_chunks(document_id, chunk_index);
 CREATE INDEX IF NOT EXISTS knowledge_chunks_content_idx ON public.knowledge_chunks USING gin(to_tsvector('simple', content));
 
-CREATE TABLE IF NOT EXISTS public.agent_instructions (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  name text NOT NULL DEFAULT 'NotCooked Chef',
-  system_prompt text NOT NULL,
-  tone text NOT NULL DEFAULT 'Claro y practico',
-  max_chunks integer NOT NULL DEFAULT 5,
-  temperature numeric NOT NULL DEFAULT 0.5,
-  active boolean NOT NULL DEFAULT true,
-  created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now()
-);
-
-CREATE TABLE IF NOT EXISTS public.agent_logs (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id uuid REFERENCES auth.users(id) ON DELETE SET NULL,
-  query text NOT NULL,
-  retrieved_chunks jsonb NOT NULL DEFAULT '[]'::jsonb,
-  response text,
-  source_used jsonb NOT NULL DEFAULT '[]'::jsonb,
-  created_at timestamptz NOT NULL DEFAULT now()
-);
-
 ALTER TABLE public.knowledge_documents ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.knowledge_chunks ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.agent_instructions ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.agent_logs ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS knowledge_documents_admin_all ON public.knowledge_documents;
 CREATE POLICY knowledge_documents_admin_all ON public.knowledge_documents
@@ -149,39 +125,18 @@ CREATE POLICY knowledge_chunks_admin_all ON public.knowledge_chunks
   USING (public.is_admin(auth.uid()))
   WITH CHECK (public.is_admin(auth.uid()));
 
-DROP POLICY IF EXISTS agent_instructions_admin_all ON public.agent_instructions;
-CREATE POLICY agent_instructions_admin_all ON public.agent_instructions
-  FOR ALL TO authenticated
-  USING (public.is_admin(auth.uid()))
-  WITH CHECK (public.is_admin(auth.uid()));
-
-DROP POLICY IF EXISTS agent_logs_select_own_or_admin ON public.agent_logs;
-DROP POLICY IF EXISTS agent_logs_insert_own ON public.agent_logs;
-CREATE POLICY agent_logs_select_own_or_admin ON public.agent_logs
-  FOR SELECT TO authenticated USING (auth.uid() = user_id OR public.is_admin(auth.uid()));
-CREATE POLICY agent_logs_insert_own ON public.agent_logs
-  FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id OR public.is_admin(auth.uid()));
-
 DROP TRIGGER IF EXISTS knowledge_documents_set_updated_at ON public.knowledge_documents;
 CREATE TRIGGER knowledge_documents_set_updated_at BEFORE UPDATE ON public.knowledge_documents
-  FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
-
-DROP TRIGGER IF EXISTS agent_instructions_set_updated_at ON public.agent_instructions;
-CREATE TRIGGER agent_instructions_set_updated_at BEFORE UPDATE ON public.agent_instructions
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.shopping_lists TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.shopping_list_items TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.knowledge_documents TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.knowledge_chunks TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.agent_instructions TO authenticated;
-GRANT SELECT, INSERT ON public.agent_logs TO authenticated;
 GRANT ALL ON public.shopping_lists TO service_role;
 GRANT ALL ON public.shopping_list_items TO service_role;
 GRANT ALL ON public.knowledge_documents TO service_role;
 GRANT ALL ON public.knowledge_chunks TO service_role;
-GRANT ALL ON public.agent_instructions TO service_role;
-GRANT ALL ON public.agent_logs TO service_role;
 
 REVOKE EXECUTE ON FUNCTION public.is_admin(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.is_admin(uuid) TO authenticated;

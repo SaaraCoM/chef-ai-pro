@@ -1,0 +1,122 @@
+import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+
+const SYSTEM_PROMPT = `Eres un experto en batch cooking. Diseñas planes semanales de cocina por lotes optimizando tiempo, compartiendo ingredientes entre recetas y ordenando las cocciones de mayor a menor temperatura/duración. Devuelves SOLO JSON válido UTF-8.`;
+
+const SCHEMA = `Responde solo con JSON:
+{
+  "title": "",
+  "summary": "",
+  "totalTimeMinutes": 0,
+  "servingsTotal": 0,
+  "recipes": [
+    { "title": "", "servings": 0, "mainIngredients": [""], "cookMinutes": 0, "notes": "" }
+  ],
+  "shoppingList": [ { "name": "", "quantity": 0, "unit": "" } ],
+  "cookingOrder": [
+    { "step": 1, "action": "", "timeMinutes": 0, "parallelWith": [""] }
+  ],
+  "storageTips": [""]
+}`;
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  try {
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    const { createClient } = await import("npm:@supabase/supabase-js@2");
+    const sb = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_ANON_KEY")!,
+      { global: { headers: { Authorization: authHeader } } },
+    );
+    const { data: u, error: ue } = await sb.auth.getUser();
+    if (ue || !u?.user) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Server-side Premium check (batch cooking is premium-only).
+    const admin = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    );
+    const { data: profileRow } = await admin
+      .from("profiles")
+      .select("plan, is_creator")
+      .eq("id", u.user.id)
+      .maybeSingle();
+    if (!(profileRow?.plan === "premium" || profileRow?.is_creator === true)) {
+      return new Response(JSON.stringify({ error: "Batch cooking es una función Premium." }), {
+        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const body = await req.json();
+    const mode = body?.mode === "consolidate" ? "consolidate" : "generate";
+    const servings = Number(body?.servings ?? 2);
+    const meals = Number(body?.meals ?? 8);
+    const restrictions = Array.isArray(body?.restrictions) ? body.restrictions.join(", ") : "";
+    const tools = Array.isArray(body?.tools) ? body.tools.join(", ") : "";
+    const preferences = body?.preferences || "";
+    const existingRecipes: string[] = Array.isArray(body?.existingRecipes) ? body.existingRecipes : [];
+
+    const userPrompt = mode === "consolidate"
+      ? `MODO CONSOLIDAR: tengo este conjunto de recetas planificadas para la semana:
+${existingRecipes.map((r, i) => `${i + 1}. ${r}`).join("\n")}
+Crea un plan de batch cooking que unifique la lista de la compra y ordene las cocciones para hacerlas todas en una sola jornada. Restricciones: ${restrictions || "(ninguna)"}. Utensilios: ${tools || "(estándar)"}.
+${SCHEMA}`
+      : `MODO GENERAR: diseña un plan de batch cooking para ${meals} comidas, ${servings} raciones por comida. Restricciones: ${restrictions || "(ninguna)"}. Utensilios: ${tools || "(estándar)"}. Preferencias: ${preferences || "(equilibrado)"}. Maximiza ingredientes compartidos.
+${SCHEMA}`;
+
+    const apiKey = Deno.env.get("GEMINI_API_KEY");
+    if (!apiKey) {
+      return new Response(JSON.stringify({ error: "Error interno" }), {
+        status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+    const resp = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        systemInstruction: { role: "system", parts: [{ text: SYSTEM_PROMPT }] },
+        contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+        generationConfig: { responseMimeType: "application/json", temperature: 0.6 },
+      }),
+    });
+    if (!resp.ok) {
+      const txt = await resp.text();
+      console.error("batch cooking error", resp.status, txt);
+      return new Response(JSON.stringify({ error: "Error del proveedor de IA" }), {
+        status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    const data = await resp.json();
+    const content: string =
+      data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("") ?? "";
+    const cleaned = content.replace(/^```(?:json)?/i, "").replace(/```\s*$/i, "").trim();
+    const a = cleaned.indexOf("{");
+    const b = cleaned.lastIndexOf("}");
+    const jsonStr = a !== -1 && b !== -1 ? cleaned.slice(a, b + 1) : cleaned;
+    try {
+      const plan = JSON.parse(jsonStr);
+      return new Response(JSON.stringify({ plan }), {
+        status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    } catch {
+      return new Response(JSON.stringify({ error: "JSON inválido" }), {
+        status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+  } catch (e) {
+    console.error("generate-batch-cooking error", e);
+    return new Response(JSON.stringify({ error: "Error interno" }), {
+      status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+});

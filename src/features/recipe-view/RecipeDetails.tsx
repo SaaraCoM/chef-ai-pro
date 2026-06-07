@@ -7,12 +7,11 @@ export function RecipeDetails() {
   if (!recipe) return null;
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-3xl sm:text-4xl text-gradient">{recipe.title}</h1>
+    <div className="space-y-4 text-center sm:text-left">
       {recipe.summary.whatItIs && (
         <p className="text-lg text-muted-foreground">{recipe.summary.whatItIs}</p>
       )}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap justify-center gap-2 sm:justify-start">
         <Badge variant="secondary" className="gap-1.5 px-3 py-1.5">
           <Gauge className="h-3.5 w-3.5" /> {recipe.summary.difficulty || "Fácil"}
         </Badge>

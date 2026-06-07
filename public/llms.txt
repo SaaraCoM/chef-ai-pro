@@ -1,0 +1,15 @@
+# NotCooked
+
+> Tu chef personal con IA: genera recetas adaptadas a tus ingredientes, utensilios y restricciones, cocina paso a paso y exporta a PDF.
+
+NotCooked es una aplicación web que crea recetas reproducibles con técnicas culinarias claras, ajusta raciones, sugiere sustituciones por intolerancias y planifica la semana (meal planner y batch cooking) para usuarios Premium.
+
+## Pages
+
+- [Inicio](/): Resumen del producto y acceso al generador de recetas.
+- [Precios y planes](/pricing): Plan gratuito y Premium (mensual y anual), pago con tarjeta o Bizum.
+- [Crear cuenta](/register): Registro de usuarios.
+
+## Optional
+
+- [Iniciar sesión](/login): Acceso para usuarios existentes.

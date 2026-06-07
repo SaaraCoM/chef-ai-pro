@@ -1,15 +1,28 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Check, Crown, Loader2, Sparkles, Tag } from "lucide-react";
+import { Check, Crown, Loader2, Sparkles, Tag, CreditCard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { useAuthStore } from "@/features/auth/authStore";
-import { isFreeCoupon, subscriptionService } from "@/services/subscriptionService";
+import { subscriptionService } from "@/services/subscriptionService";
 import { PageHeader } from "@/components/PageHeader";
 import { cn } from "@/lib/utils";
+import { Seo } from "@/components/Seo";
+
+const STRIPE_LINKS = {
+  monthly: "https://buy.stripe.com/fZucN792ggup8SwdNL4sE01",
+  yearly: "https://buy.stripe.com/7sYfZja6kemh6Ko7pn4sE02",
+} as const;
+
+function buildStripeUrl(plan: "monthly" | "yearly", uid?: string, email?: string | null) {
+  const u = new URL(STRIPE_LINKS[plan]);
+  if (uid) u.searchParams.set("client_reference_id", uid);
+  if (email) u.searchParams.set("prefilled_email", email);
+  return u.toString();
+}
 
 const features = [
   "Recetas ilimitadas (sin límite diario)",
@@ -27,31 +40,25 @@ export default function PricingPage() {
   const navigate = useNavigate();
   const { user, profile, isPremium, refreshProfile } = useAuthStore();
   const [coupon, setCoupon] = useState("");
-  const [loading, setLoading] = useState<"monthly" | "yearly" | "coupon" | null>(null);
+  const [loading, setLoading] = useState<"coupon" | null>(null);
 
-  const couponValid = isFreeCoupon(coupon);
-  const monthlyPrice = useMemo(() => (couponValid ? "0 €" : "1 €"), [couponValid]);
-  const yearlyPrice = useMemo(() => (couponValid ? "0 €" : "10 €"), [couponValid]);
+  const monthlyPrice = useMemo(() => "1 €", []);
+  const yearlyPrice = useMemo(() => "10 €", []);
 
-  const handleCheckout = async (_plan: "monthly" | "yearly") => {
+  const handleStripe = (plan: "monthly" | "yearly") => {
     if (!user) { navigate("/login"); return; }
-    if (couponValid) {
-      await handleApplyCoupon();
-      return;
-    }
-    // Stripe checkout will be wired in next phase
-    toast.info("El pago con tarjeta estará disponible muy pronto. Mientras tanto, puedes usar un cupón.");
+    window.location.href = buildStripeUrl(plan, user.uid, user.email);
   };
 
   const handleApplyCoupon = async () => {
     if (!user) { navigate("/login"); return; }
-    if (!couponValid) {
-      toast.error("Cupón no válido.");
+    if (!coupon.trim()) {
+      toast.error("Introduce un código.");
       return;
     }
     setLoading("coupon");
     try {
-      await subscriptionService.applyFreeCoupon(user.uid);
+      await subscriptionService.applyCoupon(coupon);
       await refreshProfile();
       toast.success("Cupón aplicado correctamente. Tu cuenta Premium está activa.");
       navigate("/", { replace: true });
@@ -64,6 +71,11 @@ export default function PricingPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:py-12">
+      <Seo
+        title="Precios y planes — NotCooked"
+        description="Planes Premium de NotCooked: recetas ilimitadas, meal planner, batch cooking y exportación PDF avanzada. Cancela cuando quieras."
+        path="/pricing"
+      />
       <PageHeader
         title="Hazte Premium"
         subtitle="Recetas ilimitadas, meal planner y mucho más. Cancela cuando quieras."
@@ -84,9 +96,7 @@ export default function PricingPage() {
           title="Premium Mensual"
           price={monthlyPrice}
           period="/mes"
-          ctaText="Empezar Premium mensual"
-          loading={loading === "monthly" || (loading === "coupon" && couponValid)}
-          onCta={() => handleCheckout("monthly")}
+          onStripe={() => handleStripe("monthly")}
         />
         <PlanCard
           title="Premium Anual"
@@ -94,10 +104,8 @@ export default function PricingPage() {
           period="/año"
           highlighted
           ribbon="Mejor oferta"
-          originalPrice={couponValid ? undefined : "12 €"}
-          ctaText="Empezar Premium anual"
-          loading={loading === "yearly" || (loading === "coupon" && couponValid)}
-          onCta={() => handleCheckout("yearly")}
+          originalPrice="12 €"
+          onStripe={() => handleStripe("yearly")}
         />
       </div>
 
@@ -122,11 +130,6 @@ export default function PricingPage() {
             Aplicar cupón
           </Button>
         </div>
-        {couponValid && (
-          <p className="mt-2 text-sm text-primary animate-fade-in">
-            Cupón válido. Al activar tendrás Premium sin coste.
-          </p>
-        )}
       </Card>
 
       <div className="mt-10 grid gap-3 sm:grid-cols-2">
@@ -142,14 +145,12 @@ export default function PricingPage() {
 }
 
 function PlanCard({
-  title, price, period, ctaText, onCta, loading, highlighted, ribbon, originalPrice,
+  title, price, period, onStripe, highlighted, ribbon, originalPrice,
 }: {
   title: string;
   price: string;
   period: string;
-  ctaText: string;
-  onCta: () => void;
-  loading?: boolean;
+  onStripe: () => void;
   highlighted?: boolean;
   ribbon?: string;
   originalPrice?: string;
@@ -180,13 +181,14 @@ function PlanCard({
         ))}
       </ul>
       <Button
-        onClick={onCta}
-        disabled={loading}
+        onClick={onStripe}
         className="mt-6 w-full gradient-primary text-primary-foreground shadow-elegant"
       >
-        {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Crown className="mr-2 h-4 w-4" />}
-        {ctaText}
+        <CreditCard className="mr-2 h-4 w-4" /> Pagar con tarjeta
       </Button>
+      <p className="mt-2 text-center text-xs text-muted-foreground">
+        Premium activado al instante
+      </p>
     </Card>
   );
 }

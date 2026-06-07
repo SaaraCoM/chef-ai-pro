@@ -1,5 +1,5 @@
 import { NavLink } from "react-router-dom";
-import { ChefHat, Sparkles, Refrigerator, BookMarked, CalendarDays } from "lucide-react";
+import { ChefHat, Sparkles, Refrigerator, BookMarked, Layers } from "lucide-react";
 import { useAuthStore } from "@/features/auth/authStore";
 import { cn } from "@/lib/utils";
 
@@ -8,7 +8,7 @@ const items = [
   { to: "/generate", label: "Generar", icon: Sparkles },
   { to: "/fridge", label: "Nevera", icon: Refrigerator },
   { to: "/saved", label: "Recetas", icon: BookMarked },
-  { to: "/planner", label: "Planner", icon: CalendarDays },
+  { to: "/batch-cooking", label: "Batch", icon: Layers },
 ];
 
 export function MobileBottomNav() {

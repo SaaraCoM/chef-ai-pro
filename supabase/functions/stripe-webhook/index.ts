@@ -1,0 +1,101 @@
+import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import Stripe from "npm:stripe@16.12.0";
+
+/**
+ * Stripe webhook: receives checkout.session.completed / invoice.paid events
+ * from the Payment Links and activates Premium for the user identified by
+ * `client_reference_id` (set to the Supabase user.uid on the redirect URL).
+ *
+ * Required secrets:
+ *  - STRIPE_SECRET_KEY        (sk_live_... or sk_test_...)
+ *  - STRIPE_WEBHOOK_SECRET    (whsec_... from the webhook endpoint settings)
+ *
+ * Configure in Stripe Dashboard → Developers → Webhooks → Add endpoint:
+ *  URL: https://<project-ref>.functions.supabase.co/stripe-webhook
+ *  Events: checkout.session.completed, invoice.paid
+ *
+ * IMPORTANT: this function must be deployed with verify_jwt = false because
+ * Stripe calls it without a Supabase JWT; signature verification replaces it.
+ */
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") {
+    return new Response("Method not allowed", { status: 405, headers: corsHeaders });
+  }
+
+  const secretKey = Deno.env.get("STRIPE_SECRET_KEY");
+  const webhookSecret = Deno.env.get("STRIPE_WEBHOOK_SECRET");
+  if (!secretKey || !webhookSecret) {
+    console.error("stripe-webhook: missing STRIPE_SECRET_KEY or STRIPE_WEBHOOK_SECRET");
+    return new Response("Server misconfigured", { status: 500 });
+  }
+
+  const stripe = new Stripe(secretKey, { apiVersion: "2024-06-20" });
+  const sig = req.headers.get("stripe-signature");
+  if (!sig) return new Response("Missing signature", { status: 400 });
+
+  const raw = await req.text();
+  let event: Stripe.Event;
+  try {
+    event = await stripe.webhooks.constructEventAsync(raw, sig, webhookSecret);
+  } catch (err) {
+    console.error("stripe-webhook: signature verification failed", err);
+    return new Response("Bad signature", { status: 400 });
+  }
+
+  try {
+    let uid: string | null = null;
+    let email: string | null = null;
+
+    if (event.type === "checkout.session.completed") {
+      const session = event.data.object as Stripe.Checkout.Session;
+      uid = session.client_reference_id ?? null;
+      email = session.customer_details?.email ?? session.customer_email ?? null;
+    } else if (event.type === "invoice.paid") {
+      const invoice = event.data.object as Stripe.Invoice;
+      email = invoice.customer_email ?? null;
+    } else {
+      return new Response(JSON.stringify({ received: true, ignored: event.type }), {
+        status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const { createClient } = await import("npm:@supabase/supabase-js@2");
+    const admin = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    );
+
+    if (!uid && email) {
+      const { data: profile } = await admin
+        .from("profiles")
+        .select("id")
+        .eq("email", email)
+        .maybeSingle();
+      uid = profile?.id ?? null;
+    }
+
+    if (!uid) {
+      console.warn("stripe-webhook: no user found", event.type, email);
+      return new Response(JSON.stringify({ received: true, matched: false }), {
+        status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const { error } = await admin
+      .from("profiles")
+      .update({ plan: "premium", subscription_status: "active" })
+      .eq("id", uid);
+    if (error) {
+      console.error("stripe-webhook: profile update error", error);
+      return new Response("DB error", { status: 500 });
+    }
+
+    return new Response(JSON.stringify({ received: true, activated: uid }), {
+      status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  } catch (e) {
+    console.error("stripe-webhook: handler error", e);
+    return new Response("Handler error", { status: 500 });
+  }
+});

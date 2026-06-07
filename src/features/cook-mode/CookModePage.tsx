@@ -8,6 +8,7 @@ import { useRecipeStore } from "../recipe-view/recipeStore";
 import { EmptyState } from "@/components/EmptyState";
 import { TimerControls } from "./TimerControls";
 import type { Recipe } from "@/models/recipe";
+import { Seo } from "@/components/Seo";
 
 export default function CookModePage() {
   const recipe = useRecipeStore((s) => s.current);
@@ -25,8 +26,12 @@ export default function CookModePage() {
   const stepIdx = idx - 1;
   const step = !isIntro ? recipe.steps[stepIdx] : null;
 
+  // Cook mode never triggers AI image generation: we only show images
+  // that were already attached to the recipe/step elsewhere.
+
   return (
     <div className="min-h-[calc(100vh-100px)]">
+      <Seo title={`Cocinando: ${recipe.title} — NotCooked`} description="Modo cocinar paso a paso con temporizadores integrados." path="/cook" noIndex />
       <div className="mb-6 flex items-center justify-between gap-4">
         <Button variant="ghost" onClick={() => navigate(-1)}><X className="mr-2 h-4 w-4" />Salir</Button>
         <div className="flex-1">
@@ -52,6 +57,12 @@ export default function CookModePage() {
             <>
               <div className="mb-6 inline-flex h-12 w-12 items-center justify-center rounded-2xl gradient-primary text-xl font-bold text-primary-foreground shadow-elegant">{stepIdx + 1}</div>
               <p className="mb-6 text-2xl leading-relaxed">{step.text}</p>
+
+              {step.imageUrl && (
+                <div className="mb-6 overflow-hidden rounded-2xl border border-border bg-card/60">
+                  <img src={step.imageUrl} alt={`Paso ${stepIdx + 1}`} className="h-56 w-full object-cover sm:h-64 animate-fade-in" />
+                </div>
+              )}
 
               {step.stepIngredients && step.stepIngredients.length > 0 && (
                 <div className="mb-6 rounded-2xl border border-border bg-card/60 p-4">

@@ -3,16 +3,25 @@ import { Sparkles, BookMarked, ChefHat, Clock, Wand2 } from "lucide-react";
 import { PremiumButton } from "@/components/PremiumButton";
 import { SectionCard } from "@/components/SectionCard";
 import { useAuthStore } from "@/features/auth/authStore";
+import { Seo } from "@/components/Seo";
 
 export default function HomePage() {
   const user = useAuthStore((s) => s.user);
   return (
     <div className="space-y-10">
+      <Seo
+        title="NotCooked — Genera recetas con IA"
+        description="Tu chef personal con IA: genera recetas, ajusta raciones, cocina paso a paso y exporta a PDF. Recetas adaptadas a tus ingredientes y restricciones."
+        path="/"
+      />
       <section className="text-center">
         <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-3xl gradient-primary text-primary-foreground shadow-elegant">
           <ChefHat className="h-8 w-8" />
         </div>
-        <h1 className="mb-3 text-4xl sm:text-5xl">Hola{user?.displayName ? `, ${user.displayName}` : ""} 👋</h1>
+        <h1 className="mb-3 text-4xl sm:text-5xl">Genera tus recetas con IA</h1>
+        {user?.displayName && (
+          <p className="mb-2 text-base text-muted-foreground">Hola, {user.displayName} 👋</p>
+        )}
         <p className="mx-auto max-w-xl text-lg text-muted-foreground">Genera recetas adaptadas a tus ingredientes, utensilios y restricciones. Cocina paso a paso y guarda tus favoritas.</p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           <PremiumButton asChild size="lg"><Link to="/generate"><Sparkles className="mr-2 h-5 w-5" />Nueva receta</Link></PremiumButton>

@@ -22,7 +22,6 @@ const BatchCookingPage = lazy(() => import("@/features/batch-cooking/BatchCookin
 const AdminBizumPage = lazy(() => import("@/features/admin/AdminBizumPage"));
 const ShoppingListPage = lazy(() => import("@/features/shopping-list/ShoppingListPage"));
 const ImportRecipePage = lazy(() => import("@/features/import-recipes/ImportRecipePage"));
-const KnowledgeBasePage = lazy(() => import("@/features/admin/KnowledgeBasePage"));
 import { PremiumGate } from "@/components/PremiumGate";
 
 export function AppRouter() {
@@ -68,7 +67,6 @@ export function AppRouter() {
             }
           />
           <Route path="/admin/bizum" element={<AdminBizumPage />} />
-          <Route path="/admin/knowledge" element={<KnowledgeBasePage />} />
         </Route>
         <Route path="/404" element={<NotFound />} />
         <Route path="*" element={<Navigate to="/404" replace />} />

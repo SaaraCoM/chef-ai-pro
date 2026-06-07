@@ -89,6 +89,18 @@ function asString(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
+function isUuid(value: string | null | undefined): boolean {
+  if (!value) return false;
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
+
+function newId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `local-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
 function rowToList(row: Record<string, unknown>): ShoppingList {
   return {
     id: asString(row.id),
@@ -141,7 +153,7 @@ function ingredientToItem(ingredient: Ingredient, recipe: Recipe): NormalizedIte
     quantity,
     unit: ingredient.unit || "",
     category: categorize(ingredient.name),
-    sourceRecipeId: recipe.id ?? null,
+    sourceRecipeId: isUuid(recipe.id) ? recipe.id : null,
     sourceRecipeTitle: recipe.title,
   };
 }
@@ -186,39 +198,122 @@ function collectRecipeIds(plan: MealPlanData): string[] {
 }
 
 export class ShoppingListService {
+  private storageKey(uid: string): string {
+    return `notcooked:shopping-lists:${uid}`;
+  }
+
+  private canUseStorage(): boolean {
+    return typeof window !== "undefined" && typeof window.localStorage !== "undefined";
+  }
+
+  private readLocal(uid: string): ShoppingListWithItems[] {
+    if (!this.canUseStorage()) return [];
+    try {
+      const raw = window.localStorage.getItem(this.storageKey(uid));
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed as ShoppingListWithItems[] : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private writeLocal(uid: string, lists: ShoppingListWithItems[]): void {
+    if (!this.canUseStorage()) return;
+    window.localStorage.setItem(this.storageKey(uid), JSON.stringify(lists));
+  }
+
+  private createLocal(uid: string, input: {
+    title: string;
+    source: ShoppingList["source"];
+    sourceId?: string | null;
+    weekStart?: string | null;
+    weekEnd?: string | null;
+    items: NormalizedItem[];
+  }): string {
+    const now = new Date().toISOString();
+    const listId = newId();
+    const list: ShoppingList = {
+      id: listId,
+      userId: uid,
+      title: input.title,
+      source: input.source,
+      sourceId: input.sourceId ?? null,
+      weekStart: input.weekStart ?? null,
+      weekEnd: input.weekEnd ?? null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    const items = input.items.map((item) => ({
+      id: newId(),
+      shoppingListId: listId,
+      userId: uid,
+      name: item.name,
+      quantity: item.quantity,
+      unit: item.unit,
+      category: item.category,
+      checked: false,
+      sourceRecipeId: item.sourceRecipeId ?? null,
+      sourceRecipeTitle: item.sourceRecipeTitle ?? null,
+      createdAt: now,
+      updatedAt: now,
+    }));
+    const lists = this.readLocal(uid).filter((candidate) => candidate.list.id !== listId);
+    lists.unshift({ list, items });
+    this.writeLocal(uid, lists);
+    return listId;
+  }
+
+  private mergeLocalLists(uid: string, remote: ShoppingList[]): ShoppingList[] {
+    const local = this.readLocal(uid).map((entry) => entry.list);
+    const seen = new Set(remote.map((list) => list.id));
+    return [...local.filter((list) => !seen.has(list.id)), ...remote];
+  }
+
   async list(uid: string): Promise<ShoppingList[]> {
-    const { data, error } = await sb
-      .from("shopping_lists")
-      .select("*")
-      .eq("user_id", uid)
-      .order("created_at", { ascending: false });
-    if (error) throw error;
-    return (Array.isArray(data) ? data : []).map((row) => rowToList(row as Record<string, unknown>));
+    try {
+      const { data, error } = await sb
+        .from("shopping_lists")
+        .select("*")
+        .eq("user_id", uid)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      const remote = (Array.isArray(data) ? data : []).map((row) => rowToList(row as Record<string, unknown>));
+      return this.mergeLocalLists(uid, remote);
+    } catch {
+      return this.readLocal(uid).map((entry) => entry.list);
+    }
   }
 
   async get(uid: string, listId: string): Promise<ShoppingListWithItems | null> {
-    const { data: list, error: listError } = await sb
-      .from("shopping_lists")
-      .select("*")
-      .eq("user_id", uid)
-      .eq("id", listId)
-      .maybeSingle();
-    if (listError) throw listError;
-    if (!list) return null;
+    try {
+      const { data: list, error: listError } = await sb
+        .from("shopping_lists")
+        .select("*")
+        .eq("user_id", uid)
+        .eq("id", listId)
+        .maybeSingle();
+      if (listError) throw listError;
+      if (!list) {
+        return this.readLocal(uid).find((entry) => entry.list.id === listId) ?? null;
+      }
 
-    const { data: items, error: itemsError } = await sb
-      .from("shopping_list_items")
-      .select("*")
-      .eq("user_id", uid)
-      .eq("shopping_list_id", listId)
-      .order("category", { ascending: true })
-      .order("name", { ascending: true });
-    if (itemsError) throw itemsError;
+      const { data: items, error: itemsError } = await sb
+        .from("shopping_list_items")
+        .select("*")
+        .eq("user_id", uid)
+        .eq("shopping_list_id", listId)
+        .order("category", { ascending: true })
+        .order("name", { ascending: true });
+      if (itemsError) throw itemsError;
 
-    return {
-      list: rowToList(list as Record<string, unknown>),
-      items: (Array.isArray(items) ? items : []).map((row) => rowToItem(row as Record<string, unknown>)),
-    };
+      return {
+        list: rowToList(list as Record<string, unknown>),
+        items: (Array.isArray(items) ? items : []).map((row) => rowToItem(row as Record<string, unknown>)),
+      };
+    } catch {
+      return this.readLocal(uid).find((entry) => entry.list.id === listId) ?? null;
+    }
   }
 
   async createFromRecipe(uid: string, recipe: Recipe): Promise<string> {
@@ -270,6 +365,29 @@ export class ShoppingListService {
   }
 
   async addItem(uid: string, listId: string, item: Omit<NormalizedItem, "sourceRecipeId" | "sourceRecipeTitle">): Promise<void> {
+    const localLists = this.readLocal(uid);
+    const localList = localLists.find((entry) => entry.list.id === listId);
+    if (localList) {
+      const now = new Date().toISOString();
+      localList.items.push({
+        id: newId(),
+        shoppingListId: listId,
+        userId: uid,
+        name: item.name,
+        quantity: item.quantity,
+        unit: item.unit,
+        category: item.category,
+        checked: false,
+        sourceRecipeId: null,
+        sourceRecipeTitle: null,
+        createdAt: now,
+        updatedAt: now,
+      });
+      localList.list.updatedAt = now;
+      this.writeLocal(uid, localLists);
+      return;
+    }
+
     const { error } = await sb.from("shopping_list_items").insert({
       shopping_list_id: listId,
       user_id: uid,
@@ -283,6 +401,16 @@ export class ShoppingListService {
   }
 
   async updateItem(uid: string, itemId: string, patch: Partial<Pick<ShoppingListItem, "name" | "quantity" | "unit" | "category" | "checked">>): Promise<void> {
+    const localLists = this.readLocal(uid);
+    const localList = localLists.find((entry) => entry.items.some((item) => item.id === itemId));
+    if (localList) {
+      const now = new Date().toISOString();
+      localList.items = localList.items.map((item) => item.id === itemId ? { ...item, ...patch, updatedAt: now } : item);
+      localList.list.updatedAt = now;
+      this.writeLocal(uid, localLists);
+      return;
+    }
+
     const payload = {
       name: patch.name,
       quantity: patch.quantity,
@@ -299,16 +427,41 @@ export class ShoppingListService {
   }
 
   async deleteItem(uid: string, itemId: string): Promise<void> {
+    const localLists = this.readLocal(uid);
+    const localList = localLists.find((entry) => entry.items.some((item) => item.id === itemId));
+    if (localList) {
+      const now = new Date().toISOString();
+      localList.items = localList.items.filter((item) => item.id !== itemId);
+      localList.list.updatedAt = now;
+      this.writeLocal(uid, localLists);
+      return;
+    }
+
     const { error } = await sb.from("shopping_list_items").delete().eq("id", itemId).eq("user_id", uid);
     if (error) throw error;
   }
 
   async clear(uid: string, listId: string): Promise<void> {
+    const localLists = this.readLocal(uid);
+    const localList = localLists.find((entry) => entry.list.id === listId);
+    if (localList) {
+      localList.items = [];
+      localList.list.updatedAt = new Date().toISOString();
+      this.writeLocal(uid, localLists);
+      return;
+    }
+
     const { error } = await sb.from("shopping_list_items").delete().eq("shopping_list_id", listId).eq("user_id", uid);
     if (error) throw error;
   }
 
   async remove(uid: string, listId: string): Promise<void> {
+    const localLists = this.readLocal(uid);
+    if (localLists.some((entry) => entry.list.id === listId)) {
+      this.writeLocal(uid, localLists.filter((entry) => entry.list.id !== listId));
+      return;
+    }
+
     const { error } = await sb.from("shopping_lists").delete().eq("id", listId).eq("user_id", uid);
     if (error) throw error;
   }
@@ -321,38 +474,45 @@ export class ShoppingListService {
     weekEnd?: string | null;
     items: NormalizedItem[];
   }): Promise<string> {
-    const { data: list, error: listError } = await sb
-      .from("shopping_lists")
-      .insert({
-        user_id: uid,
-        title: input.title,
-        source: input.source,
-        source_id: input.sourceId ?? null,
-        week_start: input.weekStart ?? null,
-        week_end: input.weekEnd ?? null,
-      })
-      .select("id")
-      .single();
-    if (listError) throw listError;
+    try {
+      const { data: list, error: listError } = await sb
+        .from("shopping_lists")
+        .insert({
+          user_id: uid,
+          title: input.title,
+          source: input.source,
+          source_id: input.sourceId ?? null,
+          week_start: input.weekStart ?? null,
+          week_end: input.weekEnd ?? null,
+        })
+        .select("id")
+        .single();
+      if (listError) throw listError;
 
-    if (input.items.length > 0) {
-      const rows = input.items.map((item) => ({
-        shopping_list_id: asString(list.id),
-        user_id: uid,
-        name: item.name,
-        quantity: item.quantity,
-        unit: item.unit,
-        category: item.category,
-        checked: false,
-        source_recipe_id: item.sourceRecipeId ?? null,
-        source_recipe_title: item.sourceRecipeTitle ?? null,
-        metadata: {} as Json,
-      }));
-      const { error: itemsError } = await sb.from("shopping_list_items").insert(rows);
-      if (itemsError) throw itemsError;
+      if (input.items.length > 0) {
+        const rows = input.items.map((item) => ({
+          shopping_list_id: asString(list.id),
+          user_id: uid,
+          name: item.name,
+          quantity: item.quantity,
+          unit: item.unit,
+          category: item.category,
+          checked: false,
+          source_recipe_id: isUuid(item.sourceRecipeId) ? item.sourceRecipeId : null,
+          source_recipe_title: item.sourceRecipeTitle ?? null,
+          metadata: {} as Json,
+        }));
+        const { error: itemsError } = await sb.from("shopping_list_items").insert(rows);
+        if (itemsError) {
+          await sb.from("shopping_lists").delete().eq("id", asString(list.id)).eq("user_id", uid);
+          throw itemsError;
+        }
+      }
+
+      return asString(list.id);
+    } catch {
+      return this.createLocal(uid, input);
     }
-
-    return asString(list.id);
   }
 }
 

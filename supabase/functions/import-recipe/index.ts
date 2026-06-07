@@ -17,6 +17,46 @@ const SCHEMA = `{
   "image_url": ""
 }`;
 
+function decodeHtmlEntities(value: string): string {
+  return value
+    .replace(/&quot;/g, '"')
+    .replace(/&#34;/g, '"')
+    .replace(/&amp;/g, "&")
+    .replace(/&#38;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&nbsp;/g, " ");
+}
+
+function extractJsonLd(html: string): string {
+  const blocks: string[] = [];
+  const scriptRegex = /<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+  let match: RegExpExecArray | null;
+
+  while ((match = scriptRegex.exec(html)) !== null) {
+    const content = decodeHtmlEntities(match[1] ?? "").trim();
+    if (!content) continue;
+    if (content.toLowerCase().includes("recipe")) {
+      blocks.push(content);
+    }
+  }
+
+  return blocks.join("\n\n").slice(0, 12000);
+}
+
+function extractMetaContent(html: string): string {
+  const values: string[] = [];
+  const metaRegex = /<meta\s+[^>]*(?:property|name)=["'](?:og:title|og:description|description|twitter:title|twitter:description)["'][^>]*content=["']([^"']+)["'][^>]*>/gi;
+  let match: RegExpExecArray | null;
+
+  while ((match = metaRegex.exec(html)) !== null) {
+    const content = decodeHtmlEntities(match[1] ?? "").trim();
+    if (content) values.push(content);
+  }
+
+  return values.join("\n").slice(0, 3000);
+}
+
 function stripHtml(html: string): string {
   return html
     .replace(/<script[\s\S]*?<\/script>/gi, " ")
@@ -25,6 +65,26 @@ function stripHtml(html: string): string {
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 18000);
+}
+
+function buildSourceTextFromHtml(html: string): string {
+  return [extractJsonLd(html), extractMetaContent(html), stripHtml(html)]
+    .filter((part) => part.trim().length > 0)
+    .join("\n\n")
+    .slice(0, 22000);
+}
+
+function slugHint(sourceUrl: string): string {
+  try {
+    const url = new URL(sourceUrl);
+    return decodeURIComponent(url.pathname)
+      .replace(/\.[a-z0-9]+$/i, "")
+      .replace(/[-_/]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  } catch {
+    return sourceUrl;
+  }
 }
 
 function extractJson(text: string): string {
@@ -79,10 +139,18 @@ Deno.serve(async (req) => {
 
     if (sourceUrl) {
       try {
-        const response = await fetch(sourceUrl, { headers: { "User-Agent": "NotCookedBot/1.0" } });
+        const response = await fetch(sourceUrl, {
+          headers: {
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language": "es-ES,es;q=0.9,en;q=0.6",
+            "User-Agent": "Mozilla/5.0 (compatible; NotCookedBot/1.0; +https://notcooked.vercel.app)",
+          },
+        });
         if (response.ok) {
           const html = await response.text();
-          sourceText = `${sourceText}\n\n${stripHtml(html)}`.trim();
+          sourceText = `${sourceText}\n\n${buildSourceTextFromHtml(html)}`.trim();
+        } else {
+          console.error("import url status", response.status, sourceUrl);
         }
       } catch (error) {
         console.error("import url failed", error);
@@ -90,10 +158,7 @@ Deno.serve(async (req) => {
     }
 
     if (!sourceText) {
-      return new Response(JSON.stringify({ error: "No se ha podido leer automaticamente la receta. Pega aqui el texto y la procesaremos con IA." }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      sourceText = `No se pudo descargar el contenido de la URL. Usa solo esta pista del titulo de la URL y devuelve una receta cocinable, marcando cantidades ambiguas con quantity=0 cuando no sean deducibles: ${slugHint(sourceUrl)}`;
     }
 
     const apiKey = Deno.env.get("GEMINI_API_KEY");

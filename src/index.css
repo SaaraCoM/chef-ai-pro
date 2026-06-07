@@ -37,7 +37,7 @@ All colors MUST be HSL.
     --input: 30 20% 90%;
     --ring: 18 88% 52%;
 
-    --radius: 1rem;
+    --radius: 0.75rem;
 
     --gradient-primary: linear-gradient(135deg, hsl(18 88% 52%), hsl(30 95% 62%));
     --gradient-warm: linear-gradient(180deg, hsl(30 60% 98%), hsl(30 40% 94%));
@@ -135,5 +135,57 @@ All colors MUST be HSL.
   }
   .shadow-elegant {
     box-shadow: var(--shadow-elegant);
+  }
+
+  .animate-float {
+    animation: float 3s ease-in-out infinite;
+  }
+
+  .animate-soft-pulse {
+    animation: soft-pulse 2.6s ease-in-out infinite;
+  }
+
+  .stagger-in {
+    animation: stagger-in 0.45s ease both;
+  }
+}
+
+@keyframes float {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes soft-pulse {
+  0%, 100% {
+    opacity: 0.72;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+}
+
+@keyframes stagger-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
   }
 }

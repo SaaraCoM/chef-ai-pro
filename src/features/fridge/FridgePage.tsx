@@ -1,26 +1,31 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Loader2, Plus, Refrigerator, Sparkles, X } from "lucide-react";
+import { Loader2, Plus, Refrigerator, Sparkles, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
-import { PageHeader } from "@/components/PageHeader";
-import { SectionCard } from "@/components/SectionCard";
-import { PremiumButton } from "@/components/PremiumButton";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { useRecipeGenerator } from "@/features/recipe-generator/useRecipeGenerator";
-import { useRecipeStore } from "@/features/recipe-view/recipeStore";
-import { useAuthStore } from "@/features/auth/authStore";
-import { usageService } from "@/services/usageService";
-import { useUsageLimits, useInvalidateUsage } from "@/features/freemium/useUsageLimits";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/PageHeader";
+import { PremiumButton } from "@/components/PremiumButton";
+import { SectionCard } from "@/components/SectionCard";
+import { Seo } from "@/components/Seo";
 import { PremiumModal } from "@/features/freemium/PremiumModal";
 import { UsageStatusCard } from "@/features/freemium/UsageStatusCard";
-import { Seo } from "@/components/Seo";
+import { useInvalidateUsage, useUsageLimits } from "@/features/freemium/useUsageLimits";
+import { useAuthStore } from "@/features/auth/authStore";
+import { useRecipeStore } from "@/features/recipe-view/recipeStore";
+import { useRecipeGenerator } from "@/features/recipe-generator/useRecipeGenerator";
 
 const SUGGESTIONS = [
   "Pollo", "Huevos", "Cebolla", "Ajo", "Tomate", "Patata", "Arroz",
   "Pasta", "Atún", "Lentejas", "Garbanzos", "Espinacas", "Calabacín",
   "Pimiento", "Zanahoria", "Leche", "Queso", "Yogur",
+];
+
+const QUICK_PACKS = [
+  { name: "Cena rápida", items: ["Huevos", "Patata", "Cebolla"] },
+  { name: "Proteico", items: ["Pollo", "Arroz", "Espinacas"] },
+  { name: "Vegetal", items: ["Garbanzos", "Tomate", "Calabacín"] },
 ];
 
 export default function FridgePage() {
@@ -36,14 +41,21 @@ export default function FridgePage() {
   const [servings, setServings] = useState(2);
   const [premiumOpen, setPremiumOpen] = useState(false);
 
-  const remaining = useMemo(() => SUGGESTIONS.filter((s) => !items.includes(s)), [items]);
+  const remaining = useMemo(() => SUGGESTIONS.filter((suggestion) => !items.includes(suggestion)), [items]);
 
   const add = (name: string) => {
-    const v = name.trim();
-    if (!v) return;
-    if (items.includes(v)) return;
-    setItems([...items, v]);
+    const value = name.trim();
+    if (!value || items.includes(value)) return;
+    setItems([...items, value]);
     setDraft("");
+  };
+
+  const addPack = (packItems: string[]) => {
+    const next = [...items];
+    for (const item of packItems) {
+      if (!next.includes(item)) next.push(item);
+    }
+    setItems(next);
   };
 
   const onSubmit = async () => {
@@ -51,14 +63,11 @@ export default function FridgePage() {
       toast.error("Añade al menos un ingrediente.");
       return;
     }
-    if (!usage.canUseFridge) {
+    if (!usage.canUseFridge || !usage.canGenerate) {
       setPremiumOpen(true);
       return;
     }
-    if (!usage.canGenerate) {
-      setPremiumOpen(true);
-      return;
-    }
+
     try {
       const recipe = await generator.mutateAsync({
         mainIngredient: "",
@@ -67,25 +76,23 @@ export default function FridgePage() {
         availableTools: profile?.preferences.tools ?? [],
         dietaryRestrictions: [
           ...(profile?.preferences.dietPresets ?? []),
-          ...(profile?.preferences.intolerances ?? []).map((i) => `Sin ${i.toLowerCase()}`),
+          ...(profile?.preferences.intolerances ?? []).map((item) => `Sin ${item.toLowerCase()}`),
         ],
         availableIngredients: items,
         mode: "fridge",
       });
-      if (user && !usage.isPremium) {
-        invalidateUsage();
-      }
+      if (user && !usage.isPremium) invalidateUsage();
       setRecipe(recipe);
-      toast.success("¡Receta lista con lo que tenías!");
+      toast.success("Receta lista con lo que tenías");
       navigate("/recipe");
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "No se pudo generar la receta");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "No se pudo generar la receta");
     }
   };
 
   return (
     <div>
-      <Seo title="Nevera inteligente — NotCooked" description="Indica los ingredientes que tienes en la nevera y la IA te propondrá recetas reproducibles al instante." path="/fridge" noIndex />
+      <Seo title="Nevera inteligente - NotCooked" description="Indica los ingredientes que tienes en la nevera y la IA te propondrá recetas reproducibles al instante." path="/fridge" noIndex />
       <PageHeader title="¿Qué hay en mi nevera?" subtitle="Dime qué tienes y la IA te propondrá una receta." />
 
       <div className="mb-6"><UsageStatusCard /></div>
@@ -101,30 +108,49 @@ export default function FridgePage() {
       )}
 
       <div className="space-y-6">
-        <SectionCard title="Tus ingredientes" icon={<Refrigerator className="h-5 w-5" />}>
-          <form
-            className="flex gap-2"
-            onSubmit={(e) => { e.preventDefault(); add(draft); }}
-          >
+        <SectionCard
+          title="Tus ingredientes"
+          icon={<Refrigerator className="h-5 w-5" />}
+          actions={items.length > 0 ? (
+            <Button type="button" variant="ghost" size="sm" onClick={() => setItems([])}>
+              <Trash2 className="mr-2 h-4 w-4" />
+              Limpiar
+            </Button>
+          ) : null}
+        >
+          <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); add(draft); }}>
             <Input
               placeholder="Añade un ingrediente y pulsa Enter (ej. pollo, tomate)..."
               value={draft}
-              onChange={(e) => setDraft(e.target.value)}
+              onChange={(event) => setDraft(event.target.value)}
               maxLength={50}
             />
             <Button aria-label="Añadir ingrediente" type="submit" variant="outline"><Plus className="h-4 w-4" /></Button>
           </form>
 
+          <div className="mt-4 flex flex-wrap gap-2">
+            {QUICK_PACKS.map((pack) => (
+              <button
+                key={pack.name}
+                type="button"
+                onClick={() => addPack(pack.items)}
+                className="rounded-full border border-primary/30 bg-primary/5 px-3 py-1.5 text-sm text-primary transition-all hover:-translate-y-0.5 hover:bg-primary/10"
+              >
+                + {pack.name}
+              </button>
+            ))}
+          </div>
+
           {items.length > 0 && (
             <div className="mt-4 flex flex-wrap gap-2">
-              {items.map((it) => (
-                <Badge key={it} variant="secondary" className="gap-1 py-1.5 pl-3 pr-1.5">
-                  {it}
+              {items.map((item, index) => (
+                <Badge key={item} variant="secondary" className="gap-1 py-1.5 pl-3 pr-1.5 stagger-in" style={{ animationDelay: `${index * 35}ms` }}>
+                  {item}
                   <button
                     type="button"
-                    onClick={() => setItems(items.filter((x) => x !== it))}
+                    onClick={() => setItems(items.filter((candidate) => candidate !== item))}
                     className="ml-1 rounded-full p-0.5 hover:bg-foreground/10"
-                    aria-label={`Quitar ${it}`}
+                    aria-label={`Quitar ${item}`}
                   >
                     <X className="h-3 w-3" />
                   </button>
@@ -137,14 +163,14 @@ export default function FridgePage() {
             <div className="mt-6">
               <p className="mb-2 text-sm text-muted-foreground">Sugerencias rápidas:</p>
               <div className="flex flex-wrap gap-2">
-                {remaining.map((s) => (
+                {remaining.map((suggestion) => (
                   <button
-                    key={s}
+                    key={suggestion}
                     type="button"
-                    onClick={() => add(s)}
-                    className="rounded-full border border-border bg-card px-3 py-1.5 text-sm hover:border-primary/50"
+                    onClick={() => add(suggestion)}
+                    className="rounded-full border border-border bg-card px-3 py-1.5 text-sm transition-all hover:-translate-y-0.5 hover:border-primary/50"
                   >
-                    + {s}
+                    + {suggestion}
                   </button>
                 ))}
               </div>
@@ -154,11 +180,23 @@ export default function FridgePage() {
 
         <SectionCard title="Raciones">
           <div className="flex items-center gap-3">
-            <Button aria-label="Disminuir raciones" type="button" variant="outline" size="icon" onClick={() => setServings(Math.max(1, servings - 1))}>−</Button>
+            <Button aria-label="Disminuir raciones" type="button" variant="outline" size="icon" onClick={() => setServings(Math.max(1, servings - 1))}>-</Button>
             <span className="min-w-[3rem] text-center text-2xl font-semibold tabular-nums">{servings}</span>
             <Button aria-label="Aumentar raciones" type="button" variant="outline" size="icon" onClick={() => setServings(Math.min(20, servings + 1))}>+</Button>
           </div>
         </SectionCard>
+
+        {generator.isPending && (
+          <SectionCard className="border-primary/30 bg-primary/5">
+            <div className="flex items-center gap-4">
+              <Loader2 className="h-6 w-6 animate-spin text-primary" />
+              <div>
+                <p className="font-semibold">Buscando la mejor combinación</p>
+                <p className="text-sm text-muted-foreground">La IA está convirtiendo tus ingredientes en una receta completa.</p>
+              </div>
+            </div>
+          </SectionCard>
+        )}
 
         <div className="flex justify-end">
           <PremiumButton size="lg" disabled={generator.isPending || usage.loading} onClick={onSubmit} className="min-w-[220px]">

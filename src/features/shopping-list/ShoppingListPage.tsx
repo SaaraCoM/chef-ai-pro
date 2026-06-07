@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Check, Clipboard, Loader2, Plus, RefreshCw, ShoppingBasket, Trash2 } from "lucide-react";
+import { Check, Clipboard, Eye, EyeOff, Loader2, Plus, RefreshCw, ShoppingBasket, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/PageHeader";
 import { SectionCard } from "@/components/SectionCard";
@@ -45,16 +45,26 @@ export default function ShoppingListPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [manualName, setManualName] = useState("");
+  const [hideChecked, setHideChecked] = useState(false);
 
   const grouped = useMemo(() => {
     const groups = new Map<ShoppingCategory, ShoppingListItem[]>();
     for (const category of CATEGORIES) groups.set(category, []);
     for (const item of current?.items ?? []) {
+      if (hideChecked && item.checked) continue;
       const bucket = groups.get(item.category) ?? [];
       bucket.push(item);
       groups.set(item.category, bucket);
     }
     return CATEGORIES.map((category) => ({ category, items: groups.get(category) ?? [] })).filter((group) => group.items.length > 0);
+  }, [current, hideChecked]);
+
+  const progress = useMemo(() => {
+    const items = current?.items ?? [];
+    const total = items.length;
+    const checked = items.filter((item) => item.checked).length;
+    const percent = total === 0 ? 0 : Math.round((checked / total) * 100);
+    return { total, checked, percent };
   }, [current]);
 
   const loadLists = async (preferredId?: string) => {
@@ -214,6 +224,10 @@ export default function ShoppingListPage() {
         title={current?.list.title ?? "Sin lista seleccionada"}
         actions={current ? (
           <>
+            <Button variant="outline" size="sm" onClick={() => setHideChecked(!hideChecked)}>
+              {hideChecked ? <Eye className="mr-2 h-4 w-4" /> : <EyeOff className="mr-2 h-4 w-4" />}
+              {hideChecked ? "Mostrar marcados" : "Ocultar marcados"}
+            </Button>
             <Button variant="outline" size="sm" onClick={copy}><Clipboard className="mr-2 h-4 w-4" /> Copiar</Button>
             <Button variant="outline" size="sm" onClick={clear} disabled={saving}><Trash2 className="mr-2 h-4 w-4" /> Vaciar</Button>
           </>
@@ -227,13 +241,23 @@ export default function ShoppingListPage() {
           <p className="text-sm text-muted-foreground">Selecciona o crea una lista.</p>
         ) : (
           <div className="space-y-5">
+            <div className="rounded-2xl border border-border bg-card/70 p-4">
+              <div className="mb-2 flex items-center justify-between gap-3 text-sm">
+                <span className="font-medium">Progreso de compra</span>
+                <span className="text-muted-foreground">{progress.checked}/{progress.total} marcados</span>
+              </div>
+              <div className="h-2 overflow-hidden rounded-full bg-muted">
+                <div className="h-full rounded-full gradient-primary transition-all duration-500" style={{ width: `${progress.percent}%` }} />
+              </div>
+            </div>
+
             <div className="flex gap-2">
               <Input value={manualName} onChange={(event) => setManualName(event.target.value)} placeholder="Anadir ingrediente manual" />
               <Button onClick={addManualItem} disabled={saving || !manualName.trim()}><Plus className="h-4 w-4" /></Button>
             </div>
 
             {grouped.length === 0 ? (
-              <p className="text-sm text-muted-foreground">La lista esta vacia.</p>
+              <p className="text-sm text-muted-foreground">{hideChecked && progress.total > 0 ? "Todos los ingredientes visibles están marcados." : "La lista está vacía."}</p>
             ) : grouped.map((group) => (
               <div key={group.category}>
                 <h3 className="mb-2 text-sm font-semibold">{group.category}</h3>

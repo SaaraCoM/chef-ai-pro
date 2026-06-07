@@ -1,14 +1,23 @@
-import { Outlet } from "react-router-dom";
+import { motion } from "framer-motion";
+import { Outlet, useLocation } from "react-router-dom";
 import { Navbar } from "./Navbar";
 import { MobileBottomNav } from "./MobileBottomNav";
 
 export function AppShell() {
+  const location = useLocation();
+
   return (
-    <div className="min-h-screen gradient-hero">
+    <div className="min-h-screen overflow-x-hidden gradient-hero">
       <Navbar />
-      <main className="mx-auto max-w-6xl px-4 py-6 pb-24 sm:px-6 sm:py-10 md:pb-10">
+      <motion.main
+        key={location.pathname}
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.28, ease: "easeOut" }}
+        className="mx-auto max-w-6xl px-4 py-6 pb-24 sm:px-6 sm:py-10 md:pb-10"
+      >
         <Outlet />
-      </main>
+      </motion.main>
       <MobileBottomNav />
     </div>
   );

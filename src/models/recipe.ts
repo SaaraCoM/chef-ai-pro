@@ -29,6 +29,12 @@ export const recipeSchema = z.object({
   keyPoints: recipeKeyPointsSchema,
   variations: z.array(z.string()).default([]),
   imageUrl: z.string().optional(),
+  description: z.string().optional(),
+  tags: z.array(z.string()).default([]).optional(),
+  source: z.enum(["generated", "batch_cooking", "imported", "manual"]).optional(),
+  sourceUrl: z.string().optional(),
+  importedAt: z.string().optional(),
+  batchId: z.string().optional(),
   createdAt: z.number().optional(),
   updatedAt: z.number().optional(),
 });

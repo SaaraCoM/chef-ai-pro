@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { ChefHat, Save, Loader2, Lightbulb, AlertTriangle, CheckCircle2, Sparkles, Utensils, ImageIcon } from "lucide-react";
+import { ChefHat, Save, Loader2, Lightbulb, AlertTriangle, CheckCircle2, Sparkles, Utensils, ImageIcon, ShoppingBasket } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/PageHeader";
@@ -21,6 +21,7 @@ import { useUsageLimits, useInvalidateUsage } from "@/features/freemium/useUsage
 import { recipeImageService } from "@/services/recipeImageService";
 import { Seo } from "@/components/Seo";
 import { geminiRecipeAIService } from "@/services/geminiRecipeAIService";
+import { shoppingListService } from "@/services/shoppingListService";
 
 export default function RecipeViewPage() {
   const { id } = useParams();
@@ -121,6 +122,23 @@ export default function RecipeViewPage() {
     }
   };
 
+  const handleShoppingList = async () => {
+    if (!user) return;
+    try {
+      let target = recipe;
+      if (!target.id) {
+        const id = await recipeRepository.save(user.uid, target);
+        target = { ...target, id };
+        setRecipe(target);
+      }
+      const listId = await shoppingListService.createFromRecipe(user.uid, target);
+      toast.success("Lista de la compra generada");
+      navigate(`/shopping-list?list=${listId}`);
+    } catch {
+      toast.error("No se pudo generar la lista de compra");
+    }
+  };
+
   return (
     <div className="space-y-6">
       <Seo
@@ -145,6 +163,10 @@ export default function RecipeViewPage() {
         <h1 className="min-w-0 break-words text-2xl sm:text-4xl">{recipe.title}</h1>
         <div className="flex w-full flex-wrap justify-center gap-2 sm:w-auto sm:justify-end sm:shrink-0">
           <PdfExportButton recipe={recipe} advanced={usage.isPremium} />
+          <Button variant="outline" onClick={handleShoppingList}>
+            <ShoppingBasket className="mr-2 h-4 w-4" />
+            Generar lista de la compra
+          </Button>
           <Button variant="outline" onClick={handleSave} disabled={saving}>
             {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
             Guardar

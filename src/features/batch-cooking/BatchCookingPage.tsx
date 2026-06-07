@@ -27,9 +27,11 @@ function isoAddDays(start: string, n: number) {
   return d.toISOString().slice(0, 10);
 }
 
-function buildRecipeFromBatch(r: BatchCookingPlan["recipes"][number]): Recipe {
+function buildRecipeFromBatch(r: BatchCookingPlan["recipes"][number], batchId: string): Recipe {
   return {
     title: r.title,
+    source: "batch_cooking",
+    batchId,
     summary: { whatItIs: r.notes ?? "", difficulty: "Fácil", estimatedTimeMinutes: r.cookMinutes },
     assumptions: [],
     kcal: 0,
@@ -141,7 +143,7 @@ export default function BatchCookingPage() {
 
   async function persistRecipeAndGetId(r: BatchCookingPlan["recipes"][number]): Promise<string> {
     if (!user) throw new Error("no user");
-    return await firestoreService.saveRecipe(user.uid, buildRecipeFromBatch(r));
+    return await firestoreService.saveRecipe(user.uid, buildRecipeFromBatch(r, batchId));
   }
 
   const handleAddSingle = async () => {

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Loader2, CalendarDays, Trash2, Plus } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Loader2, CalendarDays, Trash2, Plus, ShoppingBasket } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/PageHeader";
 import { SectionCard } from "@/components/SectionCard";
@@ -12,6 +13,7 @@ import { mealPlanService, type MealPlanData } from "@/services/mealPlanService";
 import { recipeRepository } from "@/repositories/recipeRepository";
 import type { Recipe } from "@/models/recipe";
 import { Seo } from "@/components/Seo";
+import { shoppingListService } from "@/services/shoppingListService";
 
 const DAYS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
 const SLOTS = [
@@ -29,6 +31,7 @@ function addDays(iso: string, n: number): string {
 
 export default function MealPlannerPage() {
   const user = useAuthStore((s) => s.user);
+  const navigate = useNavigate();
   const [weekStart, setWeekStart] = useState<string>(mealPlanService.weekStart());
   const [plan, setPlan] = useState<MealPlanData>({ days: {} });
   const [recipes, setRecipes] = useState<Recipe[]>([]);
@@ -75,6 +78,21 @@ export default function MealPlannerPage() {
     } finally { setSaving(false); }
   };
 
+  const generateWeeklyShoppingList = async () => {
+    if (!user) return;
+    setSaving(true);
+    try {
+      await mealPlanService.upsertWeek(user.uid, weekStart, plan);
+      const id = await shoppingListService.createFromWeek(user.uid, weekStart);
+      toast.success("Lista de la compra generada a partir de tu plan semanal.");
+      navigate(`/shopping-list?list=${id}`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "No se pudo generar la lista semanal");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <div>
       <Seo title="Meal planner — NotCooked" description="Planifica la semana con tus recetas guardadas: organiza comidas y cenas en un calendario." path="/planner" noIndex />
@@ -88,6 +106,10 @@ export default function MealPlannerPage() {
             <Button onClick={save} disabled={saving || loading} className="gradient-primary text-primary-foreground">
               {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
               Guardar
+            </Button>
+            <Button variant="outline" onClick={generateWeeklyShoppingList} disabled={saving || loading}>
+              <ShoppingBasket className="mr-2 h-4 w-4" />
+              Generar lista semanal
             </Button>
           </>
         }

@@ -89,9 +89,10 @@ Deno.serve(async (req) => {
         Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
       );
       const { error } = await admin
-        .from("profiles")
-        .update({ plan: "free", subscription_status: "canceled", premium_expires_at: new Date().toISOString() })
-        .eq("stripe_subscription_id", subscription.id);
+        .rpc("cancel_subscription_premium", {
+          _provider: "stripe",
+          _subscription_id: subscription.id,
+        });
       if (error) {
         console.error("stripe-webhook: subscription cancel update error", error);
         return new Response("DB error", { status: 500 });
@@ -131,21 +132,16 @@ Deno.serve(async (req) => {
       ? getInvoicePeriodEnd(event.data.object as Stripe.Invoice) ?? calculatePremiumExpiry(plan === "yearly" ? "yearly" : "monthly")
       : calculatePremiumExpiry(plan === "yearly" ? "yearly" : "monthly");
 
-    const updatePayload: Record<string, string> = {
-      plan: "premium",
-      subscription_status: "active",
-      premium_expires_at: premiumExpiresAt,
-    };
-    if (customerId) updatePayload.stripe_customer_id = customerId;
-    if (subscriptionId) updatePayload.stripe_subscription_id = subscriptionId;
-
-    const { data: profile, error } = await admin
-      .from("profiles")
-      .update(updatePayload)
-      .eq("id", uid)
-      .select("id, plan, subscription_status")
-      .maybeSingle();
-    if (error || !profile || profile.plan !== "premium" || profile.subscription_status !== "active") {
+    const { error } = await admin.rpc("activate_subscription_premium", {
+      _uid: uid,
+      _email: email,
+      _display_name: email ? email.split("@")[0] : null,
+      _provider: "stripe",
+      _customer_id: customerId,
+      _subscription_id: subscriptionId,
+      _premium_expires_at: premiumExpiresAt,
+    });
+    if (error) {
       console.error("stripe-webhook: profile update error", error);
       return new Response("DB error", { status: 500 });
     }

@@ -118,40 +118,17 @@ export async function activatePremium(details: {
     serviceRoleKey,
   );
 
-  const update = {
-    plan: "premium",
-    subscription_status: "active",
-    premium_expires_at: calculatePremiumExpiry(details.plan),
-    paypal_subscription_id: details.paypalSubscriptionId,
-  };
-
-  const { data, error } = await admin
-    .from("profiles")
-    .update(update)
-    .eq("id", details.uid)
-    .select("id, plan, subscription_status, premium_expires_at")
-    .maybeSingle();
+  const { error } = await admin.rpc("activate_subscription_premium", {
+    _uid: details.uid,
+    _email: details.email,
+    _display_name: details.email ? details.email.split("@")[0] : null,
+    _provider: "paypal",
+    _customer_id: null,
+    _subscription_id: details.paypalSubscriptionId,
+    _premium_expires_at: calculatePremiumExpiry(details.plan),
+  });
 
   if (error) throw new Error(error.message);
-  if (!data) {
-    const { data: upserted, error: upsertError } = await admin
-      .from("profiles")
-      .upsert({
-        id: details.uid,
-        email: details.email,
-        display_name: details.email ? details.email.split("@")[0] : null,
-        ...update,
-      }, { onConflict: "id" })
-      .select("id, plan, subscription_status, premium_expires_at")
-      .maybeSingle();
-
-    if (upsertError) throw new Error(upsertError.message);
-    if (upserted?.plan === "premium" && upserted?.subscription_status === "active") return;
-    throw new Error("No existe el perfil del usuario en Supabase o la politica impide actualizarlo.");
-  }
-  if (!data || data.plan !== "premium" || data.subscription_status !== "active") {
-    throw new Error("Supabase actualizo el perfil, pero un trigger o policy revirtio la activacion Premium. Aplica la migracion fix_premium_activation.");
-  }
 }
 
 export async function cancelPremiumByPayPalSubscription(paypalSubscriptionId: string) {
@@ -161,10 +138,10 @@ export async function cancelPremiumByPayPalSubscription(paypalSubscriptionId: st
   }
 
   const admin = createClient(process.env.SUPABASE_URL || "", serviceRoleKey);
-  const { error } = await admin
-    .from("profiles")
-    .update({ subscription_status: "canceled" })
-    .eq("paypal_subscription_id", paypalSubscriptionId);
+  const { error } = await admin.rpc("cancel_subscription_premium", {
+    _provider: "paypal",
+    _subscription_id: paypalSubscriptionId,
+  });
 
   if (error) throw new Error(error.message);
 }

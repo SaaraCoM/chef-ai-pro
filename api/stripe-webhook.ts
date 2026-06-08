@@ -135,57 +135,17 @@ async function activatePremium(details: { uid: string; email: string | null; cus
     serviceRoleKey,
   );
 
-  const update: Record<string, string> = {
-    plan: "premium",
-    subscription_status: "active",
-    premium_expires_at: details.premiumExpiresAt,
-  };
-  if (details.customerId) update.stripe_customer_id = details.customerId;
-  if (details.subscriptionId) update.stripe_subscription_id = details.subscriptionId;
+  const { error } = await admin.rpc("activate_subscription_premium", {
+    _uid: details.uid,
+    _email: details.email,
+    _display_name: details.email ? details.email.split("@")[0] : null,
+    _provider: "stripe",
+    _customer_id: details.customerId,
+    _subscription_id: details.subscriptionId,
+    _premium_expires_at: details.premiumExpiresAt,
+  });
 
-  const { data, error } = await admin
-    .from("profiles")
-    .update(update)
-    .eq("id", details.uid)
-    .select("id, plan, subscription_status, premium_expires_at")
-    .maybeSingle();
-
-  if (!error && data?.plan === "premium" && data?.subscription_status === "active") return;
-  if (!error && !data) {
-    const { data: upserted, error: upsertError } = await admin
-      .from("profiles")
-      .upsert({
-        id: details.uid,
-        email: details.email,
-        display_name: details.email ? details.email.split("@")[0] : null,
-        ...update,
-      }, { onConflict: "id" })
-      .select("id, plan, subscription_status, premium_expires_at")
-      .maybeSingle();
-
-    if (!upsertError && upserted?.plan === "premium" && upserted?.subscription_status === "active") return;
-    if (upsertError) throw new Error(upsertError.message);
-    throw new Error("No existe el perfil del usuario en Supabase o la politica impide actualizarlo.");
-  }
-  if (!error) {
-    throw new Error("Supabase actualizo el perfil, pero un trigger o policy revirtio la activacion Premium. Aplica la migracion fix_premium_activation.");
-  }
-  if (!String(error.message).includes("premium_expires_at")) {
-    throw new Error(error.message);
-  }
-
-  const { premium_expires_at, ...legacyUpdate } = update;
-  const { data: legacyData, error: legacyError } = await admin
-    .from("profiles")
-    .update(legacyUpdate)
-    .eq("id", details.uid)
-    .select("id, plan, subscription_status")
-    .maybeSingle();
-
-  if (legacyError) throw new Error(legacyError.message);
-  if (legacyData?.plan !== "premium" || legacyData?.subscription_status !== "active") {
-    throw new Error("Supabase actualizo el perfil, pero un trigger o policy revirtio la activacion Premium. Aplica la migracion fix_premium_activation.");
-  }
+  if (error) throw new Error(error.message);
 }
 
 export default async function handler(req: any, res: any) {
@@ -217,10 +177,10 @@ export default async function handler(req: any, res: any) {
         res.status(200).json({ received: true, matched: false });
         return;
       }
-      const { error } = await admin
-        .from("profiles")
-        .update({ plan: "free", subscription_status: "canceled", premium_expires_at: new Date().toISOString() })
-        .eq("stripe_subscription_id", subscriptionId);
+      const { error } = await admin.rpc("cancel_subscription_premium", {
+        _provider: "stripe",
+        _subscription_id: subscriptionId,
+      });
       if (error) throw new Error(error.message);
       res.status(200).json({ received: true, canceled: subscriptionId });
       return;

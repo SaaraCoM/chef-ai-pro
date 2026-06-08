@@ -88,7 +88,7 @@ export default async function handler(req: any, res: any) {
     params.set("mode", "subscription");
     params.set("line_items[0][price]", priceId);
     params.set("line_items[0][quantity]", "1");
-    params.set("success_url", `${baseUrl}/pricing?checkout=success`);
+    params.set("success_url", `${baseUrl}/pricing?checkout=success&session_id={CHECKOUT_SESSION_ID}`);
     params.set("cancel_url", `${baseUrl}/pricing?checkout=cancelled`);
     params.set("client_reference_id", userId);
     params.set("metadata[user_id]", userId);

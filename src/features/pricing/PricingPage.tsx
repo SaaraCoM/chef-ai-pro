@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Check, Crown, Loader2, Sparkles, Tag, CreditCard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,12 +27,61 @@ const features = [
 
 export default function PricingPage() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { user, profile, isPremium, refreshProfile } = useAuthStore();
   const [coupon, setCoupon] = useState("");
-  const [loading, setLoading] = useState<"coupon" | StripePlan | null>(null);
+  const [loading, setLoading] = useState<"coupon" | "verifying" | StripePlan | null>(null);
 
   const monthlyPrice = useMemo(() => "1 €", []);
   const yearlyPrice = useMemo(() => "10 €", []);
+
+  useEffect(() => {
+    const checkout = searchParams.get("checkout");
+    const sessionId = searchParams.get("session_id");
+    if (checkout === "cancelled") {
+      toast.info("Pago cancelado.");
+      setSearchParams({}, { replace: true });
+      return;
+    }
+    if (checkout !== "success" || !sessionId || !user) return;
+
+    let cancelled = false;
+
+    const verifyPayment = async () => {
+      setLoading("verifying");
+      try {
+        for (let attempt = 0; attempt < 8; attempt += 1) {
+          const verified = await stripeCheckoutService.verifyCheckoutSession(sessionId, user.uid);
+          await refreshProfile();
+          if (verified || useAuthStore.getState().isPremium) {
+            if (!cancelled) {
+              toast.success("Pago verificado. Tu cuenta Premium esta activa.");
+              setSearchParams({}, { replace: true });
+              navigate("/", { replace: true });
+            }
+            return;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 1500));
+        }
+        if (!cancelled) {
+          toast.warning("El pago se ha recibido, pero Premium aun se esta activando. Recarga en unos segundos.");
+          setSearchParams({}, { replace: true });
+        }
+      } catch (error) {
+        if (!cancelled) {
+          toast.error((error as Error).message || "No se pudo verificar el pago.");
+        }
+      } finally {
+        if (!cancelled) setLoading(null);
+      }
+    };
+
+    verifyPayment();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [navigate, refreshProfile, searchParams, setSearchParams, user]);
 
   const handleStripe = async (plan: StripePlan) => {
     if (!user) { navigate("/login"); return; }
@@ -87,6 +136,16 @@ export default function PricingPage() {
           <div>
             <p className="font-semibold">Ya eres Premium {profile?.isCreator ? "(cuenta creadora)" : ""}</p>
             <p className="text-sm text-muted-foreground">Tienes acceso completo a todas las funciones.</p>
+          </div>
+        </Card>
+      )}
+
+      {loading === "verifying" && (
+        <Card className="mb-6 flex items-center gap-3 border-primary/40 bg-primary/5 p-4 animate-fade-in">
+          <Loader2 className="h-5 w-5 animate-spin text-primary" />
+          <div>
+            <p className="font-semibold">Verificando pago</p>
+            <p className="text-sm text-muted-foreground">Estamos activando tu cuenta Premium.</p>
           </div>
         </Card>
       )}

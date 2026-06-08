@@ -68,8 +68,8 @@ export default function ImportRecipePage() {
       setRecipe(saved);
       await loadImported();
       toast.success("Receta importada correctamente");
-    } catch {
-      toast.error("No se pudo guardar la receta");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "No se pudo guardar la receta");
     } finally {
       setSaving(false);
     }
@@ -94,12 +94,12 @@ export default function ImportRecipePage() {
   return (
     <div className="space-y-6">
       <Seo title="Importar receta - NotCooked" description="Importa recetas externas desde URL o texto pegado." path="/import" noIndex />
-      <PageHeader title="Importar receta" subtitle="Trae recetas externas a NotCooked y conviertelas en recetas cocinables." />
+      <PageHeader title="Importar receta" subtitle="Trae recetas externas a NotCooked desde URL, texto o JSON exportado." />
 
       <SectionCard title="Origen de la receta" icon={<Upload className="h-5 w-5" />}>
         <div className="space-y-4">
           <Input value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://..." />
-          <Textarea value={text} onChange={(event) => setText(event.target.value)} placeholder="O pega aqui el texto completo de la receta" className="min-h-40" />
+          <Textarea value={text} onChange={(event) => setText(event.target.value)} placeholder="O pega aqui el texto completo de la receta, o el JSON antiguo de NotCooked/Supabase" className="min-h-40" />
           <Button onClick={parse} disabled={loading} className="gradient-primary text-primary-foreground">
             {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
             Importar

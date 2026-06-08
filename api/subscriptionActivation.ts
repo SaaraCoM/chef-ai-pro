@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { getSupabaseServiceRoleKey, getSupabaseUrl } from "./supabaseEnv";
 
 type Provider = "stripe" | "paypal" | "manual" | "coupon";
 
@@ -20,11 +21,11 @@ export class SubscriptionActivator {
   constructor(private readonly logPrefix: string) {}
 
   getAdminClient() {
-    const supabaseUrl = process.env.SUPABASE_URL || "";
-    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+    const supabaseUrl = getSupabaseUrl();
+    const serviceRoleKey = getSupabaseServiceRoleKey();
 
     if (!supabaseUrl || !serviceRoleKey) {
-      throw new Error("Faltan SUPABASE_URL o SUPABASE_SERVICE_ROLE_KEY.");
+      throw new Error("Faltan SUPABASE_URL/VITE_SUPABASE_URL o SUPABASE_SERVICE_ROLE_KEY.");
     }
     this.validateServiceKey(serviceRoleKey);
 

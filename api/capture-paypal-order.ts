@@ -7,6 +7,7 @@ import {
   normalizePlan,
   readBody,
 } from "./paypal";
+import { hasSupabaseAdminEnv } from "./supabaseEnv";
 
 export default async function handler(req: any, res: any) {
   if (req.method !== "POST") {
@@ -15,7 +16,7 @@ export default async function handler(req: any, res: any) {
   }
 
   try {
-    if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    if (!hasSupabaseAdminEnv()) {
       res.status(500).json({ error: "Faltan variables de entorno de Supabase." });
       return;
     }

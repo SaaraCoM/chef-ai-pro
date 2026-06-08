@@ -21,6 +21,9 @@ VITE_SUPABASE_PROJECT_ID=
 Secretos privados de Supabase Edge Functions:
 
 ```bash
+SUPABASE_URL=
+SUPABASE_ANON_KEY=
+SUPABASE_PUBLISHABLE_KEY=
 GEMINI_API_KEY=
 SUPABASE_SERVICE_ROLE_KEY=
 STRIPE_SECRET_KEY=
@@ -28,7 +31,28 @@ STRIPE_WEBHOOK_SECRET=
 COUPON_CODES=
 ```
 
-La clave de Gemini no debe exponerse en el cliente ni en variables `VITE_*`.
+Variables privadas que tambien deben existir en Vercel si usas los endpoints `/api` de pagos o los fallbacks de IA:
+
+```bash
+SUPABASE_URL=
+SUPABASE_ANON_KEY=
+SUPABASE_PUBLISHABLE_KEY=
+SUPABASE_SERVICE_ROLE_KEY=
+GEMINI_API_KEY=
+STRIPE_SECRET_KEY=
+STRIPE_WEBHOOK_SECRET=
+STRIPE_MONTHLY_PRICE_ID=
+STRIPE_YEARLY_PRICE_ID=
+PAYPAL_CLIENT_ID=
+PAYPAL_CLIENT_SECRET=
+PAYPAL_MODE=
+PAYPAL_MONTHLY_PLAN_ID=
+PAYPAL_YEARLY_PLAN_ID=
+PAYPAL_WEBHOOK_ID=
+```
+
+`SUPABASE_URL` puede omitirse en Vercel si `VITE_SUPABASE_URL` ya esta configurada, pero `SUPABASE_SERVICE_ROLE_KEY` nunca debe ser `VITE_*`.
+La clave de Gemini y la service role de Supabase no deben exponerse en el cliente ni en variables `VITE_*`.
 
 ### Backend incluido
 

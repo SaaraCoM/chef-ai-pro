@@ -1,4 +1,14 @@
-import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+function getSupabaseAuthKey(): string {
+  return Deno.env.get("SUPABASE_ANON_KEY")
+    ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY")
+    ?? "";
+}
 
 const SYSTEM_PROMPT = `Eres un GPT especializado en búsqueda, adaptación y generación de recetas de cocina que funcionen en la práctica y tengan excelente sabor.
 Tu objetivo es proporcionar recetas claras, fiables, reproducibles y adaptadas al contexto del usuario.
@@ -161,7 +171,7 @@ Deno.serve(async (req) => {
     const { createClient } = await import("npm:@supabase/supabase-js@2");
     const sb = createClient(
       Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_ANON_KEY")!,
+      getSupabaseAuthKey(),
       { global: { headers: { Authorization: authHeader } } },
     );
     const { data: userData, error: userErr } = await sb.auth.getUser();

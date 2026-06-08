@@ -1,6 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { AppError } from "@/core/errors";
-import type { Recipe } from "@/models/recipe";
+import { recipeSchema, type Recipe } from "@/models/recipe";
 
 export interface RecipeImportInput {
   url?: string;
@@ -14,6 +14,67 @@ function shouldUseVercelFallback(message: string): boolean {
     || normalized.includes("proveedor de ia")
     || normalized.includes("json invalido")
     || normalized.includes("json inv");
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+}
+
+function asString(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function asNumber(value: unknown, fallback: number): number {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
+}
+
+function asArray(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : [];
+}
+
+function normalizeRecipeJson(candidate: unknown): Recipe {
+  const row = asRecord(candidate);
+  const raw = asRecord(row.data ?? row.recipe ?? candidate);
+  const summary = asRecord(raw.summary);
+  const keyPoints = asRecord(raw.keyPoints);
+
+  return recipeSchema.parse({
+    ...raw,
+    title: asString(raw.title) || asString(row.title) || "Receta importada",
+    summary: {
+      whatItIs: asString(summary.whatItIs) || asString(raw.description),
+      difficulty: asString(summary.difficulty) || asString(raw.difficulty) || "Facil",
+      estimatedTimeMinutes: asNumber(summary.estimatedTimeMinutes, asNumber(raw.total_time, 0)),
+    },
+    assumptions: asArray(raw.assumptions).filter((item) => typeof item === "string"),
+    kcal: asNumber(raw.kcal, 0),
+    servings: Math.max(1, Math.round(asNumber(raw.servings, 2))),
+    baseServings: raw.baseServings ? Math.max(1, Math.round(asNumber(raw.baseServings, 2))) : undefined,
+    ingredients: asArray(raw.ingredients),
+    tools: asArray(raw.tools),
+    steps: asArray(raw.steps),
+    keyPoints: {
+      criticalTechniques: asArray(keyPoints.criticalTechniques).filter((item) => typeof item === "string"),
+      commonMistakes: asArray(keyPoints.commonMistakes).filter((item) => typeof item === "string"),
+      howToKnowItIsDone: asArray(keyPoints.howToKnowItIsDone).filter((item) => typeof item === "string"),
+    },
+    variations: asArray(raw.variations).filter((item) => typeof item === "string"),
+    source: raw.source === "generated" || raw.source === "batch_cooking" || raw.source === "manual" ? raw.source : "imported",
+    sourceUrl: asString(raw.sourceUrl) || asString(raw.source_url) || undefined,
+    importedAt: asString(raw.importedAt) || new Date().toISOString(),
+  });
+}
+
+function parseRecipeJsonText(text: string | undefined): Recipe | null {
+  const trimmed = text?.trim();
+  if (!trimmed || !trimmed.startsWith("{")) return null;
+
+  try {
+    return normalizeRecipeJson(JSON.parse(trimmed));
+  } catch {
+    return null;
+  }
 }
 
 async function parseWithVercelApi(input: RecipeImportInput): Promise<Recipe> {
@@ -55,6 +116,9 @@ async function functionErrorMessage(error: unknown): Promise<string> {
 
 export class ImportRecipeService {
   async parse(input: RecipeImportInput): Promise<Recipe> {
+    const localJsonRecipe = parseRecipeJsonText(input.text);
+    if (localJsonRecipe) return localJsonRecipe;
+
     try {
       const { data, error } = await supabase.functions.invoke("import-recipe", { body: input });
       if (error) throw new AppError(await functionErrorMessage(error), "import/request", error);

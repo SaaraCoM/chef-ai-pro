@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { SubscriptionActivator } from "./subscriptionActivation";
+import { hasSupabaseAdminEnv } from "./supabaseEnv";
 
 export const config = {
   api: {
@@ -109,7 +110,7 @@ export default async function handler(req: any, res: any) {
   }
 
   try {
-    if (!process.env.STRIPE_WEBHOOK_SECRET || !process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    if (!process.env.STRIPE_WEBHOOK_SECRET || !hasSupabaseAdminEnv()) {
       res.status(500).send("Faltan variables de entorno del webhook.");
       return;
     }

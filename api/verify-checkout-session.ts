@@ -1,4 +1,5 @@
 import { SubscriptionActivator } from "./subscriptionActivation";
+import { hasSupabaseAdminEnv } from "./supabaseEnv";
 
 function readBody(req: any): Record<string, unknown> {
   if (!req.body) return {};
@@ -62,7 +63,7 @@ export default async function handler(req: any, res: any) {
   }
 
   try {
-    if (!process.env.STRIPE_SECRET_KEY || !process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    if (!process.env.STRIPE_SECRET_KEY || !hasSupabaseAdminEnv()) {
       res.status(500).json({ error: "Faltan variables de entorno para verificar el pago." });
       return;
     }

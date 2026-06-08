@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "./supabaseEnv";
 
 type RecipeMode = "classic" | "fridge";
 
@@ -86,7 +87,7 @@ ${this.schemaHint}`;
 
 class SupabaseRecipeGuard {
   getAnonKey(): string {
-    return process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY || "";
+    return getSupabasePublicKey();
   }
 
   getAuthHeader(req: any): string {
@@ -98,7 +99,7 @@ class SupabaseRecipeGuard {
     if (!authHeader) throw new Error("Unauthorized");
 
     const client = createClient(
-      process.env.SUPABASE_URL || "",
+      getSupabaseUrl(),
       this.getAnonKey(),
       { global: { headers: { Authorization: authHeader } } },
     );
@@ -164,7 +165,7 @@ class SupabaseRecipeGuard {
   }
 
   private createAdminClient() {
-    return createClient(process.env.SUPABASE_URL || "", process.env.SUPABASE_SERVICE_ROLE_KEY || "");
+    return createClient(getSupabaseUrl(), getSupabaseServiceRoleKey());
   }
 }
 
@@ -280,7 +281,7 @@ class GenerateRecipeHandler {
   }
 
   private assertConfigured(): void {
-    if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY || !this.guard.getAnonKey()) {
+    if (!getSupabaseUrl() || !getSupabaseServiceRoleKey() || !this.guard.getAnonKey()) {
       throw new Error("Faltan variables de Supabase en Vercel.");
     }
   }

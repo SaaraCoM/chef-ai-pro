@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "./supabaseEnv";
 
 type BatchCookingMode = "generate" | "consolidate";
 
@@ -28,7 +29,7 @@ class BatchCookingRequestReader {
 
 class SupabasePremiumGuard {
   getAnonKey(): string {
-    return process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY || "";
+    return getSupabasePublicKey();
   }
 
   getAuthHeader(req: any): string {
@@ -40,7 +41,7 @@ class SupabasePremiumGuard {
     if (!authHeader) throw new Error("Unauthorized");
 
     const client = createClient(
-      process.env.SUPABASE_URL || "",
+      getSupabaseUrl(),
       this.getAnonKey(),
       { global: { headers: { Authorization: authHeader } } },
     );
@@ -50,7 +51,7 @@ class SupabasePremiumGuard {
   }
 
   async assertPremium(userId: string): Promise<void> {
-    const admin = createClient(process.env.SUPABASE_URL || "", process.env.SUPABASE_SERVICE_ROLE_KEY || "");
+    const admin = createClient(getSupabaseUrl(), getSupabaseServiceRoleKey());
     const { data: profile } = await admin
       .from("profiles")
       .select("plan, is_creator")
@@ -228,7 +229,7 @@ class GenerateBatchCookingHandler {
   }
 
   private assertConfigured(): void {
-    if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY || !this.guard.getAnonKey()) {
+    if (!getSupabaseUrl() || !getSupabaseServiceRoleKey() || !this.guard.getAnonKey()) {
       throw new Error("Faltan variables de Supabase en Vercel.");
     }
   }

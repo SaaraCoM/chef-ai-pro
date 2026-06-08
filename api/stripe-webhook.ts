@@ -56,20 +56,50 @@ function getSessionUser(event: any) {
   return {
     uid: session.metadata?.user_id || session.client_reference_id || null,
     email: session.customer_details?.email || session.customer_email || session.metadata?.email || null,
+    plan: session.metadata?.plan || null,
     customerId: typeof session.customer === "string" ? session.customer : null,
     subscriptionId: typeof session.subscription === "string" ? session.subscription : null,
+    premiumExpiresAt: null,
   };
 }
 
 function getInvoiceUser(event: any) {
   const invoice = event.data?.object || {};
   const metadata = invoice.subscription_details?.metadata || invoice.metadata || {};
+  const periodEnd = invoice.lines?.data?.[0]?.period?.end;
   return {
     uid: metadata.user_id || null,
     email: invoice.customer_email || metadata.email || null,
+    plan: metadata.plan || null,
     customerId: typeof invoice.customer === "string" ? invoice.customer : null,
     subscriptionId: typeof invoice.subscription === "string" ? invoice.subscription : null,
+    premiumExpiresAt: typeof periodEnd === "number" ? new Date(periodEnd * 1000).toISOString() : null,
   };
+}
+
+async function retrieveSubscriptionExpiresAt(subscriptionId: string | null): Promise<string | null> {
+  if (!subscriptionId || !process.env.STRIPE_SECRET_KEY) return null;
+  const response = await fetch(`https://api.stripe.com/v1/subscriptions/${encodeURIComponent(subscriptionId)}`, {
+    headers: {
+      Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}`,
+    },
+  });
+  if (!response.ok) return null;
+
+  const subscription = await response.json();
+  return typeof subscription.current_period_end === "number"
+    ? new Date(subscription.current_period_end * 1000).toISOString()
+    : null;
+}
+
+function calculateFallbackExpiry(plan: string | null): string {
+  const expiresAt = new Date();
+  if (plan === "yearly") {
+    expiresAt.setFullYear(expiresAt.getFullYear() + 1);
+  } else {
+    expiresAt.setMonth(expiresAt.getMonth() + 1);
+  }
+  return expiresAt.toISOString();
 }
 
 async function findUserIdByEmail(admin: any, email: string | null): Promise<string | null> {
@@ -82,7 +112,7 @@ async function findUserIdByEmail(admin: any, email: string | null): Promise<stri
   return data?.id ?? null;
 }
 
-async function activatePremium(details: { uid: string; customerId: string | null; subscriptionId: string | null }) {
+async function activatePremium(details: { uid: string; customerId: string | null; subscriptionId: string | null; premiumExpiresAt: string }) {
   const admin = createClient(
     process.env.SUPABASE_URL || "",
     process.env.SUPABASE_SERVICE_ROLE_KEY || "",
@@ -91,6 +121,7 @@ async function activatePremium(details: { uid: string; customerId: string | null
   const update: Record<string, string> = {
     plan: "premium",
     subscription_status: "active",
+    premium_expires_at: details.premiumExpiresAt,
   };
   if (details.customerId) update.stripe_customer_id = details.customerId;
   if (details.subscriptionId) update.stripe_subscription_id = details.subscriptionId;
@@ -137,10 +168,15 @@ export default async function handler(req: any, res: any) {
       return;
     }
 
+    const premiumExpiresAt = details.premiumExpiresAt
+      || await retrieveSubscriptionExpiresAt(details.subscriptionId)
+      || calculateFallbackExpiry(details.plan === "yearly" ? "yearly" : "monthly");
+
     await activatePremium({
       uid,
       customerId: details.customerId,
       subscriptionId: details.subscriptionId,
+      premiumExpiresAt,
     });
 
     res.status(200).json({ received: true, activated: uid });

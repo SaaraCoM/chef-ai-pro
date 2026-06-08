@@ -29,8 +29,12 @@ export interface UserProfile {
   subscriptionStatus: SubscriptionStatus;
   stripeCustomerId: string | null;
   stripeSubscriptionId: string | null;
+  premiumExpiresAt: string | null;
   preferences: UserPreferences;
 }
 
+const hasNotExpired = (expiresAt: string | null | undefined) =>
+  !expiresAt || new Date(expiresAt).getTime() > Date.now();
+
 export const isPremium = (p: UserProfile | null | undefined) =>
-  !!p && (p.isCreator || p.plan === "premium" || p.subscriptionStatus === "active" || p.subscriptionStatus === "trialing");
+  !!p && (p.isCreator || ((p.plan === "premium" || p.subscriptionStatus === "active" || p.subscriptionStatus === "trialing") && hasNotExpired(p.premiumExpiresAt)));

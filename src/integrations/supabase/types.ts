@@ -116,6 +116,7 @@ export type Database = {
           is_creator: boolean
           plan: string
           preferences: Json
+          premium_expires_at: string | null
           stripe_customer_id: string | null
           stripe_subscription_id: string | null
           subscription_status: string
@@ -129,6 +130,7 @@ export type Database = {
           is_creator?: boolean
           plan?: string
           preferences?: Json
+          premium_expires_at?: string | null
           stripe_customer_id?: string | null
           stripe_subscription_id?: string | null
           subscription_status?: string
@@ -142,6 +144,7 @@ export type Database = {
           is_creator?: boolean
           plan?: string
           preferences?: Json
+          premium_expires_at?: string | null
           stripe_customer_id?: string | null
           stripe_subscription_id?: string | null
           subscription_status?: string

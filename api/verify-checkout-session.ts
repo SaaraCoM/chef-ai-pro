@@ -26,14 +26,40 @@ async function retrieveCheckoutSession(sessionId: string) {
   return data;
 }
 
+async function retrieveSubscriptionExpiresAt(subscriptionId: string | null): Promise<string | null> {
+  if (!subscriptionId) return null;
+  const response = await fetch(`https://api.stripe.com/v1/subscriptions/${encodeURIComponent(subscriptionId)}`, {
+    headers: {
+      Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}`,
+    },
+  });
+  if (!response.ok) return null;
+
+  const subscription = await response.json();
+  return typeof subscription.current_period_end === "number"
+    ? new Date(subscription.current_period_end * 1000).toISOString()
+    : null;
+}
+
 function isPaidSession(session: any): boolean {
   return session.payment_status === "paid" || session.status === "complete";
+}
+
+function calculateFallbackExpiry(plan: string): string {
+  const expiresAt = new Date();
+  if (plan === "yearly") {
+    expiresAt.setFullYear(expiresAt.getFullYear() + 1);
+  } else {
+    expiresAt.setMonth(expiresAt.getMonth() + 1);
+  }
+  return expiresAt.toISOString();
 }
 
 async function activatePremium(details: {
   uid: string;
   customerId: string | null;
   subscriptionId: string | null;
+  premiumExpiresAt: string;
 }) {
   const admin = createClient(
     process.env.SUPABASE_URL || "",
@@ -43,6 +69,7 @@ async function activatePremium(details: {
   const update: Record<string, string> = {
     plan: "premium",
     subscription_status: "active",
+    premium_expires_at: details.premiumExpiresAt,
   };
   if (details.customerId) update.stripe_customer_id = details.customerId;
   if (details.subscriptionId) update.stripe_subscription_id = details.subscriptionId;
@@ -89,10 +116,15 @@ export default async function handler(req: any, res: any) {
       return;
     }
 
+    const plan = session.metadata?.plan === "yearly" ? "yearly" : "monthly";
+    const subscriptionId = typeof session.subscription === "string" ? session.subscription : null;
+    const premiumExpiresAt = await retrieveSubscriptionExpiresAt(subscriptionId) || calculateFallbackExpiry(plan);
+
     await activatePremium({
       uid: userId,
       customerId: typeof session.customer === "string" ? session.customer : null,
-      subscriptionId: typeof session.subscription === "string" ? session.subscription : null,
+      subscriptionId,
+      premiumExpiresAt,
     });
 
     res.status(200).json({ verified: true });

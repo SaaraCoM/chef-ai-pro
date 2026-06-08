@@ -12,6 +12,7 @@ type ProfileRow = {
   subscription_status: string;
   stripe_customer_id: string | null;
   stripe_subscription_id: string | null;
+  premium_expires_at: string | null;
   preferences: unknown;
 };
 
@@ -36,12 +37,13 @@ function rowToProfile(r: ProfileRow): UserProfile {
     subscriptionStatus: (r.subscription_status as SubscriptionStatus) ?? "none",
     stripeCustomerId: r.stripe_customer_id,
     stripeSubscriptionId: r.stripe_subscription_id,
+    premiumExpiresAt: r.premium_expires_at,
     preferences: normalizePreferences(r.preferences),
   };
 }
 
 const SELECT_COLS =
-  "id, email, display_name, plan, is_creator, subscription_status, stripe_customer_id, stripe_subscription_id, preferences";
+  "id, email, display_name, plan, is_creator, subscription_status, stripe_customer_id, stripe_subscription_id, premium_expires_at, preferences";
 
 export const profileService = {
   async get(uid: string): Promise<UserProfile | null> {

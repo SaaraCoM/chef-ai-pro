@@ -20,10 +20,11 @@ function normalizeStripeError(message: string): string {
 }
 
 function getBaseUrl(req: any): string {
-  if (process.env.APP_URL) return process.env.APP_URL.replace(/\/$/, "");
   const proto = req.headers["x-forwarded-proto"] || "https";
   const host = req.headers["x-forwarded-host"] || req.headers.host;
-  return `${proto}://${host}`;
+  if (host) return `${proto}://${host}`;
+  if (process.env.APP_URL) return process.env.APP_URL.replace(/\/$/, "");
+  return "";
 }
 
 function readBody(req: any): Record<string, unknown> {

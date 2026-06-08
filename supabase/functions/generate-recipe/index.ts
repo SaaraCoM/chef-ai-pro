@@ -248,7 +248,7 @@ Deno.serve(async (req) => {
       headers: { "Content-Type": "application/json" },
       signal: controller.signal,
       body: JSON.stringify({
-        systemInstruction: { role: "system", parts: [{ text: FAST_SYSTEM_PROMPT }] },
+        systemInstruction: { parts: [{ text: FAST_SYSTEM_PROMPT }] },
         contents: [{ role: "user", parts: [{ text: buildFastUserPrompt(body) }] }],
         generationConfig: { responseMimeType: "application/json", temperature: 0.45, maxOutputTokens: 2400 },
       }),

@@ -81,7 +81,11 @@ class GeminiRecipeAIService {
       return normalizeRecipe(data.recipe as Recipe, req);
     } catch (error) {
       const message = error instanceof Error ? error.message.toLowerCase() : "";
-      if (!message.includes("failed to send")) throw error;
+      const shouldFallback =
+        message.includes("failed to send")
+        || message.includes("proveedor de ia")
+        || message.includes("edge function returned");
+      if (!shouldFallback) throw error;
       return generateWithVercelApi(req);
     }
   }

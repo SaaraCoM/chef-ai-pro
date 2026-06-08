@@ -186,14 +186,18 @@ class GeminiRecipeProvider {
         headers: { "Content-Type": "application/json" },
         signal: controller.signal,
         body: JSON.stringify({
-          systemInstruction: { role: "system", parts: [{ text: this.promptBuilder.getSystemPrompt() }] },
+          systemInstruction: { parts: [{ text: this.promptBuilder.getSystemPrompt() }] },
           contents: [{ role: "user", parts: [{ text: this.promptBuilder.buildUserPrompt(req) }] }],
           generationConfig: { responseMimeType: "application/json", temperature: 0.45, maxOutputTokens: 2400 },
         }),
       });
 
       if (response.status === 429) throw new Error("Demasiadas solicitudes, espera un momento.");
-      if (!response.ok) throw new Error("Error del proveedor de IA.");
+      if (!response.ok) {
+        const details = await response.text().catch(() => "");
+        console.error("Gemini provider error", response.status, details);
+        throw new Error("Error del proveedor de IA.");
+      }
 
       const data = await response.json();
       const content = this.extractContent(data);

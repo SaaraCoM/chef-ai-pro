@@ -12,7 +12,7 @@ type ProfileRow = {
   subscription_status: string;
   stripe_customer_id: string | null;
   stripe_subscription_id: string | null;
-  premium_expires_at: string | null;
+  premium_expires_at?: string | null;
   preferences: unknown;
 };
 
@@ -44,6 +44,8 @@ function rowToProfile(r: ProfileRow): UserProfile {
 
 const SELECT_COLS =
   "id, email, display_name, plan, is_creator, subscription_status, stripe_customer_id, stripe_subscription_id, premium_expires_at, preferences";
+const SELECT_COLS_LEGACY =
+  "id, email, display_name, plan, is_creator, subscription_status, stripe_customer_id, stripe_subscription_id, preferences";
 
 export const profileService = {
   async get(uid: string): Promise<UserProfile | null> {
@@ -52,6 +54,15 @@ export const profileService = {
       .select(SELECT_COLS)
       .eq("id", uid)
       .maybeSingle();
+    if (error && String(error.message).includes("premium_expires_at")) {
+      const { data: legacyData, error: legacyError } = await supabase
+        .from("profiles")
+        .select(SELECT_COLS_LEGACY)
+        .eq("id", uid)
+        .maybeSingle();
+      if (legacyError) throw legacyError;
+      return legacyData ? rowToProfile(legacyData as ProfileRow) : null;
+    }
     if (error) throw error;
     return data ? rowToProfile(data as ProfileRow) : null;
   },
@@ -63,6 +74,16 @@ export const profileService = {
       .eq("id", uid)
       .select(SELECT_COLS)
       .maybeSingle();
+    if (error && String(error.message).includes("premium_expires_at")) {
+      const { data: legacyData, error: legacyError } = await supabase
+        .from("profiles")
+        .update({ display_name: displayName })
+        .eq("id", uid)
+        .select(SELECT_COLS_LEGACY)
+        .maybeSingle();
+      if (legacyError) throw legacyError;
+      return legacyData ? rowToProfile(legacyData as ProfileRow) : null;
+    }
     if (error) throw error;
     return data ? rowToProfile(data as ProfileRow) : null;
   },
@@ -74,6 +95,16 @@ export const profileService = {
       .eq("id", uid)
       .select(SELECT_COLS)
       .maybeSingle();
+    if (error && String(error.message).includes("premium_expires_at")) {
+      const { data: legacyData, error: legacyError } = await supabase
+        .from("profiles")
+        .update({ preferences: preferences as unknown as Json })
+        .eq("id", uid)
+        .select(SELECT_COLS_LEGACY)
+        .maybeSingle();
+      if (legacyError) throw legacyError;
+      return legacyData ? rowToProfile(legacyData as ProfileRow) : null;
+    }
     if (error) throw error;
     return data ? rowToProfile(data as ProfileRow) : null;
   },

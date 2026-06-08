@@ -131,7 +131,18 @@ async function activatePremium(details: { uid: string; customerId: string | null
     .update(update)
     .eq("id", details.uid);
 
-  if (error) throw new Error(error.message);
+  if (!error) return;
+  if (!String(error.message).includes("premium_expires_at")) {
+    throw new Error(error.message);
+  }
+
+  const { premium_expires_at, ...legacyUpdate } = update;
+  const { error: legacyError } = await admin
+    .from("profiles")
+    .update(legacyUpdate)
+    .eq("id", details.uid);
+
+  if (legacyError) throw new Error(legacyError.message);
 }
 
 export default async function handler(req: any, res: any) {

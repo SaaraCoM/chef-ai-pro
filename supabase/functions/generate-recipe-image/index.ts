@@ -34,11 +34,10 @@ Deno.serve(async (req) => {
     );
     const { data: profileRow } = await admin
       .from("profiles")
-      .select("plan, is_creator, premium_expires_at")
+      .select("plan, is_creator")
       .eq("id", u.user.id)
       .maybeSingle();
-    const premiumIsCurrent = !profileRow?.premium_expires_at || new Date(profileRow.premium_expires_at).getTime() > Date.now();
-    if (!(profileRow?.is_creator === true || (profileRow?.plan === "premium" && premiumIsCurrent))) {
+    if (!(profileRow?.is_creator === true || profileRow?.plan === "premium")) {
       return new Response(JSON.stringify({ error: "La generación de imágenes es Premium." }), {
         status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });

@@ -7,6 +7,15 @@ export interface RecipeImportInput {
   text?: string;
 }
 
+function shouldUseVercelFallback(message: string): boolean {
+  const normalized = message.toLowerCase();
+  return normalized.includes("failed to send")
+    || normalized.includes("edge function returned")
+    || normalized.includes("proveedor de ia")
+    || normalized.includes("json invalido")
+    || normalized.includes("json inv");
+}
+
 async function parseWithVercelApi(input: RecipeImportInput): Promise<Recipe> {
   const response = await fetch("/api/import-recipe", {
     method: "POST",
@@ -53,7 +62,7 @@ export class ImportRecipeService {
       return data.recipe as Recipe;
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
-      if (!message.toLowerCase().includes("failed to send")) throw error;
+      if (!shouldUseVercelFallback(message)) throw error;
       return parseWithVercelApi(input);
     }
   }

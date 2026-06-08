@@ -298,7 +298,7 @@ Deno.serve(async (req) => {
     let parsed: unknown;
     try { parsed = parseModelJson(content); }
     catch (e) {
-      return new Response(JSON.stringify({ error: "La IA devolvió un JSON inválido" }), {
+      return new Response(JSON.stringify({ error: "La IA devolvio un JSON invalido. Intentalo de nuevo con una peticion mas concreta." }), {
         status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }

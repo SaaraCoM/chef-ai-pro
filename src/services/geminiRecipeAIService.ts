@@ -84,7 +84,9 @@ class GeminiRecipeAIService {
       const shouldFallback =
         message.includes("failed to send")
         || message.includes("proveedor de ia")
-        || message.includes("edge function returned");
+        || message.includes("edge function returned")
+        || message.includes("json invalido")
+        || message.includes("json inv");
       if (!shouldFallback) throw error;
       return generateWithVercelApi(req);
     }

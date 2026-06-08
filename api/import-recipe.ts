@@ -311,6 +311,30 @@ function extractJson(text: string): string {
   return start >= 0 && end >= 0 ? clean.slice(start, end + 1) : clean;
 }
 
+function repairCommonJsonIssues(json: string): string {
+  return json
+    .replace(/,\s*([}\]])/g, "$1")
+    .replace(/[\u201C\u201D]/g, "\"")
+    .replace(/[\u2018\u2019]/g, "'");
+}
+
+function parseModelJson(content: string): Record<string, unknown> {
+  const json = extractJson(content);
+  try {
+    return JSON.parse(json);
+  } catch (error) {
+    try {
+      return JSON.parse(repairCommonJsonIssues(json));
+    } catch {
+      console.error("bad import recipe json", {
+        error: error instanceof Error ? error.message : error,
+        preview: json.slice(0, 1200),
+      });
+      throw new Error("La IA devolvio un JSON invalido. Intentalo de nuevo con una URL o texto mas claro.");
+    }
+  }
+}
+
 function toRecipe(parsed: Record<string, unknown>) {
   const total = Number(parsed.total_time ?? parsed.prep_time ?? parsed.cook_time ?? 0) || 0;
   return {
@@ -355,9 +379,9 @@ ${SCHEMA}`;
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      systemInstruction: { role: "system", parts: [{ text: SYSTEM_PROMPT }] },
+      systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
       contents: [{ role: "user", parts: [{ text: prompt }] }],
-      generationConfig: { responseMimeType: "application/json", temperature: 0.2 },
+      generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 4096 },
     }),
   });
 
@@ -367,7 +391,7 @@ ${SCHEMA}`;
 
   const data = await response.json();
   const content = data?.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text ?? "").join("") ?? "";
-  const parsed = JSON.parse(extractJson(content));
+  const parsed = parseModelJson(content);
   if (sourceUrl && !parsed.source_url) parsed.source_url = sourceUrl;
 
   if (!Array.isArray(parsed.ingredients) || parsed.ingredients.length === 0 || !Array.isArray(parsed.steps) || parsed.steps.length === 0) {

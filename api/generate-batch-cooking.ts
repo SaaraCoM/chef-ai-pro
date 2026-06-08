@@ -1,0 +1,249 @@
+import { createClient } from "@supabase/supabase-js";
+
+type BatchCookingMode = "generate" | "consolidate";
+
+interface BatchCookingRequestBody {
+  mode?: BatchCookingMode;
+  servings?: number;
+  meals?: number;
+  restrictions?: string[];
+  tools?: string[];
+  preferences?: string;
+  existingRecipes?: string[];
+}
+
+class BatchCookingRequestReader {
+  read(req: any): BatchCookingRequestBody {
+    if (!req.body) return {};
+    if (typeof req.body === "string") {
+      try {
+        return JSON.parse(req.body);
+      } catch {
+        return {};
+      }
+    }
+    return req.body;
+  }
+}
+
+class SupabasePremiumGuard {
+  getAnonKey(): string {
+    return process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY || "";
+  }
+
+  getAuthHeader(req: any): string {
+    const header = req.headers.authorization || req.headers.Authorization || "";
+    return typeof header === "string" ? header : "";
+  }
+
+  async getUserId(authHeader: string): Promise<string> {
+    if (!authHeader) throw new Error("Unauthorized");
+
+    const client = createClient(
+      process.env.SUPABASE_URL || "",
+      this.getAnonKey(),
+      { global: { headers: { Authorization: authHeader } } },
+    );
+    const { data, error } = await client.auth.getUser();
+    if (error || !data.user) throw new Error("Unauthorized");
+    return data.user.id;
+  }
+
+  async assertPremium(userId: string): Promise<void> {
+    const admin = createClient(process.env.SUPABASE_URL || "", process.env.SUPABASE_SERVICE_ROLE_KEY || "");
+    const { data: profile } = await admin
+      .from("profiles")
+      .select("plan, is_creator")
+      .eq("id", userId)
+      .maybeSingle();
+
+    if (!(profile?.is_creator === true || profile?.plan === "premium")) {
+      throw new Error("Batch cooking es una funcion Premium.");
+    }
+  }
+}
+
+class BatchCookingPromptBuilder {
+  private readonly systemPrompt = "Eres un experto en batch cooking. Disenas planes semanales de cocina por lotes optimizando tiempo, compartiendo ingredientes entre recetas y ordenando las cocciones de mayor a menor temperatura/duracion. Devuelves SOLO JSON valido UTF-8.";
+
+  private readonly schema = `Responde solo con JSON:
+{
+  "title": "",
+  "summary": "",
+  "totalTimeMinutes": 0,
+  "servingsTotal": 0,
+  "recipes": [
+    { "title": "", "servings": 0, "mainIngredients": [""], "cookMinutes": 0, "notes": "" }
+  ],
+  "shoppingList": [ { "name": "", "quantity": 0, "unit": "" } ],
+  "cookingOrder": [
+    { "step": 1, "action": "", "timeMinutes": 0, "parallelWith": [""] }
+  ],
+  "storageTips": [""]
+}`;
+
+  getSystemPrompt(): string {
+    return this.systemPrompt;
+  }
+
+  buildUserPrompt(req: BatchCookingRequestBody): string {
+    const mode = req.mode === "consolidate" ? "consolidate" : "generate";
+    const servings = this.numberInRange(req.servings, 2, 1, 20);
+    const meals = this.numberInRange(req.meals, 8, 1, 30);
+    const restrictions = this.joinValues(req.restrictions) || "(ninguna)";
+    const tools = this.joinValues(req.tools) || "(estandar)";
+    const preferences = typeof req.preferences === "string" && req.preferences.trim() ? req.preferences.trim() : "(equilibrado)";
+    const existingRecipes = Array.isArray(req.existingRecipes) ? req.existingRecipes : [];
+
+    if (mode === "consolidate") {
+      const recipeLines = existingRecipes.map((recipe, index) => `${index + 1}. ${recipe}`).join("\n");
+      return `MODO CONSOLIDAR: tengo este conjunto de recetas planificadas para la semana:
+${recipeLines}
+Crea un plan de batch cooking que unifique la lista de la compra y ordene las cocciones para hacerlas todas en una sola jornada. Restricciones: ${restrictions}. Utensilios: ${tools}.
+${this.schema}`;
+    }
+
+    return `MODO GENERAR: disena un plan de batch cooking para ${meals} comidas, ${servings} raciones por comida. Restricciones: ${restrictions}. Utensilios: ${tools}. Preferencias: ${preferences}. Maximiza ingredientes compartidos.
+${this.schema}`;
+  }
+
+  private numberInRange(value: unknown, fallback: number, min: number, max: number): number {
+    const parsed = Number(value ?? fallback);
+    if (!Number.isFinite(parsed)) return fallback;
+    return Math.min(max, Math.max(min, Math.round(parsed)));
+  }
+
+  private joinValues(value: unknown): string {
+    if (!Array.isArray(value)) return "";
+    const items: string[] = [];
+    for (const item of value) {
+      if (typeof item === "string" && item.trim()) items.push(item.trim());
+    }
+    return items.join(", ");
+  }
+}
+
+class GeminiBatchCookingProvider {
+  constructor(private readonly promptBuilder: BatchCookingPromptBuilder) {}
+
+  async generate(req: BatchCookingRequestBody): Promise<unknown> {
+    const apiKey = process.env.GEMINI_API_KEY || "";
+    if (!apiKey) throw new Error("Falta GEMINI_API_KEY en Vercel.");
+
+    const model = "gemini-2.5-flash";
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 24000);
+
+    try {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: this.promptBuilder.getSystemPrompt() }] },
+          contents: [{ role: "user", parts: [{ text: this.promptBuilder.buildUserPrompt(req) }] }],
+          generationConfig: { responseMimeType: "application/json", temperature: 0.35, maxOutputTokens: 4096 },
+        }),
+      });
+
+      if (!response.ok) {
+        const details = await response.text().catch(() => "");
+        console.error("Gemini batch cooking error", response.status, details);
+        throw new Error("Error del proveedor de IA.");
+      }
+
+      const data = await response.json();
+      return this.parseModelJson(this.extractContent(data));
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  private extractContent(data: any): string {
+    const parts = data?.candidates?.[0]?.content?.parts;
+    if (!Array.isArray(parts)) return "";
+    const texts: string[] = [];
+    for (const part of parts) {
+      if (typeof part?.text === "string") texts.push(part.text);
+    }
+    return texts.join("");
+  }
+
+  private extractJson(text: string): string {
+    const clean = text.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/i, "").trim();
+    const start = clean.indexOf("{");
+    const end = clean.lastIndexOf("}");
+    return start !== -1 && end !== -1 ? clean.slice(start, end + 1) : clean;
+  }
+
+  private parseModelJson(content: string): unknown {
+    const json = this.extractJson(content);
+    try {
+      return JSON.parse(json);
+    } catch (error) {
+      try {
+        return JSON.parse(this.repairCommonJsonIssues(json));
+      } catch {
+        console.error("Bad batch cooking JSON from Gemini", {
+          error: error instanceof Error ? error.message : error,
+          preview: json.slice(0, 1200),
+        });
+        throw new Error("La IA devolvio un JSON invalido. Intentalo de nuevo con una peticion mas concreta.");
+      }
+    }
+  }
+
+  private repairCommonJsonIssues(json: string): string {
+    return json
+      .replace(/,\s*([}\]])/g, "$1")
+      .replace(/[\u201C\u201D]/g, "\"")
+      .replace(/[\u2018\u2019]/g, "'");
+  }
+}
+
+class GenerateBatchCookingHandler {
+  private readonly reader = new BatchCookingRequestReader();
+  private readonly guard = new SupabasePremiumGuard();
+  private readonly provider = new GeminiBatchCookingProvider(new BatchCookingPromptBuilder());
+
+  async handle(req: any, res: any): Promise<void> {
+    if (req.method !== "POST") {
+      res.status(405).json({ error: "Metodo no permitido" });
+      return;
+    }
+
+    try {
+      this.assertConfigured();
+      const body = this.reader.read(req);
+      const userId = await this.guard.getUserId(this.guard.getAuthHeader(req));
+      await this.guard.assertPremium(userId);
+      const plan = await this.provider.generate(body);
+      res.status(200).json({ plan });
+    } catch (error) {
+      res.status(this.statusFor(error)).json({
+        error: error instanceof Error ? error.message : "Error interno del servidor",
+      });
+    }
+  }
+
+  private assertConfigured(): void {
+    if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY || !this.guard.getAnonKey()) {
+      throw new Error("Faltan variables de Supabase en Vercel.");
+    }
+  }
+
+  private statusFor(error: unknown): number {
+    const message = error instanceof Error ? error.message.toLowerCase() : "";
+    if (message.includes("unauthorized")) return 401;
+    if (message.includes("premium")) return 403;
+    if (message.includes("json invalido")) return 502;
+    return 500;
+  }
+}
+
+const handler = new GenerateBatchCookingHandler();
+
+export default async function generateBatchCooking(req: any, res: any) {
+  await handler.handle(req, res);
+}

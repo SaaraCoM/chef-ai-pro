@@ -18,6 +18,37 @@ const SCHEMA = `Responde solo con JSON:
   "storageTips": [""]
 }`;
 
+function extractJson(text: string): string {
+  const cleaned = text.replace(/^```(?:json)?/i, "").replace(/```\s*$/i, "").trim();
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
+  return start !== -1 && end !== -1 ? cleaned.slice(start, end + 1) : cleaned;
+}
+
+function repairCommonJsonIssues(json: string): string {
+  return json
+    .replace(/,\s*([}\]])/g, "$1")
+    .replace(/[\u201C\u201D]/g, "\"")
+    .replace(/[\u2018\u2019]/g, "'");
+}
+
+function parseModelJson(content: string): unknown {
+  const json = extractJson(content);
+  try {
+    return JSON.parse(json);
+  } catch (error) {
+    try {
+      return JSON.parse(repairCommonJsonIssues(json));
+    } catch {
+      console.error("bad batch cooking json", {
+        error: error instanceof Error ? error.message : error,
+        preview: json.slice(0, 1200),
+      });
+      throw new Error("model_json_invalid");
+    }
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   try {
@@ -87,9 +118,9 @@ ${SCHEMA}`;
       headers: { "Content-Type": "application/json" },
       signal: controller.signal,
       body: JSON.stringify({
-        systemInstruction: { role: "system", parts: [{ text: SYSTEM_PROMPT }] },
+        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
         contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-        generationConfig: { responseMimeType: "application/json", temperature: 0.45, maxOutputTokens: 2200 },
+        generationConfig: { responseMimeType: "application/json", temperature: 0.35, maxOutputTokens: 4096 },
       }),
     });
     clearTimeout(timeout);
@@ -103,17 +134,13 @@ ${SCHEMA}`;
     const data = await resp.json();
     const content: string =
       data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("") ?? "";
-    const cleaned = content.replace(/^```(?:json)?/i, "").replace(/```\s*$/i, "").trim();
-    const a = cleaned.indexOf("{");
-    const b = cleaned.lastIndexOf("}");
-    const jsonStr = a !== -1 && b !== -1 ? cleaned.slice(a, b + 1) : cleaned;
     try {
-      const plan = JSON.parse(jsonStr);
+      const plan = parseModelJson(content);
       return new Response(JSON.stringify({ plan }), {
         status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     } catch {
-      return new Response(JSON.stringify({ error: "JSON inválido" }), {
+      return new Response(JSON.stringify({ error: "La IA devolvio un JSON invalido. Intentalo de nuevo con una peticion mas concreta." }), {
         status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }

@@ -8,21 +8,10 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { useAuthStore } from "@/features/auth/authStore";
 import { subscriptionService } from "@/services/subscriptionService";
+import { stripeCheckoutService, type StripePlan } from "@/services/stripeCheckoutService";
 import { PageHeader } from "@/components/PageHeader";
 import { cn } from "@/lib/utils";
 import { Seo } from "@/components/Seo";
-
-const STRIPE_LINKS = {
-  monthly: "https://buy.stripe.com/fZucN792ggup8SwdNL4sE01",
-  yearly: "https://buy.stripe.com/7sYfZja6kemh6Ko7pn4sE02",
-} as const;
-
-function buildStripeUrl(plan: "monthly" | "yearly", uid?: string, email?: string | null) {
-  const u = new URL(STRIPE_LINKS[plan]);
-  if (uid) u.searchParams.set("client_reference_id", uid);
-  if (email) u.searchParams.set("prefilled_email", email);
-  return u.toString();
-}
 
 const features = [
   "Recetas ilimitadas (sin límite diario)",
@@ -40,14 +29,25 @@ export default function PricingPage() {
   const navigate = useNavigate();
   const { user, profile, isPremium, refreshProfile } = useAuthStore();
   const [coupon, setCoupon] = useState("");
-  const [loading, setLoading] = useState<"coupon" | null>(null);
+  const [loading, setLoading] = useState<"coupon" | StripePlan | null>(null);
 
   const monthlyPrice = useMemo(() => "1 €", []);
   const yearlyPrice = useMemo(() => "10 €", []);
 
-  const handleStripe = (plan: "monthly" | "yearly") => {
+  const handleStripe = async (plan: StripePlan) => {
     if (!user) { navigate("/login"); return; }
-    window.location.href = buildStripeUrl(plan, user.uid, user.email);
+    setLoading(plan);
+    try {
+      const checkoutUrl = await stripeCheckoutService.createCheckoutUrl({
+        plan,
+        userId: user.uid,
+        email: user.email,
+      });
+      window.location.href = checkoutUrl;
+    } catch (error) {
+      toast.error((error as Error).message || "No se pudo iniciar el pago.");
+      setLoading(null);
+    }
   };
 
   const handleApplyCoupon = async () => {
@@ -97,6 +97,7 @@ export default function PricingPage() {
           price={monthlyPrice}
           period="/mes"
           onStripe={() => handleStripe("monthly")}
+          loading={loading === "monthly"}
         />
         <PlanCard
           title="Premium Anual"
@@ -106,6 +107,7 @@ export default function PricingPage() {
           ribbon="Mejor oferta"
           originalPrice="12 €"
           onStripe={() => handleStripe("yearly")}
+          loading={loading === "yearly"}
         />
       </div>
 
@@ -145,7 +147,7 @@ export default function PricingPage() {
 }
 
 function PlanCard({
-  title, price, period, onStripe, highlighted, ribbon, originalPrice,
+  title, price, period, onStripe, highlighted, ribbon, originalPrice, loading,
 }: {
   title: string;
   price: string;
@@ -154,6 +156,7 @@ function PlanCard({
   highlighted?: boolean;
   ribbon?: string;
   originalPrice?: string;
+  loading?: boolean;
 }) {
   return (
     <Card className={cn(
@@ -182,9 +185,10 @@ function PlanCard({
       </ul>
       <Button
         onClick={onStripe}
+        disabled={loading}
         className="mt-6 w-full gradient-primary text-primary-foreground shadow-elegant"
       >
-        <CreditCard className="mr-2 h-4 w-4" /> Pagar con tarjeta
+        {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CreditCard className="mr-2 h-4 w-4" />} Pagar con tarjeta
       </Button>
       <p className="mt-2 text-center text-xs text-muted-foreground">
         Premium activado al instante

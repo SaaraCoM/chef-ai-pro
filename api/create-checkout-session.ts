@@ -1,0 +1,93 @@
+const PRICE_BY_PLAN: Record<string, string | undefined> = {
+  monthly: process.env.STRIPE_MONTHLY_PRICE_ID,
+  yearly: process.env.STRIPE_YEARLY_PRICE_ID,
+};
+
+function getBaseUrl(req: any): string {
+  if (process.env.APP_URL) return process.env.APP_URL.replace(/\/$/, "");
+  const proto = req.headers["x-forwarded-proto"] || "https";
+  const host = req.headers["x-forwarded-host"] || req.headers.host;
+  return `${proto}://${host}`;
+}
+
+function readBody(req: any): Record<string, unknown> {
+  if (!req.body) return {};
+  if (typeof req.body === "string") {
+    try {
+      return JSON.parse(req.body);
+    } catch {
+      return {};
+    }
+  }
+  return req.body;
+}
+
+async function createCheckoutSession(params: URLSearchParams) {
+  const response = await fetch("https://api.stripe.com/v1/checkout/sessions", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}`,
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: params,
+  });
+
+  const data = await response.json();
+  if (!response.ok) {
+    const message = data?.error?.message || "No se pudo crear la sesion de pago.";
+    throw new Error(message);
+  }
+  return data;
+}
+
+export default async function handler(req: any, res: any) {
+  if (req.method !== "POST") {
+    res.status(405).json({ error: "Metodo no permitido" });
+    return;
+  }
+
+  try {
+    if (!process.env.STRIPE_SECRET_KEY) {
+      res.status(500).json({ error: "Falta STRIPE_SECRET_KEY en Vercel." });
+      return;
+    }
+
+    const body = readBody(req);
+    const plan = typeof body.plan === "string" ? body.plan : "";
+    const userId = typeof body.userId === "string" ? body.userId : "";
+    const email = typeof body.email === "string" ? body.email : "";
+    const priceId = PRICE_BY_PLAN[plan];
+
+    if (!userId) {
+      res.status(400).json({ error: "Falta el usuario para crear el pago." });
+      return;
+    }
+    if (!priceId) {
+      res.status(500).json({ error: `Falta el price id de Stripe para el plan ${plan}.` });
+      return;
+    }
+
+    const baseUrl = getBaseUrl(req);
+    const params = new URLSearchParams();
+    params.set("mode", "subscription");
+    params.set("line_items[0][price]", priceId);
+    params.set("line_items[0][quantity]", "1");
+    params.set("success_url", `${baseUrl}/pricing?checkout=success`);
+    params.set("cancel_url", `${baseUrl}/pricing?checkout=cancelled`);
+    params.set("client_reference_id", userId);
+    params.set("metadata[user_id]", userId);
+    params.set("metadata[plan]", plan);
+    params.set("subscription_data[metadata][user_id]", userId);
+    params.set("subscription_data[metadata][plan]", plan);
+    if (email) {
+      params.set("customer_email", email);
+      params.set("metadata[email]", email);
+      params.set("subscription_data[metadata][email]", email);
+    }
+
+    const session = await createCheckoutSession(params);
+    res.status(200).json({ url: session.url });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : "Error de Stripe." });
+  }
+}

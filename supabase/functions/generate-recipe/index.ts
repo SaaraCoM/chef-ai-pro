@@ -100,6 +100,30 @@ function extractJson(t: string) {
   return a !== -1 && b !== -1 ? c.slice(a, b + 1) : c;
 }
 
+function repairCommonJsonIssues(json: string) {
+  return json
+    .replace(/,\s*([}\]])/g, "$1")
+    .replace(/[\u201C\u201D]/g, "\"")
+    .replace(/[\u2018\u2019]/g, "'");
+}
+
+function parseModelJson(content: string) {
+  const json = extractJson(content);
+  try {
+    return JSON.parse(json);
+  } catch (error) {
+    try {
+      return JSON.parse(repairCommonJsonIssues(json));
+    } catch {
+      console.error("Bad JSON from model", {
+        error: error instanceof Error ? error.message : error,
+        preview: json.slice(0, 1200),
+      });
+      throw new Error("invalid_model_json");
+    }
+  }
+}
+
 // Normalises the request body so semantically-equal requests produce the
 // same cache key (case, whitespace and order should not matter).
 function normalizeRequest(body: Record<string, unknown>) {
@@ -250,7 +274,7 @@ Deno.serve(async (req) => {
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: FAST_SYSTEM_PROMPT }] },
         contents: [{ role: "user", parts: [{ text: buildFastUserPrompt(body) }] }],
-        generationConfig: { responseMimeType: "application/json", temperature: 0.45, maxOutputTokens: 2400 },
+        generationConfig: { responseMimeType: "application/json", temperature: 0.35, maxOutputTokens: 4096 },
       }),
     });
     clearTimeout(timeout);
@@ -272,9 +296,8 @@ Deno.serve(async (req) => {
     const content: string =
       data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("") ?? "";
     let parsed: unknown;
-    try { parsed = JSON.parse(extractJson(content)); }
+    try { parsed = parseModelJson(content); }
     catch (e) {
-      console.error("Bad JSON from model", content);
       return new Response(JSON.stringify({ error: "La IA devolvió un JSON inválido" }), {
         status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });

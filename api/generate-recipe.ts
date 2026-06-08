@@ -188,7 +188,7 @@ class GeminiRecipeProvider {
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: this.promptBuilder.getSystemPrompt() }] },
           contents: [{ role: "user", parts: [{ text: this.promptBuilder.buildUserPrompt(req) }] }],
-          generationConfig: { responseMimeType: "application/json", temperature: 0.45, maxOutputTokens: 2400 },
+          generationConfig: { responseMimeType: "application/json", temperature: 0.35, maxOutputTokens: 4096 },
         }),
       });
 
@@ -201,7 +201,7 @@ class GeminiRecipeProvider {
 
       const data = await response.json();
       const content = this.extractContent(data);
-      return JSON.parse(this.extractJson(content));
+      return this.parseRecipeJson(content);
     } finally {
       clearTimeout(timeout);
     }
@@ -222,6 +222,31 @@ class GeminiRecipeProvider {
     const start = clean.indexOf("{");
     const end = clean.lastIndexOf("}");
     return start !== -1 && end !== -1 ? clean.slice(start, end + 1) : clean;
+  }
+
+  private parseRecipeJson(content: string): unknown {
+    const json = this.extractJson(content);
+    try {
+      return JSON.parse(json);
+    } catch (error) {
+      const repaired = this.repairCommonJsonIssues(json);
+      try {
+        return JSON.parse(repaired);
+      } catch {
+        console.error("Bad JSON from Gemini", {
+          error: error instanceof Error ? error.message : error,
+          preview: json.slice(0, 1200),
+        });
+        throw new Error("La IA devolvio un JSON invalido. Intentalo de nuevo con una peticion mas concreta.");
+      }
+    }
+  }
+
+  private repairCommonJsonIssues(json: string): string {
+    return json
+      .replace(/,\s*([}\]])/g, "$1")
+      .replace(/[\u201C\u201D]/g, "\"")
+      .replace(/[\u2018\u2019]/g, "'");
   }
 }
 
@@ -275,6 +300,7 @@ class GenerateRecipeHandler {
     const message = error instanceof Error ? error.message.toLowerCase() : "";
     if (message.includes("unauthorized")) return 401;
     if (message.includes("limite diario")) return 429;
+    if (message.includes("json invalido")) return 502;
     if (message.includes("premium")) return 403;
     if (message.includes("indica al menos")) return 400;
     return 500;

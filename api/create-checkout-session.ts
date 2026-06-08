@@ -3,6 +3,22 @@ const PRICE_BY_PLAN: Record<string, string | undefined> = {
   yearly: process.env.STRIPE_YEARLY_PRICE_ID,
 };
 
+function stripeModeLabel(): string {
+  const secretKey = process.env.STRIPE_SECRET_KEY || "";
+  if (secretKey.startsWith("sk_test_")) return "test";
+  if (secretKey.startsWith("sk_live_")) return "live";
+  return "desconocido";
+}
+
+function normalizeStripeError(message: string): string {
+  if (message.toLowerCase().includes("no such price")) {
+    const mode = stripeModeLabel();
+    return `El Price ID de Stripe no pertenece al mismo modo que la clave usada. Ahora Vercel esta usando una STRIPE_SECRET_KEY de modo ${mode}. Configura STRIPE_MONTHLY_PRICE_ID y STRIPE_YEARLY_PRICE_ID con precios del mismo modo.`;
+  }
+
+  return message;
+}
+
 function getBaseUrl(req: any): string {
   if (process.env.APP_URL) return process.env.APP_URL.replace(/\/$/, "");
   const proto = req.headers["x-forwarded-proto"] || "https";
@@ -35,7 +51,7 @@ async function createCheckoutSession(params: URLSearchParams) {
   const data = await response.json();
   if (!response.ok) {
     const message = data?.error?.message || "No se pudo crear la sesion de pago.";
-    throw new Error(message);
+    throw new Error(normalizeStripeError(message));
   }
   return data;
 }

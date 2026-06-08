@@ -1,0 +1,19 @@
+{
+  "name": "NotCooked",
+  "short_name": "NotCooked",
+  "description": "Recetas inteligentes con IA, cocina paso a paso y lista de la compra.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fff7ed",
+  "theme_color": "#ff6b1a",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -40,7 +40,7 @@ export default function PricingPage() {
     const checkout = searchParams.get("checkout");
     const sessionId = searchParams.get("session_id");
     const paypal = searchParams.get("paypal");
-    const paypalOrderId = searchParams.get("token") || searchParams.get("order_id");
+    const paypalOrderId = searchParams.get("subscription_id") || searchParams.get("token") || searchParams.get("order_id");
     const paypalPlan = searchParams.get("plan") === "yearly" ? "yearly" : "monthly";
     if (checkout === "cancelled") {
       toast.info("Pago cancelado.");
@@ -58,7 +58,7 @@ export default function PricingPage() {
       const capturePayPal = async () => {
         setLoading("verifying");
         try {
-          const captured = await paypalCheckoutService.captureOrder(paypalOrderId, user.uid, paypalPlan);
+          const captured = await paypalCheckoutService.captureOrder(paypalOrderId, user.uid, paypalPlan, user.email);
           await refreshProfile();
           if (captured || useAuthStore.getState().isPremium) {
             if (!cancelled) {

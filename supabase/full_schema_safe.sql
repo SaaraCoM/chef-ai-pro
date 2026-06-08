@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   is_creator boolean NOT NULL DEFAULT false,
   stripe_customer_id text,
   stripe_subscription_id text,
+  paypal_subscription_id text,
   subscription_status text NOT NULL DEFAULT 'none',
   premium_expires_at timestamptz,
   preferences jsonb NOT NULL DEFAULT '{"tools":[],"intolerances":[],"dietPresets":[]}'::jsonb,
@@ -99,6 +100,7 @@ BEGIN
   NEW.subscription_status := OLD.subscription_status;
   NEW.stripe_customer_id := OLD.stripe_customer_id;
   NEW.stripe_subscription_id := OLD.stripe_subscription_id;
+  NEW.paypal_subscription_id := OLD.paypal_subscription_id;
   NEW.premium_expires_at := OLD.premium_expires_at;
   NEW.email := OLD.email;
   NEW.id := OLD.id;

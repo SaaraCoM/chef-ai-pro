@@ -55,15 +55,33 @@ function calculateFallbackExpiry(plan: string): string {
   return expiresAt.toISOString();
 }
 
+function getJwtRole(token: string): string {
+  try {
+    const [, payload] = token.split(".");
+    if (!payload) return "";
+    const normalized = payload.replace(/-/g, "+").replace(/_/g, "/");
+    const decoded = JSON.parse(Buffer.from(normalized, "base64").toString("utf8"));
+    return typeof decoded.role === "string" ? decoded.role : "";
+  } catch {
+    return "";
+  }
+}
+
 async function activatePremium(details: {
   uid: string;
+  email: string | null;
   customerId: string | null;
   subscriptionId: string | null;
   premiumExpiresAt: string;
 }) {
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+  if (getJwtRole(serviceRoleKey) !== "service_role") {
+    throw new Error("SUPABASE_SERVICE_ROLE_KEY no es una clave service_role valida. Revisa las variables de entorno de Vercel.");
+  }
+
   const admin = createClient(
     process.env.SUPABASE_URL || "",
-    process.env.SUPABASE_SERVICE_ROLE_KEY || "",
+    serviceRoleKey,
   );
 
   const update: Record<string, string> = {
@@ -82,7 +100,25 @@ async function activatePremium(details: {
     .maybeSingle();
 
   if (!error && data?.plan === "premium" && data?.subscription_status === "active") return;
-  if (!error) throw new Error("No se pudo confirmar la activacion Premium en Supabase.");
+  if (!error && !data) {
+    const { data: upserted, error: upsertError } = await admin
+      .from("profiles")
+      .upsert({
+        id: details.uid,
+        email: details.email,
+        display_name: details.email ? String(details.email).split("@")[0] : null,
+        ...update,
+      }, { onConflict: "id" })
+      .select("id, plan, subscription_status, premium_expires_at")
+      .maybeSingle();
+
+    if (!upsertError && upserted?.plan === "premium" && upserted?.subscription_status === "active") return;
+    if (upsertError) throw new Error(upsertError.message);
+    throw new Error("No existe el perfil del usuario en Supabase o la politica impide actualizarlo.");
+  }
+  if (!error) {
+    throw new Error("Supabase actualizo el perfil, pero un trigger o policy revirtio la activacion Premium. Aplica la migracion fix_premium_activation.");
+  }
   if (!String(error.message).includes("premium_expires_at")) {
     throw new Error(error.message);
   }
@@ -141,6 +177,11 @@ export default async function handler(req: any, res: any) {
 
     await activatePremium({
       uid: userId,
+      email: typeof session.customer_details?.email === "string"
+        ? session.customer_details.email
+        : typeof session.customer_email === "string"
+          ? session.customer_email
+          : null,
       customerId: typeof session.customer === "string" ? session.customer : null,
       subscriptionId,
       premiumExpiresAt,

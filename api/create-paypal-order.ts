@@ -1,8 +1,9 @@
 import {
-  PAYPAL_AMOUNT_BY_PLAN,
+  PAYPAL_PLAN_ID_BY_PLAN,
   getBaseUrl,
   getPayPalAccessToken,
   getPayPalBaseUrl,
+  getPayPalErrorMessage,
   normalizePlan,
   readBody,
 } from "./paypal";
@@ -27,44 +28,36 @@ export default async function handler(req: any, res: any) {
       res.status(400).json({ error: "Falta el usuario para crear el pago." });
       return;
     }
+    const planId = PAYPAL_PLAN_ID_BY_PLAN[plan];
+    if (!planId) {
+      res.status(500).json({ error: `Falta PAYPAL_${plan.toUpperCase()}_PLAN_ID en Vercel.` });
+      return;
+    }
 
     const baseUrl = getBaseUrl(req);
     const accessToken = await getPayPalAccessToken();
-    const response = await fetch(`${getPayPalBaseUrl()}/v2/checkout/orders`, {
+    const response = await fetch(`${getPayPalBaseUrl()}/v1/billing/subscriptions`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${accessToken}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        intent: "CAPTURE",
-        purchase_units: [
-          {
-            custom_id: userId,
-            description: `NotCooked Premium ${plan}`,
-            amount: {
-              currency_code: "EUR",
-              value: PAYPAL_AMOUNT_BY_PLAN[plan],
-            },
-          },
-        ],
-        payment_source: {
-          paypal: {
-            experience_context: {
-              brand_name: "NotCooked",
-              shipping_preference: "NO_SHIPPING",
-              user_action: "PAY_NOW",
-              return_url: `${baseUrl}/pricing?paypal=success&plan=${plan}`,
-              cancel_url: `${baseUrl}/pricing?paypal=cancelled`,
-            },
-          },
+        plan_id: planId,
+        custom_id: userId,
+        subscriber: email ? { email_address: email } : undefined,
+        application_context: {
+          brand_name: "NotCooked",
+          user_action: "PAY_NOW",
+          return_url: `${baseUrl}/pricing?paypal=success&plan=${plan}`,
+          cancel_url: `${baseUrl}/pricing?paypal=cancelled`,
         },
       }),
     });
 
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      res.status(500).json({ error: data?.message || "No se pudo crear el pago con PayPal." });
+      res.status(500).json({ error: getPayPalErrorMessage(data, "No se pudo crear el pago con PayPal.") });
       return;
     }
 

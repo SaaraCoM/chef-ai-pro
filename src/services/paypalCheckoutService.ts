@@ -25,11 +25,11 @@ class PayPalCheckoutService {
     return data.url;
   }
 
-  async captureOrder(orderId: string, userId: string, plan: PayPalPlan): Promise<boolean> {
+  async captureOrder(subscriptionId: string, userId: string, plan: PayPalPlan, email: string | null): Promise<boolean> {
     const response = await fetch("/api/capture-paypal-order", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ orderId, userId, plan }),
+      body: JSON.stringify({ orderId: subscriptionId, userId, plan, email }),
     });
 
     const data = await response.json().catch(() => ({}));

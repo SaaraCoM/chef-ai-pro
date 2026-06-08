@@ -1,18 +1,12 @@
 import {
-  PAYPAL_AMOUNT_BY_PLAN,
+  PAYPAL_PLAN_ID_BY_PLAN,
   activatePremium,
   getPayPalAccessToken,
   getPayPalBaseUrl,
+  getPayPalErrorMessage,
   normalizePlan,
   readBody,
 } from "./paypal";
-
-function getCapturedAmount(order: any): string {
-  const captures = order?.purchase_units?.[0]?.payments?.captures;
-  if (!Array.isArray(captures) || captures.length === 0) return "";
-  const amount = captures[0]?.amount;
-  return typeof amount?.value === "string" && amount?.currency_code === "EUR" ? amount.value : "";
-}
 
 export default async function handler(req: any, res: any) {
   if (req.method !== "POST") {
@@ -27,38 +21,38 @@ export default async function handler(req: any, res: any) {
     }
 
     const body = readBody(req);
-    const orderId = typeof body.orderId === "string" ? body.orderId : "";
+    const subscriptionId = typeof body.orderId === "string" ? body.orderId : "";
     const userId = typeof body.userId === "string" ? body.userId : "";
+    const email = typeof body.email === "string" ? body.email : null;
     const plan = normalizePlan(body.plan);
 
-    if (!orderId || !userId || !plan) {
-      res.status(400).json({ error: "Falta orderId, userId o plan." });
+    if (!subscriptionId || !userId || !plan) {
+      res.status(400).json({ error: "Falta subscriptionId, userId o plan." });
       return;
     }
 
     const accessToken = await getPayPalAccessToken();
-    const response = await fetch(`${getPayPalBaseUrl()}/v2/checkout/orders/${encodeURIComponent(orderId)}/capture`, {
-      method: "POST",
+    const response = await fetch(`${getPayPalBaseUrl()}/v1/billing/subscriptions/${encodeURIComponent(subscriptionId)}`, {
+      method: "GET",
       headers: {
         Authorization: `Bearer ${accessToken}`,
-        "Content-Type": "application/json",
       },
     });
 
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      res.status(500).json({ error: data?.message || "No se pudo capturar el pago de PayPal." });
+      res.status(500).json({ error: getPayPalErrorMessage(data, "No se pudo capturar el pago de PayPal.") });
       return;
     }
 
-    const customId = data?.purchase_units?.[0]?.custom_id;
-    const capturedAmount = getCapturedAmount(data);
-    if (data.status !== "COMPLETED" || customId !== userId || capturedAmount !== PAYPAL_AMOUNT_BY_PLAN[plan]) {
-      res.status(403).json({ error: "El pago de PayPal no coincide con este usuario o plan." });
+    const customId = typeof data.custom_id === "string" ? data.custom_id : "";
+    const planId = typeof data.plan_id === "string" ? data.plan_id : "";
+    if (data.status !== "ACTIVE" || customId !== userId || planId !== PAYPAL_PLAN_ID_BY_PLAN[plan]) {
+      res.status(403).json({ error: "La suscripcion de PayPal no coincide con este usuario o plan, o aun no esta activa." });
       return;
     }
 
-    await activatePremium({ uid: userId, plan, paypalOrderId: orderId });
+    await activatePremium({ uid: userId, email, plan, paypalSubscriptionId: subscriptionId });
     res.status(200).json({ captured: true });
   } catch (error) {
     res.status(500).json({ error: error instanceof Error ? error.message : "Error de PayPal." });

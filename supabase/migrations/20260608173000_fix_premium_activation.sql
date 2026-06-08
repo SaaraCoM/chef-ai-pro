@@ -16,6 +16,7 @@ BEGIN
   NEW.subscription_status := OLD.subscription_status;
   NEW.stripe_customer_id := OLD.stripe_customer_id;
   NEW.stripe_subscription_id := OLD.stripe_subscription_id;
+  NEW.paypal_subscription_id := OLD.paypal_subscription_id;
   NEW.premium_expires_at := OLD.premium_expires_at;
   NEW.email := OLD.email;
   NEW.id := OLD.id;

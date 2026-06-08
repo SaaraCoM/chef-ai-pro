@@ -114,6 +114,7 @@ export type Database = {
           email: string | null
           id: string
           is_creator: boolean
+          paypal_subscription_id: string | null
           plan: string
           preferences: Json
           premium_expires_at: string | null
@@ -128,6 +129,7 @@ export type Database = {
           email?: string | null
           id: string
           is_creator?: boolean
+          paypal_subscription_id?: string | null
           plan?: string
           preferences?: Json
           premium_expires_at?: string | null
@@ -142,6 +144,7 @@ export type Database = {
           email?: string | null
           id?: string
           is_creator?: boolean
+          paypal_subscription_id?: string | null
           plan?: string
           preferences?: Json
           premium_expires_at?: string | null

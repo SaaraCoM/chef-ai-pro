@@ -11,6 +11,12 @@ function calculatePremiumExpiry(plan: string | null): string {
   return expiresAt.toISOString();
 }
 
+function getInvoicePeriodEnd(invoice: Stripe.Invoice): string | null {
+  const line = invoice.lines?.data?.[0];
+  const periodEnd = line?.period?.end;
+  return typeof periodEnd === "number" ? new Date(periodEnd * 1000).toISOString() : null;
+}
+
 /**
  * Stripe webhook: receives checkout.session.completed / invoice.paid events
  * from the Payment Links and activates Premium for the user identified by
@@ -67,6 +73,24 @@ Deno.serve(async (req) => {
       const invoice = event.data.object as Stripe.Invoice;
       email = invoice.customer_email ?? null;
       plan = invoice.subscription_details?.metadata?.plan ?? invoice.metadata?.plan ?? null;
+    } else if (event.type === "customer.subscription.deleted") {
+      const subscription = event.data.object as Stripe.Subscription;
+      const { createClient } = await import("npm:@supabase/supabase-js@2");
+      const admin = createClient(
+        Deno.env.get("SUPABASE_URL")!,
+        Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+      );
+      const { error } = await admin
+        .from("profiles")
+        .update({ subscription_status: "canceled" })
+        .eq("stripe_subscription_id", subscription.id);
+      if (error) {
+        console.error("stripe-webhook: subscription cancel update error", error);
+        return new Response("DB error", { status: 500 });
+      }
+      return new Response(JSON.stringify({ received: true, canceled: subscription.id }), {
+        status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     } else {
       return new Response(JSON.stringify({ received: true, ignored: event.type }), {
         status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -95,12 +119,16 @@ Deno.serve(async (req) => {
       });
     }
 
+    const premiumExpiresAt = event.type === "invoice.paid"
+      ? getInvoicePeriodEnd(event.data.object as Stripe.Invoice) ?? calculatePremiumExpiry(plan === "yearly" ? "yearly" : "monthly")
+      : calculatePremiumExpiry(plan === "yearly" ? "yearly" : "monthly");
+
     const { data: profile, error } = await admin
       .from("profiles")
       .update({
         plan: "premium",
         subscription_status: "active",
-        premium_expires_at: calculatePremiumExpiry(plan === "yearly" ? "yearly" : "monthly"),
+        premium_expires_at: premiumExpiresAt,
       })
       .eq("id", uid)
       .select("id, plan, subscription_status")

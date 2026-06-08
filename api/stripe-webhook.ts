@@ -173,12 +173,29 @@ export default async function handler(req: any, res: any) {
     }
 
     const event = JSON.parse(rawBody.toString("utf8"));
+    const admin = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
+
+    if (event.type === "customer.subscription.deleted") {
+      const subscription = event.data?.object || {};
+      const subscriptionId = typeof subscription.id === "string" ? subscription.id : "";
+      if (!subscriptionId) {
+        res.status(200).json({ received: true, matched: false });
+        return;
+      }
+      const { error } = await admin
+        .from("profiles")
+        .update({ subscription_status: "canceled" })
+        .eq("stripe_subscription_id", subscriptionId);
+      if (error) throw new Error(error.message);
+      res.status(200).json({ received: true, canceled: subscriptionId });
+      return;
+    }
+
     if (!["checkout.session.completed", "invoice.paid", "invoice.payment_succeeded"].includes(event.type)) {
       res.status(200).json({ received: true, ignored: event.type });
       return;
     }
 
-    const admin = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
     const details = event.type === "checkout.session.completed" ? getSessionUser(event) : getInvoiceUser(event);
     const uid = details.uid || await findUserIdByEmail(admin, details.email);
 

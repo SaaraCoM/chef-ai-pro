@@ -157,11 +157,12 @@ Deno.serve(async (req) => {
 
     const { data: profileRow } = await admin
       .from("profiles")
-      .select("plan, is_creator")
+      .select("plan, is_creator, premium_expires_at")
       .eq("id", userId)
       .maybeSingle();
+    const premiumIsCurrent = !profileRow?.premium_expires_at || new Date(profileRow.premium_expires_at).getTime() > Date.now();
     const isPremium =
-      profileRow?.plan === "premium" || profileRow?.is_creator === true;
+      profileRow?.is_creator === true || (profileRow?.plan === "premium" && premiumIsCurrent);
 
     // Daily quota for free users — enforced server-side.
     const FREE_DAILY_RECIPES = 5;

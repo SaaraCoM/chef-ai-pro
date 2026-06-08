@@ -47,10 +47,11 @@ Deno.serve(async (req) => {
     );
     const { data: profileRow } = await admin
       .from("profiles")
-      .select("plan, is_creator")
+      .select("plan, is_creator, premium_expires_at")
       .eq("id", u.user.id)
       .maybeSingle();
-    if (!(profileRow?.plan === "premium" || profileRow?.is_creator === true)) {
+    const premiumIsCurrent = !profileRow?.premium_expires_at || new Date(profileRow.premium_expires_at).getTime() > Date.now();
+    if (!(profileRow?.is_creator === true || (profileRow?.plan === "premium" && premiumIsCurrent))) {
       return new Response(JSON.stringify({ error: "Batch cooking es una función Premium." }), {
         status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });

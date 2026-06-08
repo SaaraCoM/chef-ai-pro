@@ -1,4 +1,19 @@
 project_id = "bltvnozquxurpzzmgbfr"
 
+[functions.generate-recipe]
+verify_jwt = false
+
+[functions.generate-batch-cooking]
+verify_jwt = false
+
+[functions.generate-recipe-image]
+verify_jwt = false
+
+[functions.import-recipe]
+verify_jwt = false
+
+[functions.apply-coupon]
+verify_jwt = false
+
 [functions.stripe-webhook]
 verify_jwt = false

@@ -1,5 +1,5 @@
-import { supabase } from "@/integrations/supabase/client";
 import { AppError } from "@/core/errors";
+import { supabase } from "@/integrations/supabase/client";
 import { recipeSchema, type Recipe } from "@/models/recipe";
 import type { RecipeRequest } from "@/models/recipeRequest";
 
@@ -9,7 +9,7 @@ async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T
   let timeoutId: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_resolve, reject) => {
     timeoutId = setTimeout(() => {
-      reject(new AppError("La IA está tardando demasiado. Prueba con una petición más concreta.", "ai/timeout"));
+      reject(new AppError("La IA esta tardando demasiado. Prueba con una peticion mas concreta.", "ai/timeout"));
     }, timeoutMs);
   });
 
@@ -20,29 +20,71 @@ async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T
   }
 }
 
-export const geminiRecipeAIService = {
+function normalizeRecipe(candidate: Recipe, req: RecipeRequest): Recipe {
+  if (!candidate.servings || candidate.servings <= 0) candidate.servings = req.servings;
+
+  const validation = recipeSchema.safeParse(candidate);
+  if (!validation.success) {
+    throw new AppError("La receta generada no cumple el esquema esperado.", "ai/schema", validation.error);
+  }
+
+  const recipe = validation.data;
+  recipe.baseServings = recipe.servings;
+  recipe.ingredients = recipe.ingredients.map((ingredient) => ({
+    ...ingredient,
+    baseQuantity: ingredient.quantity,
+  }));
+  return recipe;
+}
+
+async function generateWithVercelApi(req: RecipeRequest): Promise<Recipe> {
+  const { data: sessionData } = await supabase.auth.getSession();
+  const accessToken = sessionData.session?.access_token;
+  if (!accessToken) {
+    throw new AppError("Inicia sesion para generar recetas.", "ai/auth");
+  }
+
+  const response = await fetch("/api/generate-recipe", {
+    method: "POST",
+    headers: {
+      "Authorization": `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(req),
+  });
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    throw new AppError(data?.error || "No se pudo generar la receta", "ai/vercel-api");
+  }
+  if (!data?.recipe) {
+    throw new AppError(data?.error || "Respuesta vacia de la IA", "ai/vercel-empty");
+  }
+
+  return normalizeRecipe(data.recipe as Recipe, req);
+}
+
+class GeminiRecipeAIService {
   async generateRecipe(req: RecipeRequest): Promise<Recipe> {
-    const { data, error } = await withTimeout(
-      supabase.functions.invoke("generate-recipe", { body: req }),
-      GENERATION_TIMEOUT_MS,
-    );
-    if (error) {
-      throw new AppError(error.message || "Error al generar la receta", "ai/request", error);
-    }
-    if (!data?.recipe) {
-      throw new AppError(data?.error || "Respuesta vacía de la IA", "ai/empty");
-    }
+    try {
+      const { data, error } = await withTimeout(
+        supabase.functions.invoke("generate-recipe", { body: req }),
+        GENERATION_TIMEOUT_MS,
+      );
+      if (error) {
+        throw new AppError(error.message || "Error al generar la receta", "ai/request", error);
+      }
+      if (!data?.recipe) {
+        throw new AppError(data?.error || "Respuesta vacia de la IA", "ai/empty");
+      }
 
-    const candidate = data.recipe as Recipe;
-    if (!candidate.servings || candidate.servings <= 0) candidate.servings = req.servings;
-
-    const validation = recipeSchema.safeParse(candidate);
-    if (!validation.success) {
-      throw new AppError("La receta generada no cumple el esquema esperado.", "ai/schema", validation.error);
+      return normalizeRecipe(data.recipe as Recipe, req);
+    } catch (error) {
+      const message = error instanceof Error ? error.message.toLowerCase() : "";
+      if (!message.includes("failed to send")) throw error;
+      return generateWithVercelApi(req);
     }
-    const recipe = validation.data;
-    recipe.baseServings = recipe.servings;
-    recipe.ingredients = recipe.ingredients.map((i) => ({ ...i, baseQuantity: i.quantity }));
-    return recipe;
-  },
-};
+  }
+}
+
+export const geminiRecipeAIService = new GeminiRecipeAIService();

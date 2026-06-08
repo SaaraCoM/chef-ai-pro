@@ -84,6 +84,7 @@ async function activatePremium(details: {
     serviceRoleKey,
   );
 
+  // Intentar vía RPC (usa set_config para bypass del trigger)
   const { error } = await admin.rpc("activate_subscription_premium", {
     _uid: details.uid,
     _email: details.email,
@@ -94,7 +95,49 @@ async function activatePremium(details: {
     _premium_expires_at: details.premiumExpiresAt,
   });
 
-  if (error) throw new Error(error.message);
+  if (error) {
+    console.warn("verify-checkout: RPC error, intentando UPDATE directo:", error.message);
+  }
+
+  // Verificar que el perfil se actualizó correctamente
+  const { data: profile } = await admin
+    .from("profiles")
+    .select("plan, subscription_status")
+    .eq("id", details.uid)
+    .maybeSingle();
+
+  if (profile?.plan === "premium" && profile?.subscription_status === "active") {
+    return; // OK
+  }
+
+  // Fallback: UPDATE directo con service_role (bypasa RLS)
+  console.warn("verify-checkout: RPC no actualizó el perfil, usando UPDATE directo");
+  const { error: updateError } = await admin
+    .from("profiles")
+    .update({
+      plan: "premium",
+      subscription_status: "active",
+      premium_expires_at: details.premiumExpiresAt,
+      stripe_customer_id: details.customerId,
+      stripe_subscription_id: details.subscriptionId,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", details.uid);
+
+  if (updateError) {
+    throw new Error(`No se pudo activar Premium: ${updateError.message}`);
+  }
+
+  // Verificar de nuevo
+  const { data: check } = await admin
+    .from("profiles")
+    .select("plan")
+    .eq("id", details.uid)
+    .maybeSingle();
+
+  if (check?.plan !== "premium") {
+    throw new Error("El perfil no se pudo actualizar a Premium. Un trigger de base de datos esta bloqueando el cambio. Ejecuta la migracion 20260608191000_definitive_premium_fix.sql en el SQL Editor de Supabase.");
+  }
 }
 
 export default async function handler(req: any, res: any) {

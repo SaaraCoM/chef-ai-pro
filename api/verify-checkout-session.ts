@@ -42,7 +42,7 @@ async function retrieveSubscriptionExpiresAt(subscriptionId: string | null): Pro
 }
 
 function isPaidSession(session: any): boolean {
-  return session.payment_status === "paid" || session.status === "complete";
+  return session.payment_status === "paid" || session.payment_status === "no_payment_required";
 }
 
 function calculateFallbackExpiry(plan: string): string {

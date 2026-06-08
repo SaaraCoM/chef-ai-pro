@@ -63,16 +63,24 @@ Deno.serve(async (req) => {
     let uid: string | null = null;
     let email: string | null = null;
     let plan: string | null = null;
+    let customerId: string | null = null;
+    let subscriptionId: string | null = null;
 
     if (event.type === "checkout.session.completed") {
       const session = event.data.object as Stripe.Checkout.Session;
       uid = session.client_reference_id ?? null;
       email = session.customer_details?.email ?? session.customer_email ?? null;
       plan = session.metadata?.plan ?? null;
+      customerId = typeof session.customer === "string" ? session.customer : null;
+      subscriptionId = typeof session.subscription === "string" ? session.subscription : null;
     } else if (event.type === "invoice.paid") {
       const invoice = event.data.object as Stripe.Invoice;
+      const metadata = invoice.subscription_details?.metadata ?? invoice.metadata ?? {};
+      uid = metadata.user_id ?? null;
       email = invoice.customer_email ?? null;
-      plan = invoice.subscription_details?.metadata?.plan ?? invoice.metadata?.plan ?? null;
+      plan = metadata.plan ?? null;
+      customerId = typeof invoice.customer === "string" ? invoice.customer : null;
+      subscriptionId = typeof invoice.subscription === "string" ? invoice.subscription : null;
     } else if (event.type === "customer.subscription.deleted") {
       const subscription = event.data.object as Stripe.Subscription;
       const { createClient } = await import("npm:@supabase/supabase-js@2");
@@ -82,7 +90,7 @@ Deno.serve(async (req) => {
       );
       const { error } = await admin
         .from("profiles")
-        .update({ subscription_status: "canceled" })
+        .update({ plan: "free", subscription_status: "canceled", premium_expires_at: new Date().toISOString() })
         .eq("stripe_subscription_id", subscription.id);
       if (error) {
         console.error("stripe-webhook: subscription cancel update error", error);
@@ -123,13 +131,17 @@ Deno.serve(async (req) => {
       ? getInvoicePeriodEnd(event.data.object as Stripe.Invoice) ?? calculatePremiumExpiry(plan === "yearly" ? "yearly" : "monthly")
       : calculatePremiumExpiry(plan === "yearly" ? "yearly" : "monthly");
 
+    const updatePayload: Record<string, string> = {
+      plan: "premium",
+      subscription_status: "active",
+      premium_expires_at: premiumExpiresAt,
+    };
+    if (customerId) updatePayload.stripe_customer_id = customerId;
+    if (subscriptionId) updatePayload.stripe_subscription_id = subscriptionId;
+
     const { data: profile, error } = await admin
       .from("profiles")
-      .update({
-        plan: "premium",
-        subscription_status: "active",
-        premium_expires_at: premiumExpiresAt,
-      })
+      .update(updatePayload)
       .eq("id", uid)
       .select("id, plan, subscription_status")
       .maybeSingle();

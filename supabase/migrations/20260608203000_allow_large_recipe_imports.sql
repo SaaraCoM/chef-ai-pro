@@ -26,9 +26,25 @@ BEGIN
 END;
 $$;
 
-ALTER TABLE IF EXISTS public.recipe_cache
-  ALTER COLUMN title TYPE text USING title::text,
-  ALTER COLUMN prompt_hash TYPE text USING prompt_hash::text;
+DO $$
+BEGIN
+  IF to_regclass('public.recipe_cache') IS NOT NULL THEN
+    IF EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'recipe_cache' AND column_name = 'title'
+    ) THEN
+      ALTER TABLE public.recipe_cache ALTER COLUMN title TYPE text USING title::text;
+    END IF;
+
+    IF EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'recipe_cache' AND column_name = 'prompt_hash'
+    ) THEN
+      ALTER TABLE public.recipe_cache ALTER COLUMN prompt_hash TYPE text USING prompt_hash::text;
+    END IF;
+  END IF;
+END;
+$$;
 
 DO $$
 DECLARE
@@ -47,20 +63,84 @@ BEGIN
 END;
 $$;
 
-ALTER TABLE IF EXISTS public.meal_plans
-  ALTER COLUMN data TYPE jsonb USING data::jsonb;
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'meal_plans' AND column_name = 'data'
+  ) THEN
+    ALTER TABLE public.meal_plans ALTER COLUMN data TYPE jsonb USING data::jsonb;
+  END IF;
+END;
+$$;
 
-ALTER TABLE IF EXISTS public.shopping_lists
-  ALTER COLUMN title TYPE text USING title::text,
-  ALTER COLUMN source TYPE text USING source::text,
-  ALTER COLUMN source_id TYPE text USING source_id::text;
+DO $$
+BEGIN
+  IF to_regclass('public.shopping_lists') IS NOT NULL THEN
+    IF EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'shopping_lists' AND column_name = 'title'
+    ) THEN
+      ALTER TABLE public.shopping_lists ALTER COLUMN title TYPE text USING title::text;
+    END IF;
 
-ALTER TABLE IF EXISTS public.shopping_list_items
-  ALTER COLUMN name TYPE text USING name::text,
-  ALTER COLUMN unit TYPE text USING unit::text,
-  ALTER COLUMN category TYPE text USING category::text,
-  ALTER COLUMN source_recipe_title TYPE text USING source_recipe_title::text,
-  ALTER COLUMN metadata TYPE jsonb USING metadata::jsonb;
+    IF EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'shopping_lists' AND column_name = 'source'
+    ) THEN
+      ALTER TABLE public.shopping_lists ALTER COLUMN source TYPE text USING source::text;
+    END IF;
+
+    IF EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'shopping_lists' AND column_name = 'source_id'
+    ) THEN
+      ALTER TABLE public.shopping_lists ALTER COLUMN source_id TYPE text USING source_id::text;
+    END IF;
+  END IF;
+END;
+$$;
+
+DO $$
+BEGIN
+  IF to_regclass('public.shopping_list_items') IS NOT NULL THEN
+    IF EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'shopping_list_items' AND column_name = 'name'
+    ) THEN
+      ALTER TABLE public.shopping_list_items ALTER COLUMN name TYPE text USING name::text;
+    END IF;
+
+    IF EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'shopping_list_items' AND column_name = 'unit'
+    ) THEN
+      ALTER TABLE public.shopping_list_items ALTER COLUMN unit TYPE text USING unit::text;
+    END IF;
+
+    IF EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'shopping_list_items' AND column_name = 'category'
+    ) THEN
+      ALTER TABLE public.shopping_list_items ALTER COLUMN category TYPE text USING category::text;
+    END IF;
+
+    IF EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'shopping_list_items' AND column_name = 'source_recipe_title'
+    ) THEN
+      ALTER TABLE public.shopping_list_items ALTER COLUMN source_recipe_title TYPE text USING source_recipe_title::text;
+    END IF;
+
+    IF EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'shopping_list_items' AND column_name = 'metadata'
+    ) THEN
+      ALTER TABLE public.shopping_list_items ALTER COLUMN metadata TYPE jsonb USING metadata::jsonb;
+    END IF;
+  END IF;
+END;
+$$;
 
 -- 2. Eliminar checks de longitud heredados sobre tablas de recetas.
 DO $$
@@ -130,3 +210,6 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION public.import_my_recipe_json(text, jsonb) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.import_my_recipe_json(text, jsonb) TO authenticated;
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.recipes TO authenticated;
+GRANT ALL ON public.recipes TO service_role;

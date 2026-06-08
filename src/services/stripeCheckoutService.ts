@@ -4,6 +4,7 @@ interface CheckoutRequest {
   plan: StripePlan;
   userId: string;
   email: string | null;
+  couponCode?: string;
 }
 
 class StripeCheckoutService {

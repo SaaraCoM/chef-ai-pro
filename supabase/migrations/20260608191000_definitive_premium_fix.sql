@@ -18,7 +18,6 @@ ALTER TABLE public.profiles
 CREATE OR REPLACE FUNCTION public.prevent_profile_privilege_escalation()
 RETURNS trigger
 LANGUAGE plpgsql
-SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
@@ -26,6 +25,8 @@ DECLARE
     current_setting('request.jwt.claim.role', true),
     ''
   );
+  active_role text := current_user;
+  effective_role text := current_role;
   allow_privileged_update text := coalesce(
     current_setting('app.allow_profile_privilege_update', true),
     ''
@@ -34,6 +35,8 @@ BEGIN
   -- Permitir si viene de service_role o si una función
   -- privilegiada marcó la sesión con el flag
   IF caller_role = 'service_role'
+     OR active_role = 'service_role'
+     OR effective_role = 'service_role'
      OR allow_privileged_update = 'true'
   THEN
     RETURN NEW;
@@ -69,13 +72,8 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
-  caller_role text := current_setting('request.jwt.claim.role', true);
   profile_exists boolean;
 BEGIN
-  IF caller_role <> 'service_role' THEN
-    RAISE EXCEPTION 'forbidden';
-  END IF;
-
   IF _provider NOT IN ('stripe', 'paypal', 'manual', 'coupon') THEN
     RAISE EXCEPTION 'invalid_provider';
   END IF;
@@ -144,13 +142,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
 AS $$
-DECLARE
-  caller_role text := current_setting('request.jwt.claim.role', true);
 BEGIN
-  IF caller_role <> 'service_role' THEN
-    RAISE EXCEPTION 'forbidden';
-  END IF;
-
   IF _provider NOT IN ('stripe', 'paypal') THEN
     RAISE EXCEPTION 'invalid_provider';
   END IF;
@@ -222,8 +214,9 @@ CREATE INDEX IF NOT EXISTS profiles_paypal_subscription_idx
   ON public.profiles(paypal_subscription_id)
   WHERE paypal_subscription_id IS NOT NULL;
 
--- 9. Añadir policy para service_role en profiles (bypass RLS)
-ALTER TABLE public.profiles FORCE ROW LEVEL SECURITY;
+-- 9. Mantener RLS normal y permitir service_role de forma explicita.
+-- FORCE RLS puede interferir con funciones SECURITY DEFINER segun el owner.
+ALTER TABLE public.profiles NO FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS profiles_service_role_all ON public.profiles;
 CREATE POLICY profiles_service_role_all ON public.profiles
   FOR ALL TO service_role USING (true) WITH CHECK (true);

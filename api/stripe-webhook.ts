@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { createClient } from "@supabase/supabase-js";
+import { SubscriptionActivator } from "./subscriptionActivation";
 
 export const config = {
   api: {
@@ -102,52 +102,6 @@ function calculateFallbackExpiry(plan: string | null): string {
   return expiresAt.toISOString();
 }
 
-function getJwtRole(token: string): string {
-  try {
-    const [, payload] = token.split(".");
-    if (!payload) return "";
-    const normalized = payload.replace(/-/g, "+").replace(/_/g, "/");
-    const decoded = JSON.parse(Buffer.from(normalized, "base64").toString("utf8"));
-    return typeof decoded.role === "string" ? decoded.role : "";
-  } catch {
-    return "";
-  }
-}
-
-async function findUserIdByEmail(admin: any, email: string | null): Promise<string | null> {
-  if (!email) return null;
-  const { data } = await admin
-    .from("profiles")
-    .select("id")
-    .eq("email", email)
-    .maybeSingle();
-  return data?.id ?? null;
-}
-
-async function activatePremium(details: { uid: string; email: string | null; customerId: string | null; subscriptionId: string | null; premiumExpiresAt: string }) {
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
-  if (getJwtRole(serviceRoleKey) !== "service_role") {
-    throw new Error("SUPABASE_SERVICE_ROLE_KEY no es una clave service_role valida. Revisa las variables de entorno de Vercel.");
-  }
-
-  const admin = createClient(
-    process.env.SUPABASE_URL || "",
-    serviceRoleKey,
-  );
-
-  const { error } = await admin.rpc("activate_subscription_premium", {
-    _uid: details.uid,
-    _email: details.email,
-    _display_name: details.email ? details.email.split("@")[0] : null,
-    _provider: "stripe",
-    _customer_id: details.customerId,
-    _subscription_id: details.subscriptionId,
-    _premium_expires_at: details.premiumExpiresAt,
-  });
-
-  if (error) throw new Error(error.message);
-}
-
 export default async function handler(req: any, res: any) {
   if (req.method !== "POST") {
     res.status(405).send("Metodo no permitido");
@@ -168,7 +122,7 @@ export default async function handler(req: any, res: any) {
     }
 
     const event = JSON.parse(rawBody.toString("utf8"));
-    const admin = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
+    const activator = new SubscriptionActivator("stripe-webhook");
 
     if (event.type === "customer.subscription.deleted") {
       const subscription = event.data?.object || {};
@@ -177,11 +131,7 @@ export default async function handler(req: any, res: any) {
         res.status(200).json({ received: true, matched: false });
         return;
       }
-      const { error } = await admin.rpc("cancel_subscription_premium", {
-        _provider: "stripe",
-        _subscription_id: subscriptionId,
-      });
-      if (error) throw new Error(error.message);
+      await activator.cancelPremium("stripe", subscriptionId);
       res.status(200).json({ received: true, canceled: subscriptionId });
       return;
     }
@@ -192,7 +142,7 @@ export default async function handler(req: any, res: any) {
     }
 
     const details = event.type === "checkout.session.completed" ? getSessionUser(event) : getInvoiceUser(event);
-    const uid = details.uid || await findUserIdByEmail(admin, details.email);
+    const uid = details.uid || await activator.findUserIdByEmail(details.email);
 
     if (!uid) {
       res.status(200).json({ received: true, matched: false });
@@ -203,9 +153,10 @@ export default async function handler(req: any, res: any) {
       || await retrieveSubscriptionExpiresAt(details.subscriptionId)
       || calculateFallbackExpiry(details.plan === "yearly" ? "yearly" : "monthly");
 
-    await activatePremium({
+    await activator.activatePremium({
       uid,
       email: details.email,
+      provider: "stripe",
       customerId: details.customerId,
       subscriptionId: details.subscriptionId,
       premiumExpiresAt,

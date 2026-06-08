@@ -7,7 +7,6 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { useAuthStore } from "@/features/auth/authStore";
-import { subscriptionService } from "@/services/subscriptionService";
 import { stripeCheckoutService, type StripePlan } from "@/services/stripeCheckoutService";
 import { paypalCheckoutService, type PayPalPlan } from "@/services/paypalCheckoutService";
 import { PageHeader } from "@/components/PageHeader";
@@ -161,20 +160,23 @@ export default function PricingPage() {
 
   const handleApplyCoupon = async () => {
     if (!user) { navigate("/login"); return; }
-    if (!coupon.trim()) {
+    const couponCode = coupon.trim();
+    if (!couponCode) {
       toast.error("Introduce un código.");
       return;
     }
     setLoading("coupon");
     try {
-      await subscriptionService.applyCoupon(coupon);
-      await refreshProfile();
-      toast.success("Cupón aplicado correctamente. Tu cuenta Premium está activa.");
-      navigate("/", { replace: true });
+      const checkoutUrl = await stripeCheckoutService.createCheckoutUrl({
+        plan: "yearly",
+        userId: user.uid,
+        email: user.email,
+        couponCode,
+      });
+      window.location.href = checkoutUrl;
     } catch (e) {
-      toast.error((e as Error).message || "No se pudo aplicar el cupón.");
-    } finally {
       setLoading(null);
+      toast.error((e as Error).message || "No se pudo aplicar el cupón en Stripe.");
     }
   };
 

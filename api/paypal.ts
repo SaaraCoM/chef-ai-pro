@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
+import { SubscriptionActivator } from "./subscriptionActivation";
 
 export type PayPalPlan = "monthly" | "yearly";
 
@@ -46,18 +46,6 @@ export function calculatePremiumExpiry(plan: PayPalPlan): string {
     expiresAt.setMonth(expiresAt.getMonth() + 1);
   }
   return expiresAt.toISOString();
-}
-
-export function getJwtRole(token: string): string {
-  try {
-    const [, payload] = token.split(".");
-    if (!payload) return "";
-    const normalized = payload.replace(/-/g, "+").replace(/_/g, "/");
-    const decoded = JSON.parse(Buffer.from(normalized, "base64").toString("utf8"));
-    return typeof decoded.role === "string" ? decoded.role : "";
-  } catch {
-    return "";
-  }
 }
 
 export function getPayPalErrorMessage(data: any, fallback: string): string {
@@ -108,56 +96,25 @@ export async function activatePremium(details: {
   plan: PayPalPlan;
   paypalSubscriptionId: string;
 }) {
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
-  if (getJwtRole(serviceRoleKey) !== "service_role") {
-    throw new Error("SUPABASE_SERVICE_ROLE_KEY no es una clave service_role valida. Revisa las variables de entorno de Vercel.");
-  }
-
-  const admin = createClient(
-    process.env.SUPABASE_URL || "",
-    serviceRoleKey,
-  );
-
-  const { error } = await admin.rpc("activate_subscription_premium", {
-    _uid: details.uid,
-    _email: details.email,
-    _display_name: details.email ? details.email.split("@")[0] : null,
-    _provider: "paypal",
-    _customer_id: null,
-    _subscription_id: details.paypalSubscriptionId,
-    _premium_expires_at: calculatePremiumExpiry(details.plan),
+  const activator = new SubscriptionActivator("paypal");
+  await activator.activatePremium({
+    uid: details.uid,
+    email: details.email,
+    provider: "paypal",
+    customerId: null,
+    subscriptionId: details.paypalSubscriptionId,
+    premiumExpiresAt: calculatePremiumExpiry(details.plan),
   });
-
-  if (error) throw new Error(error.message);
 }
 
 export async function cancelPremiumByPayPalSubscription(paypalSubscriptionId: string) {
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
-  if (getJwtRole(serviceRoleKey) !== "service_role") {
-    throw new Error("SUPABASE_SERVICE_ROLE_KEY no es una clave service_role valida.");
-  }
-
-  const admin = createClient(process.env.SUPABASE_URL || "", serviceRoleKey);
-  const { error } = await admin.rpc("cancel_subscription_premium", {
-    _provider: "paypal",
-    _subscription_id: paypalSubscriptionId,
-  });
-
-  if (error) throw new Error(error.message);
+  const activator = new SubscriptionActivator("paypal");
+  await activator.cancelPremium("paypal", paypalSubscriptionId);
 }
 
 export async function findUserIdByPayPalSubscription(paypalSubscriptionId: string): Promise<string | null> {
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
-  if (getJwtRole(serviceRoleKey) !== "service_role") return null;
-
-  const admin = createClient(process.env.SUPABASE_URL || "", serviceRoleKey);
-  const { data } = await admin
-    .from("profiles")
-    .select("id")
-    .eq("paypal_subscription_id", paypalSubscriptionId)
-    .maybeSingle();
-
-  return data?.id ?? null;
+  const activator = new SubscriptionActivator("paypal");
+  return activator.findUserIdByPayPalSubscription(paypalSubscriptionId);
 }
 
 export default function handler(_req: any, res: any) {

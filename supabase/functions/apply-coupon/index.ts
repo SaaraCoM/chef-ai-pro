@@ -39,6 +39,7 @@ Deno.serve(async (req) => {
       .split(",")
       .map((c) => c.trim().toUpperCase())
       .filter(Boolean);
+
     if (!allowed.includes(code)) {
       return new Response(JSON.stringify({ error: "Cupón no válido" }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -49,14 +50,40 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
-    const { data: profile, error: updateErr } = await admin
+
+    const { error: rpcErr } = await admin.rpc("activate_subscription_premium", {
+      _uid: u.user.id,
+      _email: u.user.email ?? null,
+      _display_name: u.user.email ? u.user.email.split("@")[0] : null,
+      _provider: "coupon",
+      _customer_id: null,
+      _subscription_id: null,
+      _premium_expires_at: null,
+    });
+    if (rpcErr) {
+      console.warn("apply-coupon rpc error, intentando UPDATE directo", rpcErr);
+    }
+
+    let { data: profile, error: updateErr } = await admin
       .from("profiles")
-      .update({ plan: "premium", subscription_status: "active", premium_expires_at: null })
-      .eq("id", u.user.id)
       .select("id, plan, subscription_status, premium_expires_at")
+      .eq("id", u.user.id)
       .maybeSingle();
+
+    if (profile?.plan !== "premium" || profile?.subscription_status !== "active") {
+      const directUpdate = await admin
+        .from("profiles")
+        .update({ plan: "premium", subscription_status: "active", premium_expires_at: null })
+        .eq("id", u.user.id)
+        .select("id, plan, subscription_status, premium_expires_at")
+        .maybeSingle();
+
+      profile = directUpdate.data;
+      updateErr = directUpdate.error;
+    }
+
     if (updateErr || !profile || profile.plan !== "premium" || profile.subscription_status !== "active") {
-      console.error("apply-coupon update error", updateErr);
+      console.error("apply-coupon update error", updateErr ?? rpcErr);
       return new Response(JSON.stringify({ error: "No se pudo activar Premium" }), {
         status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });

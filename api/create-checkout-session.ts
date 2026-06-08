@@ -39,6 +39,35 @@ function readBody(req: any): Record<string, unknown> {
   return req.body;
 }
 
+function normalizeCouponCode(value: unknown): string {
+  return typeof value === "string" ? value.trim().toUpperCase() : "";
+}
+
+async function retrievePromotionCodeId(code: string): Promise<string> {
+  const params = new URLSearchParams();
+  params.set("code", code);
+  params.set("active", "true");
+  params.set("limit", "1");
+
+  const response = await fetch(`https://api.stripe.com/v1/promotion_codes?${params.toString()}`, {
+    headers: {
+      Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}`,
+    },
+  });
+
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data?.error?.message || "No se pudo validar el cupon en Stripe.");
+  }
+
+  const promotionCode = Array.isArray(data?.data) ? data.data[0] : null;
+  if (!promotionCode?.id) {
+    throw new Error("Cupon no valido en Stripe. Crea un Promotion Code activo con ese codigo.");
+  }
+
+  return promotionCode.id;
+}
+
 async function createCheckoutSession(params: URLSearchParams) {
   const response = await fetch("https://api.stripe.com/v1/checkout/sessions", {
     method: "POST",
@@ -73,6 +102,7 @@ export default async function handler(req: any, res: any) {
     const plan = typeof body.plan === "string" ? body.plan : "";
     const userId = typeof body.userId === "string" ? body.userId : "";
     const email = typeof body.email === "string" ? body.email : "";
+    const couponCode = normalizeCouponCode(body.couponCode);
     const priceId = PRICE_BY_PLAN[plan];
 
     if (!userId) {
@@ -92,6 +122,9 @@ export default async function handler(req: any, res: any) {
     params.set("success_url", `${baseUrl}/pricing?checkout=success&session_id={CHECKOUT_SESSION_ID}`);
     params.set("cancel_url", `${baseUrl}/pricing?checkout=cancelled`);
     params.set("client_reference_id", userId);
+    if (!couponCode) {
+      params.set("allow_promotion_codes", "true");
+    }
     params.set("metadata[user_id]", userId);
     params.set("metadata[plan]", plan);
     params.set("subscription_data[metadata][user_id]", userId);
@@ -100,6 +133,11 @@ export default async function handler(req: any, res: any) {
       params.set("customer_email", email);
       params.set("metadata[email]", email);
       params.set("subscription_data[metadata][email]", email);
+    }
+    if (couponCode) {
+      params.set("metadata[coupon_code]", couponCode);
+      params.set("subscription_data[metadata][coupon_code]", couponCode);
+      params.set("discounts[0][promotion_code]", await retrievePromotionCodeId(couponCode));
     }
 
     const session = await createCheckoutSession(params);

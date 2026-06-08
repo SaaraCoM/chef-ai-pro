@@ -74,23 +74,31 @@ async function activatePremium(details: {
   if (details.customerId) update.stripe_customer_id = details.customerId;
   if (details.subscriptionId) update.stripe_subscription_id = details.subscriptionId;
 
-  const { error } = await admin
+  const { data, error } = await admin
     .from("profiles")
     .update(update)
-    .eq("id", details.uid);
+    .eq("id", details.uid)
+    .select("id, plan, subscription_status, premium_expires_at")
+    .maybeSingle();
 
-  if (!error) return;
+  if (!error && data?.plan === "premium" && data?.subscription_status === "active") return;
+  if (!error) throw new Error("No se pudo confirmar la activacion Premium en Supabase.");
   if (!String(error.message).includes("premium_expires_at")) {
     throw new Error(error.message);
   }
 
   const { premium_expires_at, ...legacyUpdate } = update;
-  const { error: legacyError } = await admin
+  const { data: legacyData, error: legacyError } = await admin
     .from("profiles")
     .update(legacyUpdate)
-    .eq("id", details.uid);
+    .eq("id", details.uid)
+    .select("id, plan, subscription_status")
+    .maybeSingle();
 
   if (legacyError) throw new Error(legacyError.message);
+  if (legacyData?.plan !== "premium" || legacyData?.subscription_status !== "active") {
+    throw new Error("No se pudo confirmar la activacion Premium en Supabase.");
+  }
 }
 
 export default async function handler(req: any, res: any) {

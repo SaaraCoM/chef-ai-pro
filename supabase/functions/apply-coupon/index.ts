@@ -49,11 +49,13 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
-    const { error: updateErr } = await admin
+    const { data: profile, error: updateErr } = await admin
       .from("profiles")
-      .update({ plan: "premium", subscription_status: "active" })
-      .eq("id", u.user.id);
-    if (updateErr) {
+      .update({ plan: "premium", subscription_status: "active", premium_expires_at: null })
+      .eq("id", u.user.id)
+      .select("id, plan, subscription_status, premium_expires_at")
+      .maybeSingle();
+    if (updateErr || !profile || profile.plan !== "premium" || profile.subscription_status !== "active") {
       console.error("apply-coupon update error", updateErr);
       return new Response(JSON.stringify({ error: "No se pudo activar Premium" }), {
         status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },

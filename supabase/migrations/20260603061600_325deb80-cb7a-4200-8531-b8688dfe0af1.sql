@@ -1,3 +1,14 @@
+CREATE TABLE IF NOT EXISTS public.recipe_cache (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  created_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+  prompt_hash text NOT NULL,
+  title text NOT NULL DEFAULT '',
+  data jsonb NOT NULL,
+  hits integer NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
 -- Recipe cache scoped per user
 ALTER TABLE public.recipe_cache
   ADD COLUMN IF NOT EXISTS user_id uuid;

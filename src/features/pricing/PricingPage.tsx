@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Check, Crown, Loader2, Sparkles, Tag, CreditCard } from "lucide-react";
+import { Check, Crown, Loader2, Sparkles, Tag, CreditCard, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { useAuthStore } from "@/features/auth/authStore";
 import { subscriptionService } from "@/services/subscriptionService";
 import { stripeCheckoutService, type StripePlan } from "@/services/stripeCheckoutService";
+import { paypalCheckoutService, type PayPalPlan } from "@/services/paypalCheckoutService";
 import { PageHeader } from "@/components/PageHeader";
 import { cn } from "@/lib/utils";
 import { Seo } from "@/components/Seo";
@@ -30,7 +31,7 @@ export default function PricingPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { user, profile, isPremium, refreshProfile } = useAuthStore();
   const [coupon, setCoupon] = useState("");
-  const [loading, setLoading] = useState<"coupon" | "verifying" | StripePlan | null>(null);
+  const [loading, setLoading] = useState<"coupon" | "verifying" | StripePlan | `paypal-${PayPalPlan}` | null>(null);
 
   const monthlyPrice = useMemo(() => "1 €", []);
   const yearlyPrice = useMemo(() => "10 €", []);
@@ -38,10 +39,53 @@ export default function PricingPage() {
   useEffect(() => {
     const checkout = searchParams.get("checkout");
     const sessionId = searchParams.get("session_id");
+    const paypal = searchParams.get("paypal");
+    const paypalOrderId = searchParams.get("token") || searchParams.get("order_id");
+    const paypalPlan = searchParams.get("plan") === "yearly" ? "yearly" : "monthly";
     if (checkout === "cancelled") {
       toast.info("Pago cancelado.");
       setSearchParams({}, { replace: true });
       return;
+    }
+    if (paypal === "cancelled") {
+      toast.info("Pago cancelado.");
+      setSearchParams({}, { replace: true });
+      return;
+    }
+    if (paypal === "success" && paypalOrderId && user) {
+      let cancelled = false;
+
+      const capturePayPal = async () => {
+        setLoading("verifying");
+        try {
+          const captured = await paypalCheckoutService.captureOrder(paypalOrderId, user.uid, paypalPlan);
+          await refreshProfile();
+          if (captured || useAuthStore.getState().isPremium) {
+            if (!cancelled) {
+              toast.success("Pago verificado. Tu cuenta Premium esta activa.");
+              setSearchParams({}, { replace: true });
+              navigate("/", { replace: true });
+            }
+            return;
+          }
+          if (!cancelled) {
+            toast.warning("El pago se ha recibido, pero Premium aun se esta activando. Recarga en unos segundos.");
+            setSearchParams({}, { replace: true });
+          }
+        } catch (error) {
+          if (!cancelled) {
+            toast.error((error as Error).message || "No se pudo verificar el pago con PayPal.");
+          }
+        } finally {
+          if (!cancelled) setLoading(null);
+        }
+      };
+
+      capturePayPal();
+
+      return () => {
+        cancelled = true;
+      };
     }
     if (checkout !== "success" || !sessionId || !user) return;
 
@@ -95,6 +139,22 @@ export default function PricingPage() {
       window.location.href = checkoutUrl;
     } catch (error) {
       toast.error((error as Error).message || "No se pudo iniciar el pago.");
+      setLoading(null);
+    }
+  };
+
+  const handlePayPal = async (plan: PayPalPlan) => {
+    if (!user) { navigate("/login"); return; }
+    setLoading(`paypal-${plan}`);
+    try {
+      const checkoutUrl = await paypalCheckoutService.createCheckoutUrl({
+        plan,
+        userId: user.uid,
+        email: user.email,
+      });
+      window.location.href = checkoutUrl;
+    } catch (error) {
+      toast.error((error as Error).message || "No se pudo iniciar el pago con PayPal.");
       setLoading(null);
     }
   };
@@ -156,7 +216,9 @@ export default function PricingPage() {
           price={monthlyPrice}
           period="/mes"
           onStripe={() => handleStripe("monthly")}
+          onPayPal={() => handlePayPal("monthly")}
           loading={loading === "monthly"}
+          paypalLoading={loading === "paypal-monthly"}
         />
         <PlanCard
           title="Premium Anual"
@@ -166,7 +228,9 @@ export default function PricingPage() {
           ribbon="Mejor oferta"
           originalPrice="12 €"
           onStripe={() => handleStripe("yearly")}
+          onPayPal={() => handlePayPal("yearly")}
           loading={loading === "yearly"}
+          paypalLoading={loading === "paypal-yearly"}
         />
       </div>
 
@@ -206,16 +270,18 @@ export default function PricingPage() {
 }
 
 function PlanCard({
-  title, price, period, onStripe, highlighted, ribbon, originalPrice, loading,
+  title, price, period, onStripe, onPayPal, highlighted, ribbon, originalPrice, loading, paypalLoading,
 }: {
   title: string;
   price: string;
   period: string;
   onStripe: () => void;
+  onPayPal: () => void;
   highlighted?: boolean;
   ribbon?: string;
   originalPrice?: string;
   loading?: boolean;
+  paypalLoading?: boolean;
 }) {
   return (
     <Card className={cn(
@@ -244,10 +310,18 @@ function PlanCard({
       </ul>
       <Button
         onClick={onStripe}
-        disabled={loading}
+        disabled={loading || paypalLoading}
         className="mt-6 w-full gradient-primary text-primary-foreground shadow-elegant"
       >
         {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CreditCard className="mr-2 h-4 w-4" />} Pagar con tarjeta
+      </Button>
+      <Button
+        onClick={onPayPal}
+        disabled={loading || paypalLoading}
+        variant="outline"
+        className="mt-3 w-full"
+      >
+        {paypalLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Wallet className="mr-2 h-4 w-4" />} Pagar con PayPal
       </Button>
       <p className="mt-2 text-center text-xs text-muted-foreground">
         Premium activado al instante

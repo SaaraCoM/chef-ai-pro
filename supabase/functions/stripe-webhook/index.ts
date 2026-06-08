@@ -1,6 +1,16 @@
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import Stripe from "npm:stripe@16.12.0";
 
+function calculatePremiumExpiry(plan: string | null): string {
+  const expiresAt = new Date();
+  if (plan === "yearly") {
+    expiresAt.setFullYear(expiresAt.getFullYear() + 1);
+  } else {
+    expiresAt.setMonth(expiresAt.getMonth() + 1);
+  }
+  return expiresAt.toISOString();
+}
+
 /**
  * Stripe webhook: receives checkout.session.completed / invoice.paid events
  * from the Payment Links and activates Premium for the user identified by
@@ -46,14 +56,17 @@ Deno.serve(async (req) => {
   try {
     let uid: string | null = null;
     let email: string | null = null;
+    let plan: string | null = null;
 
     if (event.type === "checkout.session.completed") {
       const session = event.data.object as Stripe.Checkout.Session;
       uid = session.client_reference_id ?? null;
       email = session.customer_details?.email ?? session.customer_email ?? null;
+      plan = session.metadata?.plan ?? null;
     } else if (event.type === "invoice.paid") {
       const invoice = event.data.object as Stripe.Invoice;
       email = invoice.customer_email ?? null;
+      plan = invoice.subscription_details?.metadata?.plan ?? invoice.metadata?.plan ?? null;
     } else {
       return new Response(JSON.stringify({ received: true, ignored: event.type }), {
         status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -82,11 +95,17 @@ Deno.serve(async (req) => {
       });
     }
 
-    const { error } = await admin
+    const { data: profile, error } = await admin
       .from("profiles")
-      .update({ plan: "premium", subscription_status: "active" })
-      .eq("id", uid);
-    if (error) {
+      .update({
+        plan: "premium",
+        subscription_status: "active",
+        premium_expires_at: calculatePremiumExpiry(plan === "yearly" ? "yearly" : "monthly"),
+      })
+      .eq("id", uid)
+      .select("id, plan, subscription_status")
+      .maybeSingle();
+    if (error || !profile || profile.plan !== "premium" || profile.subscription_status !== "active") {
       console.error("stripe-webhook: profile update error", error);
       return new Response("DB error", { status: 500 });
     }

@@ -215,6 +215,98 @@ export type Database = {
         }
         Relationships: []
       }
+      shopping_list_items: {
+        Row: {
+          category: string
+          checked: boolean
+          created_at: string
+          id: string
+          metadata: Json
+          name: string
+          quantity: number | null
+          shopping_list_id: string
+          source_recipe_id: string | null
+          source_recipe_title: string | null
+          unit: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          category?: string
+          checked?: boolean
+          created_at?: string
+          id?: string
+          metadata?: Json
+          name: string
+          quantity?: number | null
+          shopping_list_id: string
+          source_recipe_id?: string | null
+          source_recipe_title?: string | null
+          unit?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          category?: string
+          checked?: boolean
+          created_at?: string
+          id?: string
+          metadata?: Json
+          name?: string
+          quantity?: number | null
+          shopping_list_id?: string
+          source_recipe_id?: string | null
+          source_recipe_title?: string | null
+          unit?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shopping_list_items_shopping_list_id_fkey"
+            columns: ["shopping_list_id"]
+            isOneToOne: false
+            referencedRelation: "shopping_lists"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      shopping_lists: {
+        Row: {
+          created_at: string
+          id: string
+          source: string
+          source_id: string | null
+          title: string
+          updated_at: string
+          user_id: string
+          week_end: string | null
+          week_start: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          source?: string
+          source_id?: string | null
+          title: string
+          updated_at?: string
+          user_id: string
+          week_end?: string | null
+          week_start?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          source?: string
+          source_id?: string | null
+          title?: string
+          updated_at?: string
+          user_id?: string
+          week_end?: string | null
+          week_start?: string | null
+        }
+        Relationships: []
+      }
       usage_limits: {
         Row: {
           created_at: string

@@ -1,3 +1,5 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -52,7 +54,11 @@ class EnvReader {
   }
 
   getSupabaseAuthKey(): string {
-    const value = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? "";
+    const value = Deno.env.get("SUPABASE_ANON_KEY")
+      ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY")
+      ?? Deno.env.get("VITE_SUPABASE_ANON_KEY")
+      ?? Deno.env.get("VITE_SUPABASE_PUBLISHABLE_KEY")
+      ?? "";
     if (!value) throw new HttpError("Error interno del servidor", 500, "Missing SUPABASE_ANON_KEY");
     return value;
   }
@@ -250,7 +256,7 @@ class JsonExtractor {
 class RecipeJsonValidator {
   validate(recipe: unknown): JsonRecord {
     if (!this.isObject(recipe)) throw new HttpError("JSON invalido o incompleto devuelto por IA", 422, "recipe must be object");
-    const value = recipe as JsonRecord;
+    const value = this.withDefaults(recipe as JsonRecord);
 
     this.assertStringArray(value.assumptions, "assumptions");
     this.assertNumber(value.baseServings, "baseServings");
@@ -266,6 +272,64 @@ class RecipeJsonValidator {
     this.validateSteps(value.steps);
     this.validateSummary(value.summary);
     this.validateTools(value.tools);
+
+    return value;
+  }
+
+  private withDefaults(value: JsonRecord): JsonRecord {
+    if (!Array.isArray(value.assumptions)) value.assumptions = [];
+    if (typeof value.id !== "string" || !value.id.trim()) value.id = crypto.randomUUID();
+    if (typeof value.imageUrl !== "string") value.imageUrl = "";
+    if (typeof value.kcal !== "number" || !Number.isFinite(value.kcal)) value.kcal = 0;
+    if (typeof value.servings !== "number" || !Number.isFinite(value.servings) || value.servings <= 0) value.servings = 8;
+    if (typeof value.baseServings !== "number" || !Number.isFinite(value.baseServings) || value.baseServings <= 0) {
+      value.baseServings = value.servings;
+    }
+    if (typeof value.title !== "string") value.title = "Receta generada";
+    if (!Array.isArray(value.variations)) value.variations = [];
+    if (!Array.isArray(value.tools)) value.tools = [];
+
+    if (!this.isObject(value.summary)) value.summary = {};
+    const summary = value.summary as JsonRecord;
+    if (typeof summary.difficulty !== "string") summary.difficulty = "Media";
+    if (typeof summary.estimatedTimeMinutes !== "number" || !Number.isFinite(summary.estimatedTimeMinutes)) {
+      summary.estimatedTimeMinutes = 0;
+    }
+    if (typeof summary.whatItIs !== "string") summary.whatItIs = "";
+
+    if (!this.isObject(value.keyPoints)) value.keyPoints = {};
+    const keyPoints = value.keyPoints as JsonRecord;
+    if (!Array.isArray(keyPoints.commonMistakes)) keyPoints.commonMistakes = [];
+    if (!Array.isArray(keyPoints.criticalTechniques)) keyPoints.criticalTechniques = [];
+    if (!Array.isArray(keyPoints.howToKnowItIsDone)) keyPoints.howToKnowItIsDone = [];
+
+    if (Array.isArray(value.ingredients)) {
+      for (const item of value.ingredients) {
+        if (!this.isObject(item)) continue;
+        if (typeof item.quantity !== "number" || !Number.isFinite(item.quantity)) item.quantity = 0;
+        if (typeof item.baseQuantity !== "number" || !Number.isFinite(item.baseQuantity)) item.baseQuantity = item.quantity;
+        if (typeof item.name !== "string") item.name = "";
+        if (typeof item.unit !== "string") item.unit = "";
+        if (!Array.isArray(item.substitutions)) item.substitutions = [];
+      }
+    }
+
+    if (Array.isArray(value.steps)) {
+      for (const item of value.steps) {
+        if (!this.isObject(item)) continue;
+        if (!Array.isArray(item.stepIngredients)) item.stepIngredients = [];
+        if (typeof item.text !== "string") item.text = "";
+        if (typeof item.timeMinutes !== "number" || !Number.isFinite(item.timeMinutes)) item.timeMinutes = 0;
+        if (typeof item.timerSeconds !== "number" || !Number.isFinite(item.timerSeconds)) item.timerSeconds = 0;
+        if (typeof item.visualCue !== "string") item.visualCue = "";
+      }
+    }
+
+    for (const item of value.tools as unknown[]) {
+      if (!this.isObject(item)) continue;
+      if (typeof item.alternative !== "string") item.alternative = "";
+      if (typeof item.name !== "string") item.name = "";
+    }
 
     return value;
   }
@@ -439,12 +503,9 @@ class GeminiProvider {
 }
 
 class SupabaseGateway {
-  private createClientPromise?: Promise<typeof import("npm:@supabase/supabase-js@2")>;
-
   constructor(private readonly env: EnvReader) {}
 
   async createUserClient(authHeader: string) {
-    const { createClient } = await this.loadClient();
     return createClient(
       this.env.getSupabaseUrl(),
       this.env.getSupabaseAuthKey(),
@@ -453,15 +514,7 @@ class SupabaseGateway {
   }
 
   async createAdminClient() {
-    const { createClient } = await this.loadClient();
     return createClient(this.env.getSupabaseUrl(), this.env.getServiceRoleKey());
-  }
-
-  private loadClient() {
-    if (!this.createClientPromise) {
-      this.createClientPromise = import("npm:@supabase/supabase-js@2");
-    }
-    return this.createClientPromise;
   }
 }
 

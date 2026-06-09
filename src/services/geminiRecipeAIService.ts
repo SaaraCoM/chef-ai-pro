@@ -136,14 +136,29 @@ class GeminiRecipeAIService {
       recipe = await this.generateWithVercelApi(req, sessionData.session.access_token);
     }
 
-    return this.attachReferenceImage(this.withoutPersistenceId(recipe));
+    return this.attachReferenceImage(this.withoutPersistenceId(this.withValidImageUrl(recipe)));
   }
 
   private async attachReferenceImage(recipe: Recipe): Promise<Recipe> {
-    if (recipe.imageUrl?.trim()) return recipe;
+    if (this.isRenderableImageUrl(recipe.imageUrl)) return recipe;
     const imageUrl = await recipeImageService.forRecipe(recipe);
     if (!imageUrl) return recipe;
     return { ...recipe, imageUrl };
+  }
+
+  private withValidImageUrl(recipe: Recipe): Recipe {
+    if (!recipe.imageUrl || this.isRenderableImageUrl(recipe.imageUrl)) return recipe;
+    return { ...recipe, imageUrl: undefined };
+  }
+
+  private isRenderableImageUrl(value: string | undefined): boolean {
+    if (!value) return false;
+    const clean = value.trim();
+    return clean.startsWith("http://")
+      || clean.startsWith("https://")
+      || clean.startsWith("data:image/")
+      || clean.startsWith("blob:")
+      || clean.startsWith("/");
   }
 
   private withoutPersistenceId(recipe: Recipe): Recipe {

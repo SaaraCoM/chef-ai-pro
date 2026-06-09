@@ -39,11 +39,16 @@ export default function RecipeViewPage() {
   const [premiumOpen, setPremiumOpen] = useState(false);
   const [genImg, setGenImg] = useState(false);
   const [genFull, setGenFull] = useState(false);
+  const [imageLoadFailed, setImageLoadFailed] = useState(false);
 
   const invalidateSavedRecipes = () => {
     if (!user) return;
     queryClient.invalidateQueries({ queryKey: ["recipes", user.uid] });
   };
+
+  useEffect(() => {
+    setImageLoadFailed(false);
+  }, [recipe?.imageUrl]);
 
   useEffect(() => {
     if (id && user && (!recipe || recipe.id !== id)) {
@@ -140,7 +145,7 @@ export default function RecipeViewPage() {
   };
 
   const handleGenerateImage = async () => {
-    if (!recipe || recipe.imageUrl || genImg) return;
+    if (!recipe || (recipe.imageUrl && !imageLoadFailed) || genImg) return;
     setGenImg(true);
     try {
       const url = await recipeImageService.forRecipe(recipe);
@@ -197,8 +202,13 @@ export default function RecipeViewPage() {
 
       {/* Hero image of the plated dish */}
       <div className="relative overflow-hidden rounded-3xl border border-border bg-card shadow-elegant">
-        {recipe.imageUrl ? (
-          <img src={recipe.imageUrl} alt={recipe.title} className="h-48 w-full object-cover sm:h-80 animate-fade-in" />
+        {recipe.imageUrl && !imageLoadFailed ? (
+          <img
+            src={recipe.imageUrl}
+            alt={recipe.title}
+            className="h-48 w-full object-cover sm:h-80 animate-fade-in"
+            onError={() => setImageLoadFailed(true)}
+          />
         ) : (
           <div className="flex h-48 w-full items-center justify-center bg-gradient-to-br from-primary/5 via-accent/5 to-primary/10 sm:h-80">
             <div className="flex flex-col items-center gap-3 text-muted-foreground">

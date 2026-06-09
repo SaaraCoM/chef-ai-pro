@@ -1,3 +1,4 @@
+import { env, isConfigured } from "@/core/env";
 import { AppError } from "@/core/errors";
 import { supabase } from "@/integrations/supabase/client";
 import { recipeSchema, type Recipe } from "@/models/recipe";
@@ -39,12 +40,20 @@ function normalizeRecipe(candidate: Recipe, req: RecipeRequest): Recipe {
 
 class GeminiRecipeAIService {
   async generateRecipe(req: RecipeRequest): Promise<Recipe> {
+    if (!isConfigured) {
+      throw new AppError(
+        "Supabase no esta configurado. Revisa VITE_SUPABASE_URL y VITE_SUPABASE_PUBLISHABLE_KEY o VITE_SUPABASE_ANON_KEY en Vercel.",
+        "ai/supabase-config",
+        { hasUrl: !!env.supabaseUrl, hasAnonKey: !!env.supabaseAnonKey },
+      );
+    }
+
     const { data, error } = await withTimeout(
       supabase.functions.invoke("generate-recipe", { body: req }),
       GENERATION_TIMEOUT_MS,
     );
     if (error) {
-      throw new AppError(error.message || "Error al generar la receta", "ai/request", error);
+      throw this.toGenerationError(error);
     }
     if (data?.error) {
       throw new AppError(data.error, "ai/backend", data);
@@ -54,6 +63,20 @@ class GeminiRecipeAIService {
     }
 
     return normalizeRecipe(data.recipe as Recipe, req);
+  }
+
+  private toGenerationError(error: unknown): AppError {
+    const message = error instanceof Error ? error.message : String(error);
+    const normalized = message.toLowerCase();
+    if (normalized.includes("failed to send a request to the edge function")) {
+      return new AppError(
+        "No se pudo contactar con la Edge Function generate-recipe. Revisa que este desplegada en Supabase y que Vercel tenga VITE_SUPABASE_URL y la clave publica correctas.",
+        "ai/edge-unreachable",
+        error,
+      );
+    }
+
+    return new AppError(message || "Error al generar la receta", "ai/request", error);
   }
 }
 

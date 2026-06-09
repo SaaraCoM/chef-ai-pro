@@ -149,7 +149,7 @@ class GeminiRecipeAIService {
       recipe = await this.generateWithEdgeFunction(req, accessToken);
     } catch (error) {
       if (!this.shouldUseVercelFallback(error)) throw error;
-      recipe = await this.generateWithVercelApi(req, accessToken);
+      recipe = await this.generateWithVercelApi(req, accessToken, this.shouldForceAiGateway(error));
     }
 
     return this.attachReferenceImage(this.withoutPersistenceId(this.withValidImageUrl(recipe)));
@@ -249,7 +249,7 @@ class GeminiRecipeAIService {
     };
   }
 
-  private async generateWithVercelApi(req: RecipeRequest, accessToken: string): Promise<Recipe> {
+  private async generateWithVercelApi(req: RecipeRequest, accessToken: string, forceAiGateway = false): Promise<Recipe> {
     const response = await withTimeout(
       fetch("/api/generate-recipe", {
         method: "POST",
@@ -257,7 +257,10 @@ class GeminiRecipeAIService {
           "Authorization": `Bearer ${accessToken}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(req),
+        body: JSON.stringify({
+          ...req,
+          aiProvider: forceAiGateway ? "ai_gateway" : "auto",
+        }),
       }),
       GENERATION_TIMEOUT_MS,
     );
@@ -281,8 +284,15 @@ class GeminiRecipeAIService {
     const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
     return code === "ai/edge-unreachable"
       || code === "ai/edge-server"
+      || code === "ai/provider-unavailable"
+      || code === "ai/model-json"
       || message.includes("failed to send a request to the edge function")
       || message.includes("function not found");
+  }
+
+  private shouldForceAiGateway(error: unknown): boolean {
+    const code = error instanceof AppError ? error.code ?? "" : "";
+    return code === "ai/provider-unavailable" || code === "ai/model-json";
   }
 
   private async readResponseBody(response: Response | undefined): Promise<unknown> {

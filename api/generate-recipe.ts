@@ -1,3 +1,4 @@
+import { generateText } from "ai";
 import { createClient } from "@supabase/supabase-js";
 import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "./supabaseEnv.js";
 
@@ -12,6 +13,7 @@ interface RecipeRequestBody {
   dietaryRestrictions?: string[];
   availableIngredients?: string[];
   mode?: RecipeMode;
+  aiProvider?: "auto" | "ai_gateway";
 }
 
 class RecipeResponseSchema {
@@ -745,6 +747,95 @@ class GeminiRecipeProvider {
   }
 }
 
+class AiGatewayRecipeProvider {
+  private readonly canonicalizer = new RecipeJsonCanonicalizer();
+
+  constructor(private readonly promptBuilder: RecipePromptBuilder) {}
+
+  async generate(req: RecipeRequestBody): Promise<unknown> {
+    this.warnIfLocalGatewayEnvIsMissing();
+    const model = this.getModel();
+    const { text } = await generateText({
+      model,
+      system: this.promptBuilder.getSystemPrompt(),
+      prompt: `${this.promptBuilder.buildUserPrompt(req)}
+
+FALLBACK AI GATEWAY: genera el mismo JSON exacto, completo y parseable. No uses Markdown, no expliques nada y no añadas campos fuera del esquema.`,
+      temperature: 0.2,
+      maxOutputTokens: 6144,
+      maxRetries: 1,
+      timeout: 30000,
+    });
+
+    return this.canonicalizer.normalize(this.parseRecipeJson(text), req);
+  }
+
+  private getModel(): string {
+    return process.env.AI_GATEWAY_MODEL || "openai/gpt-5.5";
+  }
+
+  private warnIfLocalGatewayEnvIsMissing(): void {
+    if (process.env.VERCEL || process.env.VERCEL_OIDC_TOKEN || process.env.AI_GATEWAY_API_KEY) return;
+    console.warn("AI Gateway fallback may need VERCEL_OIDC_TOKEN. Run `vc env pull .env.local` for local tests.");
+  }
+
+  private extractJson(text: string): string {
+    const clean = text.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/i, "").trim();
+    const start = clean.indexOf("{");
+    if (start === -1) return clean;
+
+    let depth = 0;
+    let inString = false;
+    let escaped = false;
+    for (let index = start; index < clean.length; index += 1) {
+      const char = clean[index];
+      if (escaped) {
+        escaped = false;
+        continue;
+      }
+      if (char === "\\") {
+        escaped = inString;
+        continue;
+      }
+      if (char === "\"") {
+        inString = !inString;
+        continue;
+      }
+      if (inString) continue;
+      if (char === "{") depth += 1;
+      if (char === "}") depth -= 1;
+      if (depth === 0) return clean.slice(start, index + 1);
+    }
+
+    return clean.slice(start);
+  }
+
+  private parseRecipeJson(content: string): unknown {
+    const json = this.extractJson(content);
+    try {
+      return JSON.parse(json);
+    } catch (error) {
+      const repaired = this.repairCommonJsonIssues(json);
+      try {
+        return JSON.parse(repaired);
+      } catch {
+        console.error("Bad JSON from AI Gateway", {
+          error: error instanceof Error ? error.message : error,
+          preview: json.slice(0, 1200),
+        });
+        throw new Error("AI Gateway devolvio un JSON invalido.");
+      }
+    }
+  }
+
+  private repairCommonJsonIssues(json: string): string {
+    return json
+      .replace(/,\s*([}\]])/g, "$1")
+      .replace(/[\u201C\u201D]/g, "\"")
+      .replace(/[\u2018\u2019]/g, "'");
+  }
+}
+
 class CacheKeyBuilder {
   normalize(body: RecipeRequestBody): JsonRecord {
     return {
@@ -835,9 +926,11 @@ class RecipeCache {
 }
 
 class GenerateRecipeHandler {
+  private readonly promptBuilder = new RecipePromptBuilder();
   private readonly reader = new RecipeRequestReader();
   private readonly guard = new SupabaseRecipeGuard();
-  private readonly provider = new GeminiRecipeProvider(new RecipePromptBuilder());
+  private readonly provider = new GeminiRecipeProvider(this.promptBuilder);
+  private readonly aiGatewayProvider = new AiGatewayRecipeProvider(this.promptBuilder);
   private readonly cache = new RecipeCache();
 
   async handle(req: any, res: any): Promise<void> {
@@ -860,7 +953,7 @@ class GenerateRecipeHandler {
         return;
       }
 
-      const recipe = await this.provider.generate(body);
+      const recipe = await this.generateWithProviderFallback(body);
       await this.cache.set(user.id, cached.key, recipe);
       if (!access.isPremium) await this.guard.incrementUsage(user.id, access.today, mode);
 
@@ -869,6 +962,46 @@ class GenerateRecipeHandler {
       const status = this.statusFor(error);
       res.status(status).json({ error: error instanceof Error ? error.message : "Error interno del servidor" });
     }
+  }
+
+  private async generateWithProviderFallback(body: RecipeRequestBody): Promise<unknown> {
+    if (body.aiProvider === "ai_gateway") {
+      return this.aiGatewayProvider.generate(body);
+    }
+
+    try {
+      return await this.provider.generate(body);
+    } catch (geminiError) {
+      if (!this.shouldUseAiGatewayFallback(geminiError)) throw geminiError;
+
+      console.error("Gemini failed; using AI Gateway fallback", {
+        error: geminiError instanceof Error ? geminiError.message : geminiError,
+      });
+
+      try {
+        return await this.aiGatewayProvider.generate(body);
+      } catch (gatewayError) {
+        console.error("AI Gateway fallback failed", {
+          error: gatewayError instanceof Error ? gatewayError.message : gatewayError,
+        });
+        const geminiMessage = geminiError instanceof Error ? geminiError.message : "Gemini fallo";
+        const gatewayMessage = gatewayError instanceof Error ? gatewayError.message : "AI Gateway fallo";
+        throw new Error(`${geminiMessage} Fallback AI Gateway tambien fallo: ${gatewayMessage}`);
+      }
+    }
+  }
+
+  private shouldUseAiGatewayFallback(error: unknown): boolean {
+    const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+    return message.includes("gemini")
+      || message.includes("provider")
+      || message.includes("proveedor")
+      || message.includes("saturado")
+      || message.includes("demasiadas solicitudes")
+      || message.includes("json invalido")
+      || message.includes("tardando demasiado")
+      || message.includes("falta gemini_api_key")
+      || message.includes("no se pudo contactar");
   }
 
   private assertConfigured(): void {
@@ -897,6 +1030,7 @@ class GenerateRecipeHandler {
     if (message.includes("tardando demasiado")) return 503;
     if (message.includes("no se pudo contactar con gemini")) return 503;
     if (message.includes("json invalido")) return 502;
+    if (message.includes("ai gateway")) return 502;
     if (message.includes("proveedor de ia")) return 502;
     if (message.includes("premium")) return 403;
     if (message.includes("indica al menos")) return 400;

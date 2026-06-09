@@ -136,7 +136,7 @@ class GeminiRecipeAIService {
       recipe = await this.generateWithVercelApi(req, sessionData.session.access_token);
     }
 
-    return this.attachReferenceImage(recipe);
+    return this.attachReferenceImage(this.withoutPersistenceId(recipe));
   }
 
   private async attachReferenceImage(recipe: Recipe): Promise<Recipe> {
@@ -144,6 +144,11 @@ class GeminiRecipeAIService {
     const imageUrl = await recipeImageService.forRecipe(recipe);
     if (!imageUrl) return recipe;
     return { ...recipe, imageUrl };
+  }
+
+  private withoutPersistenceId(recipe: Recipe): Recipe {
+    const { id: _id, createdAt: _createdAt, updatedAt: _updatedAt, ...rest } = recipe;
+    return rest;
   }
 
   private async generateWithEdgeFunction(req: RecipeRequest): Promise<Recipe> {

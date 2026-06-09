@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Recipe } from "@/models/recipe";
 import type { RecipeStep } from "@/models/recipeStep";
+import { recipeImageStorageService } from "@/services/recipeImageStorageService";
 
 async function callEdgeImage(prompt: string): Promise<string | null> {
   try {
@@ -37,8 +38,9 @@ async function callVercelImage(prompt: string): Promise<string | null> {
 
 async function callImage(prompt: string): Promise<string | null> {
   const edgeImage = await callEdgeImage(prompt);
-  if (edgeImage) return edgeImage;
-  return callVercelImage(prompt);
+  const imageUrl = edgeImage ?? await callVercelImage(prompt);
+  if (!imageUrl) return null;
+  return recipeImageStorageService.persist(imageUrl);
 }
 
 export const recipeImageService = {

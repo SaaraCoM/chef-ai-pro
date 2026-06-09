@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router-dom";
 import { ChefHat, Save, Loader2, Lightbulb, AlertTriangle, CheckCircle2, Sparkles, Utensils, ImageIcon, ShoppingBasket } from "lucide-react";
 import { toast } from "sonner";
@@ -26,6 +27,7 @@ import { shoppingListService } from "@/services/shoppingListService";
 export default function RecipeViewPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const recipe = useRecipeStore((s) => s.current);
   const setRecipe = useRecipeStore((s) => s.setRecipe);
   const patch = useRecipeStore((s) => s.patch);
@@ -37,6 +39,11 @@ export default function RecipeViewPage() {
   const [premiumOpen, setPremiumOpen] = useState(false);
   const [genImg, setGenImg] = useState(false);
   const [genFull, setGenFull] = useState(false);
+
+  const invalidateSavedRecipes = () => {
+    if (!user) return;
+    queryClient.invalidateQueries({ queryKey: ["recipes", user.uid] });
+  };
 
   useEffect(() => {
     if (id && user && (!recipe || recipe.id !== id)) {
@@ -73,6 +80,7 @@ export default function RecipeViewPage() {
           try {
             const id = await recipeRepository.save(user.uid, merged);
             setRecipe({ ...merged, id });
+            invalidateSavedRecipes();
           } catch { /* keep in-memory copy */ }
         }
       })
@@ -104,6 +112,7 @@ export default function RecipeViewPage() {
       const id = await recipeRepository.save(user.uid, recipe);
       setRecipe({ ...recipe, id });
       invalidateUsage();
+      invalidateSavedRecipes();
       toast.success("Receta guardada");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "No se pudo guardar");
@@ -120,6 +129,7 @@ export default function RecipeViewPage() {
         const id = await recipeRepository.save(user.uid, target);
         target = { ...target, id };
         setRecipe(target);
+        invalidateSavedRecipes();
       }
       const listId = await shoppingListService.createFromRecipe(user.uid, target);
       toast.success("Lista de la compra generada");
@@ -135,7 +145,12 @@ export default function RecipeViewPage() {
     try {
       const url = await recipeImageService.forRecipe(recipe);
       if (url) {
+        const updated = { ...recipe, imageUrl: url };
         patch({ imageUrl: url });
+        if (user && recipe.id) {
+          await recipeRepository.save(user.uid, updated);
+          invalidateSavedRecipes();
+        }
         toast.success("Imagen generada");
       } else {
         toast.error("No se pudo generar la imagen");

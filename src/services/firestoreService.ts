@@ -51,6 +51,10 @@ class RecipePersistenceError extends Error {
 
 const persistenceSanitizer = new RecipePersistenceSanitizer();
 
+function isUuid(value: string | undefined): value is string {
+  return !!value && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
+
 function rowToRecipe(row: { id: string; data: unknown; created_at: string; updated_at: string }): Recipe {
   const r = (row.data ?? {}) as Recipe;
   return {
@@ -64,17 +68,17 @@ function rowToRecipe(row: { id: string; data: unknown; created_at: string; updat
 export const firestoreService = {
   async saveRecipe(uid: string, recipe: Recipe): Promise<string> {
     const safeRecipe = persistenceSanitizer.sanitize(recipe);
+    const databaseId = isUuid(recipe.id) ? recipe.id : undefined;
     const payload = {
+      ...(databaseId ? { id: databaseId } : {}),
       user_id: uid,
       title: safeRecipe.title,
       data: safeRecipe as unknown as Json,
     };
-    if (recipe.id) {
+    if (databaseId) {
       const { data, error } = await supabase
         .from("recipes")
-        .update(payload)
-        .eq("id", recipe.id)
-        .eq("user_id", uid)
+        .upsert(payload, { onConflict: "id" })
         .select("id")
         .single();
       if (error) throw new RecipePersistenceError(error);

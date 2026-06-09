@@ -104,7 +104,7 @@ export default function RecipeGeneratorPage() {
       const recipe = await generator.mutateAsync(data);
       if (user && !usage.isPremium) invalidateUsage();
       setRecipe(recipe);
-      toast.success("Receta generada");
+      toast.success(recipe.imageUrl ? "Receta e imagen generadas" : "Receta generada");
       navigate("/recipe");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "No se pudo generar la receta");
@@ -268,7 +268,7 @@ export default function RecipeGeneratorPage() {
             {generator.isPending ? (
               <>
                 <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                Cocinando con IA...
+                Generando receta e imagen...
               </>
             ) : (
               <>

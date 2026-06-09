@@ -67,7 +67,7 @@ export default function RecipeViewPage() {
         mode: "classic",
       })
       .then(async (full) => {
-        const merged = { ...full, id: recipe.id, title: recipe.title, imageUrl: recipe.imageUrl };
+        const merged = { ...full, id: recipe.id, title: recipe.title, imageUrl: recipe.imageUrl ?? full.imageUrl };
         setRecipe(merged);
         if (recipe.id) {
           try {

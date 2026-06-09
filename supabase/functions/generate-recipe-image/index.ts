@@ -7,6 +7,15 @@ const corsHeaders = {
 function getSupabaseAuthKey(): string {
   return Deno.env.get("SUPABASE_ANON_KEY")
     ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY")
+    ?? Deno.env.get("VITE_SUPABASE_ANON_KEY")
+    ?? Deno.env.get("VITE_SUPABASE_PUBLISHABLE_KEY")
+    ?? "";
+}
+
+function getGeminiApiKey(): string {
+  return Deno.env.get("GEMINI_API_KEY")
+    ?? Deno.env.get("GOOGLE_API_KEY")
+    ?? Deno.env.get("GOOGLE_GENERATIVE_AI_API_KEY")
     ?? "";
 }
 
@@ -60,7 +69,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    const apiKey = Deno.env.get("GEMINI_API_KEY");
+    const apiKey = getGeminiApiKey();
     if (!apiKey) {
       return new Response(JSON.stringify({ error: "Error interno" }), {
         status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },

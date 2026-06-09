@@ -27,8 +27,89 @@ class RecipeRequestReader {
   }
 }
 
+class StepTimingNormalizer {
+  private readonly timerKeywords = [
+    "espera", "esperar", "deja", "dejar", "reposa", "reposar", "descansa", "descansar",
+    "hornea", "hornear", "cocina", "cocinar", "cuece", "cocer", "hierve", "hervir",
+    "dora", "dorar", "saltea", "saltear", "sofrie", "sofreir", "sofríe", "sofreír",
+    "frie", "freir", "fríe", "freír", "asa", "asar", "reduce", "reducir",
+    "infusiona", "infusionar", "marina", "marinar", "hidrata", "hidratar",
+    "enfria", "enfriar", "enfría", "refrigera", "refrigerar", "congela", "congelar",
+    "fermenta", "fermentar", "leva", "levar", "precalienta", "precalentar",
+    "durante",
+  ];
+
+  normalizeRecipe(candidate: unknown): unknown {
+    if (!this.isRecord(candidate)) return candidate;
+    const steps = candidate.steps;
+    if (!Array.isArray(steps)) return candidate;
+
+    for (const step of steps) {
+      if (this.isRecord(step)) this.normalizeStep(step);
+    }
+
+    return candidate;
+  }
+
+  private normalizeStep(step: Record<string, unknown>): void {
+    const text = typeof step.text === "string" ? step.text : "";
+    const currentTimer = this.readNonNegativeNumber(step.timerSeconds);
+    const currentMinutes = this.readNonNegativeNumber(step.timeMinutes);
+    const inferredSeconds = this.inferSeconds(text, currentMinutes);
+    const timerSeconds = Math.max(currentTimer, inferredSeconds);
+
+    step.timerSeconds = timerSeconds;
+    if (currentMinutes <= 0 && timerSeconds > 0) {
+      step.timeMinutes = Math.max(1, Math.round(timerSeconds / 60));
+    }
+  }
+
+  private inferSeconds(text: string, timeMinutes: number): number {
+    if (!this.needsTimer(text)) return 0;
+    const secondsFromText = this.parseDurationSeconds(text);
+    if (secondsFromText > 0) return secondsFromText;
+    if (timeMinutes > 0) return Math.round(timeMinutes * 60);
+    return 0;
+  }
+
+  private needsTimer(text: string): boolean {
+    const normalized = text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    for (const keyword of this.timerKeywords) {
+      const cleanKeyword = keyword.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      if (normalized.includes(cleanKeyword)) return true;
+    }
+    return false;
+  }
+
+  private parseDurationSeconds(text: string): number {
+    const normalized = text.toLowerCase().replace(",", ".");
+    const range = normalized.match(/(\d+(?:\.\d+)?)\s*(?:-|a|–)\s*(\d+(?:\.\d+)?)\s*(segundos?|seg|s|minutos?|min|horas?|h)\b/);
+    if (range) return this.toSeconds(Number(range[2]), range[3]);
+
+    const single = normalized.match(/(\d+(?:\.\d+)?)\s*(segundos?|seg|s|minutos?|min|horas?|h)\b/);
+    if (single) return this.toSeconds(Number(single[1]), single[2]);
+
+    return 0;
+  }
+
+  private toSeconds(value: number, unit: string): number {
+    if (!Number.isFinite(value) || value <= 0) return 0;
+    if (unit.startsWith("hora") || unit === "h") return Math.round(value * 3600);
+    if (unit.startsWith("seg") || unit === "s") return Math.round(value);
+    return Math.round(value * 60);
+  }
+
+  private readNonNegativeNumber(value: unknown): number {
+    return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : 0;
+  }
+
+  private isRecord(value: unknown): value is Record<string, unknown> {
+    return !!value && typeof value === "object" && !Array.isArray(value);
+  }
+}
+
 class RecipePromptBuilder {
-  private readonly systemPrompt = "Genera recetas reales, claras y cocinables. Respeta raciones, utensilios y restricciones. Devuelve solo JSON valido segun el esquema. Usa pasos breves, cantidades numericas con unidades claras y timerSeconds solo cuando haya espera, coccion o reposo.";
+  private readonly systemPrompt = "Genera recetas reales, claras y cocinables. Respeta raciones, utensilios y restricciones. Devuelve solo JSON valido segun el esquema. Usa pasos breves y cantidades numericas con unidades claras. Para cualquier paso que requiera esperar o contar una duracion, rellena timeMinutes y timerSeconds: reposos, horneados, cocciones, hervidos, frituras, sofritos, marinados, refrigerados, enfriados, fermentaciones, infusionados, reducciones y precalentados. Si el texto dice un rango como 10-12 min, usa el valor alto para timerSeconds. Si no hace falta temporizador, usa 0.";
 
   private readonly schemaHint = `JSON:
 {
@@ -170,6 +251,8 @@ class SupabaseRecipeGuard {
 }
 
 class GeminiRecipeProvider {
+  private readonly timingNormalizer = new StepTimingNormalizer();
+
   constructor(private readonly promptBuilder: RecipePromptBuilder) {}
 
   async generate(req: RecipeRequestBody): Promise<unknown> {
@@ -216,7 +299,7 @@ class GeminiRecipeProvider {
 
       const data = await response.json();
       const content = this.extractContent(data);
-      return this.parseRecipeJson(content);
+      return this.timingNormalizer.normalizeRecipe(this.parseRecipeJson(content));
     } finally {
       clearTimeout(timeout);
     }

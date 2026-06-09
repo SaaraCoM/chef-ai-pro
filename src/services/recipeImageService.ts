@@ -2,7 +2,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Recipe } from "@/models/recipe";
 import type { RecipeStep } from "@/models/recipeStep";
 
-async function callImage(prompt: string): Promise<string | null> {
+async function callEdgeImage(prompt: string): Promise<string | null> {
   try {
     const { data, error } = await supabase.functions.invoke("generate-recipe-image", { body: { prompt } });
     if (error) return null;
@@ -10,6 +10,35 @@ async function callImage(prompt: string): Promise<string | null> {
   } catch {
     return null;
   }
+}
+
+async function callVercelImage(prompt: string): Promise<string | null> {
+  try {
+    const { data: sessionData } = await supabase.auth.getSession();
+    const accessToken = sessionData.session?.access_token;
+    if (!accessToken) return null;
+
+    const response = await fetch("/api/generate-recipe-image", {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ prompt }),
+    });
+
+    if (!response.ok) return null;
+    const data = await response.json().catch(() => null);
+    return typeof data?.imageUrl === "string" ? data.imageUrl : null;
+  } catch {
+    return null;
+  }
+}
+
+async function callImage(prompt: string): Promise<string | null> {
+  const edgeImage = await callEdgeImage(prompt);
+  if (edgeImage) return edgeImage;
+  return callVercelImage(prompt);
 }
 
 export const recipeImageService = {

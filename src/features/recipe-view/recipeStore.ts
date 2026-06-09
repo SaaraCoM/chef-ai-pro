@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { Recipe } from "@/models/recipe";
 import type { Ingredient } from "@/models/ingredient";
+import { recipeTimingService } from "@/services/recipeTimingService";
 
 function roundQty(q: number): number {
   if (q >= 100) return Math.round(q);
@@ -27,7 +28,7 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
       ...i,
       baseQuantity: i.baseQuantity ?? i.quantity,
     }));
-    set({ current: { ...r, baseServings, ingredients } });
+    set({ current: recipeTimingService.normalizeRecipe({ ...r, baseServings, ingredients }) });
   },
   patch: (p) => set((s) => (s.current ? { current: { ...s.current, ...p } } : s)),
   setServings: (n) => {

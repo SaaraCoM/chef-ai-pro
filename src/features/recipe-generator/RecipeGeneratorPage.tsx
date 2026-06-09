@@ -123,7 +123,7 @@ export default function RecipeGeneratorPage() {
         title="Generar receta con IA"
         subtitle="Cuéntale a tu chef qué quieres cocinar y la IA hará el resto"
         actions={
-          <Button type="button" variant="outline" onClick={surpriseMe}>
+          <Button type="button" variant="outline" onClick={surpriseMe} disabled={generator.isPending}>
             <Shuffle className="mr-2 h-4 w-4" />
             Sorpréndeme
           </Button>
@@ -254,7 +254,7 @@ export default function RecipeGeneratorPage() {
               </div>
               <div className="flex-1">
                 <p className="font-semibold">Cocinando una propuesta personalizada</p>
-                <p className="text-sm text-muted-foreground">Ajustando ingredientes, raciones, técnicas y tiempos para que la receta sea reproducible.</p>
+                <p className="text-sm text-muted-foreground">Ajustando ingredientes, raciones, técnicas y tiempos. Si Gemini está ocupado, reintentamos automáticamente sin duplicar la solicitud.</p>
                 <div className="mt-3 h-2 overflow-hidden rounded-full bg-primary/15">
                   <div className="h-full w-2/3 rounded-full gradient-primary animate-pulse" />
                 </div>
@@ -268,7 +268,7 @@ export default function RecipeGeneratorPage() {
             {generator.isPending ? (
               <>
                 <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                Generando receta e imagen...
+                Generando con reintentos...
               </>
             ) : (
               <>

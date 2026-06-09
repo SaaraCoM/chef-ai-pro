@@ -298,7 +298,7 @@ export default function FridgePage() {
               <Loader2 className="h-6 w-6 animate-spin text-primary" />
               <div>
                 <p className="font-semibold">Buscando la mejor combinación</p>
-                <p className="text-sm text-muted-foreground">La IA está convirtiendo tus ingredientes en una receta completa.</p>
+                <p className="text-sm text-muted-foreground">La IA está convirtiendo tus ingredientes en una receta completa. Si Gemini está ocupado, reintentamos sin duplicar la solicitud.</p>
               </div>
             </div>
           </SectionCard>
@@ -307,7 +307,7 @@ export default function FridgePage() {
         <div className="flex justify-end">
           <PremiumButton size="lg" disabled={generator.isPending || usage.loading} onClick={onSubmit} className="min-w-[220px]">
             {generator.isPending ? (
-              <><Loader2 className="mr-2 h-5 w-5 animate-spin" />Cocinando con IA...</>
+              <><Loader2 className="mr-2 h-5 w-5 animate-spin" />Generando con reintentos...</>
             ) : (
               <><Sparkles className="mr-2 h-5 w-5" />Generar receta</>
             )}

@@ -114,6 +114,8 @@ function normalizeRecipe(candidate: Recipe, req: RecipeRequest): Recipe {
 }
 
 class GeminiRecipeAIService {
+  private readonly inFlightRequests = new Map<string, Promise<Recipe>>();
+
   async generateRecipe(req: RecipeRequest): Promise<Recipe> {
     if (!isConfigured) {
       throw new AppError(
@@ -128,15 +130,56 @@ class GeminiRecipeAIService {
       throw new AppError("Inicia sesion para generar recetas.", "ai/auth");
     }
 
+    const requestKey = this.requestKey(req, sessionData.session.user?.id ?? "anonymous");
+    const existing = this.inFlightRequests.get(requestKey);
+    if (existing) return existing;
+
+    const promise = this.generateRecipeOnce(req, sessionData.session.access_token);
+    this.inFlightRequests.set(requestKey, promise);
+    try {
+      return await promise;
+    } finally {
+      this.inFlightRequests.delete(requestKey);
+    }
+  }
+
+  private async generateRecipeOnce(req: RecipeRequest, accessToken: string): Promise<Recipe> {
     let recipe: Recipe;
     try {
       recipe = await this.generateWithEdgeFunction(req);
     } catch (error) {
       if (!this.shouldUseVercelFallback(error)) throw error;
-      recipe = await this.generateWithVercelApi(req, sessionData.session.access_token);
+      recipe = await this.generateWithVercelApi(req, accessToken);
     }
 
     return this.attachReferenceImage(this.withoutPersistenceId(this.withValidImageUrl(recipe)));
+  }
+
+  private requestKey(req: RecipeRequest, userId: string): string {
+    return JSON.stringify({
+      userId,
+      mode: req.mode === "fridge" ? "fridge" : "classic",
+      mainIngredient: this.cleanKeyText(req.mainIngredient),
+      desiredDish: this.cleanKeyText(req.desiredDish),
+      servings: Number(req.servings ?? 2) || 2,
+      availableTools: this.cleanKeyArray(req.availableTools),
+      dietaryRestrictions: this.cleanKeyArray(req.dietaryRestrictions),
+      availableIngredients: this.cleanKeyArray(req.availableIngredients),
+    });
+  }
+
+  private cleanKeyText(value: unknown): string {
+    return typeof value === "string" ? value.trim().toLowerCase() : "";
+  }
+
+  private cleanKeyArray(value: unknown): string[] {
+    if (!Array.isArray(value)) return [];
+    const unique = new Set<string>();
+    for (const item of value) {
+      const normalized = this.cleanKeyText(item);
+      if (normalized) unique.add(normalized);
+    }
+    return Array.from(unique).sort();
   }
 
   private async attachReferenceImage(recipe: Recipe): Promise<Recipe> {
@@ -167,11 +210,16 @@ class GeminiRecipeAIService {
   }
 
   private async generateWithEdgeFunction(req: RecipeRequest): Promise<Recipe> {
-    const { data, error } = await withTimeout(
+    const result = await withTimeout(
       supabase.functions.invoke("generate-recipe", { body: req }),
       GENERATION_TIMEOUT_MS,
     );
-    if (error) throw this.toGenerationError(error);
+    const { data, error } = result;
+    if (error) {
+      const response = (result as { response?: Response }).response;
+      const errorBody = await this.readResponseBody(response);
+      throw this.toGenerationError(error, errorBody, response?.status);
+    }
     if (data?.error) {
       throw new AppError(this.friendlyGenerationMessage(data.error, data), "ai/backend", data);
     }
@@ -213,18 +261,45 @@ class GeminiRecipeAIService {
     const code = error instanceof AppError ? error.code ?? "" : "";
     const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
     return code === "ai/edge-unreachable"
-      || code === "ai/edge-non-2xx"
-      || code === "ai/request"
-      || code === "ai/backend"
-      || message.includes("edge function returned a non-2xx status code")
+      || code === "ai/edge-server"
       || message.includes("failed to send a request to the edge function")
-      || message.includes("functionshttperror")
       || message.includes("function not found");
   }
 
-  private toGenerationError(error: unknown): AppError {
+  private async readResponseBody(response: Response | undefined): Promise<unknown> {
+    if (!response) return null;
+    try {
+      return await response.clone().json();
+    } catch {
+      try {
+        return await response.clone().text();
+      } catch {
+        return null;
+      }
+    }
+  }
+
+  private toGenerationError(error: unknown, body?: unknown, status?: number): AppError {
     const message = error instanceof Error ? error.message : String(error);
     const normalized = message.toLowerCase();
+    const bodyMessage = this.errorMessageFromBody(body);
+
+    if (this.isProviderOrModelFailure(bodyMessage || message, body, status)) {
+      return new AppError(
+        this.friendlyGenerationMessage(bodyMessage || message, body),
+        status === 422 ? "ai/model-json" : "ai/provider-unavailable",
+        { error, body, status },
+      );
+    }
+
+    if (normalized.includes("relay error invoking") || normalized.includes("functionsrelayerror")) {
+      return new AppError(
+        "Supabase no pudo ejecutar la Edge Function. Se intentara generar desde la API de Vercel.",
+        "ai/edge-unreachable",
+        { error, body, status },
+      );
+    }
+
     if (normalized.includes("failed to send a request to the edge function")) {
       return new AppError(
         "No se pudo contactar con la Edge Function generate-recipe. Revisa que exista y este desplegada en Supabase.",
@@ -234,14 +309,40 @@ class GeminiRecipeAIService {
     }
 
     if (normalized.includes("edge function returned a non-2xx status code")) {
+      if (status && status >= 500) {
+        return new AppError(
+          "La Edge Function generate-recipe fallo por un problema interno. Se intentara generar desde la API de Vercel.",
+          "ai/edge-server",
+          { error, body, status },
+        );
+      }
       return new AppError(
-        "La Edge Function generate-recipe devolvio error. Se intentara generar desde la API de Vercel.",
-        "ai/edge-non-2xx",
-        error,
+        this.friendlyGenerationMessage(bodyMessage || "La Edge Function generate-recipe devolvio error.", body),
+        "ai/backend",
+        { error, body, status },
       );
     }
 
     return new AppError(message || "Error al generar la receta", "ai/request", error);
+  }
+
+  private errorMessageFromBody(body: unknown): string {
+    if (!body || typeof body !== "object" || Array.isArray(body)) return "";
+    const error = (body as { error?: unknown }).error;
+    return typeof error === "string" ? error : "";
+  }
+
+  private isProviderOrModelFailure(message: string, details?: unknown, status?: number): boolean {
+    const text = `${message} ${this.safeDetails(details)}`.toLowerCase();
+    if (status === 422) return true;
+    if (status === 429 && !text.includes("limite diario")) return true;
+    return text.includes("gemini")
+      || text.includes("provider status")
+      || text.includes("proveedor de ia")
+      || text.includes("saturado")
+      || text.includes("demasiadas solicitudes")
+      || text.includes("json invalido")
+      || text.includes("json incompleto");
   }
 
   private friendlyGenerationMessage(message: unknown, details?: unknown): string {

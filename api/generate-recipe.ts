@@ -745,10 +745,100 @@ class GeminiRecipeProvider {
   }
 }
 
+class CacheKeyBuilder {
+  normalize(body: RecipeRequestBody): JsonRecord {
+    return {
+      mode: body.mode === "fridge" ? "fridge" : "classic",
+      mainIngredient: this.norm(body.mainIngredient),
+      desiredDish: this.norm(body.desiredDish),
+      servings: Number(body.servings ?? 2) || 2,
+      availableTools: this.arr(body.availableTools),
+      dietaryRestrictions: this.arr(body.dietaryRestrictions),
+      availableIngredients: this.arr(body.availableIngredients),
+    };
+  }
+
+  async hash(body: RecipeRequestBody): Promise<string> {
+    const buffer = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(this.normalize(body))));
+    return Array.from(new Uint8Array(buffer)).map((item) => item.toString(16).padStart(2, "0")).join("");
+  }
+
+  private norm(value: unknown): string {
+    return typeof value === "string" ? value.trim().toLowerCase() : "";
+  }
+
+  private arr(value: unknown): string[] {
+    if (!Array.isArray(value)) return [];
+    const unique = new Set<string>();
+    for (const item of value) {
+      const normalized = this.norm(item);
+      if (normalized) unique.add(normalized);
+    }
+    return Array.from(unique).sort();
+  }
+}
+
+class RecipeCache {
+  private readonly keyBuilder = new CacheKeyBuilder();
+  private readonly canonicalizer = new RecipeJsonCanonicalizer();
+
+  async get(userId: string, body: RecipeRequestBody): Promise<{ recipe: JsonRecord | null; key: string }> {
+    const key = await this.keyBuilder.hash(body);
+    const admin = this.createAdminClient();
+    const { data, error } = await admin
+      .from("recipe_cache")
+      .select("data")
+      .eq("user_id", userId)
+      .eq("prompt_hash", key)
+      .maybeSingle();
+
+    if (error) {
+      console.error("Vercel recipe cache read failed", { message: error.message });
+      return { recipe: null, key };
+    }
+    if (!data?.data) return { recipe: null, key };
+
+    try {
+      return { recipe: this.canonicalizer.normalize(data.data, body), key };
+    } catch (error) {
+      console.error("Vercel recipe cache ignored invalid data", {
+        error: error instanceof Error ? error.message : error,
+      });
+      return { recipe: null, key };
+    }
+  }
+
+  async set(userId: string, key: string, recipe: unknown): Promise<void> {
+    const title = this.titleOf(recipe);
+    const admin = this.createAdminClient();
+    const { error } = await admin
+      .from("recipe_cache")
+      .upsert(
+        { user_id: userId, prompt_hash: key, title, data: recipe, created_by: userId },
+        { onConflict: "user_id,prompt_hash" },
+      );
+
+    if (error) console.error("Vercel recipe cache write failed", { message: error.message });
+  }
+
+  private titleOf(recipe: unknown): string {
+    if (recipe && typeof recipe === "object" && !Array.isArray(recipe)) {
+      const title = (recipe as { title?: unknown }).title;
+      if (typeof title === "string" && title.trim()) return title.trim();
+    }
+    return "Receta generada";
+  }
+
+  private createAdminClient() {
+    return createClient(getSupabaseUrl(), getSupabaseServiceRoleKey());
+  }
+}
+
 class GenerateRecipeHandler {
   private readonly reader = new RecipeRequestReader();
   private readonly guard = new SupabaseRecipeGuard();
   private readonly provider = new GeminiRecipeProvider(new RecipePromptBuilder());
+  private readonly cache = new RecipeCache();
 
   async handle(req: any, res: any): Promise<void> {
     if (req.method !== "POST") {
@@ -764,7 +854,14 @@ class GenerateRecipeHandler {
       const mode = body.mode === "fridge" ? "fridge" : "classic";
       const user = await this.guard.getUser(this.guard.getAuthHeader(req));
       const access = await this.guard.assertCanGenerate(user.id, mode);
+      const cached = await this.cache.get(user.id, body);
+      if (cached.recipe) {
+        res.status(200).json({ recipe: cached.recipe, cached: true });
+        return;
+      }
+
       const recipe = await this.provider.generate(body);
+      await this.cache.set(user.id, cached.key, recipe);
       if (!access.isPremium) await this.guard.incrementUsage(user.id, access.today, mode);
 
       res.status(200).json({ recipe, cached: false });

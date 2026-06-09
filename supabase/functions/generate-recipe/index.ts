@@ -514,6 +514,9 @@ class CacheKeyBuilder {
 }
 
 class GeminiProvider {
+  private readonly maxAttempts = 3;
+  private readonly retryDelaysMs = [700, 1600];
+
   constructor(
     private readonly env: EnvReader,
     private readonly promptBuilder: PromptBuilder,
@@ -528,40 +531,149 @@ class GeminiProvider {
 
   private async generateWithModel(body: RecipeRequestBody, apiKey: string, model: string): Promise<JsonRecord> {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+    for (let attempt = 1; attempt <= this.maxAttempts; attempt += 1) {
+      let response: Response;
+      try {
+        response = await this.requestProvider(url, this.buildPayload(body, attempt > 1));
+      } catch (error) {
+        if (this.isTimeoutError(error) || attempt === this.maxAttempts) throw error;
+        console.error("generate-recipe: AI request failed", {
+          model,
+          attempt,
+          attempts: this.maxAttempts,
+          error: error instanceof Error ? error.message : error,
+        });
+        await this.sleep(this.delayForAttempt(attempt));
+        continue;
+      }
+
+      console.info("generate-recipe: AI response", { status: response.status, attempt, attempts: this.maxAttempts });
+      if (response.ok) {
+        const data = await response.json();
+        const content = this.extractContent(data);
+        try {
+          return this.validator.validate(this.extractor.parse(content));
+        } catch (error) {
+          if (!this.isModelJsonError(error) || attempt === this.maxAttempts) throw error;
+          console.error("generate-recipe: bad JSON from AI, retrying with stricter prompt", {
+            model,
+            attempt,
+            attempts: this.maxAttempts,
+            details: error instanceof HttpError ? error.details : "unknown",
+            preview: content.slice(0, 1200),
+          });
+          await this.sleep(this.delayForAttempt(attempt));
+          continue;
+        }
+      }
+
+      const details = await response.text().catch(() => "");
+      console.error("generate-recipe: AI provider error", {
+        model,
+        status: response.status,
+        attempt,
+        attempts: this.maxAttempts,
+        details: details.slice(0, 800),
+      });
+
+      if (!this.isRetryableStatus(response.status) || attempt === this.maxAttempts) {
+        throw this.providerError(response.status);
+      }
+
+      await this.sleep(this.delayForAttempt(attempt));
+    }
+
+    throw this.providerError(503);
+  }
+
+  private buildPayload(body: RecipeRequestBody, strictJson: boolean): unknown {
+    const strictInstruction = strictJson
+      ? "\n\nREINTENTO OBLIGATORIO: devuelve un unico objeto JSON completo, parseable con JSON.parse, sin Markdown, sin comentarios, sin texto fuera del JSON, sin comas finales y con todas las llaves y arrays cerrados. No expliques nada."
+      : "";
+
+    return {
+      systemInstruction: { parts: [{ text: this.promptBuilder.getSystemPrompt() }] },
+      contents: [{ role: "user", parts: [{ text: `${this.promptBuilder.buildUserPrompt(body)}${strictInstruction}` }] }],
+      generationConfig: {
+        responseMimeType: "application/json",
+        temperature: strictJson ? 0.15 : 0.35,
+        maxOutputTokens: 6144,
+      },
+    };
+  }
+
+  private async requestProvider(url: string, payload: unknown): Promise<Response> {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 22000);
 
     try {
-      const response = await fetch(url, {
+      return await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         signal: controller.signal,
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: this.promptBuilder.getSystemPrompt() }] },
-          contents: [{ role: "user", parts: [{ text: this.promptBuilder.buildUserPrompt(body) }] }],
-          generationConfig: { responseMimeType: "application/json", temperature: 0.35, maxOutputTokens: 4096 },
-        }),
+        body: JSON.stringify(payload),
       });
-
-      console.info("generate-recipe: AI response", { status: response.status });
-      if (!response.ok) {
-        const details = await response.text().catch(() => "");
-        console.error("generate-recipe: AI provider error", { model, status: response.status, details: details.slice(0, 800) });
-        throw new HttpError("Error del agente IA", 502, `Provider status ${response.status}`);
-      }
-
-      const data = await response.json();
-      const content = this.extractContent(data);
-      return this.validator.validate(this.extractor.parse(content));
     } catch (error) {
-      if (error instanceof HttpError) throw error;
-      if (error instanceof DOMException && error.name === "AbortError") {
-        throw new HttpError("Error del agente IA", 502, "AI provider timeout");
+      if (this.isAbortError(error)) {
+        throw new HttpError(
+          "Gemini 2.5 Flash esta tardando demasiado. Espera unos segundos e intentalo de nuevo.",
+          503,
+          "AI provider timeout",
+        );
       }
-      throw new HttpError("Error del agente IA", 502, error instanceof Error ? error.message : "Unknown AI error");
+      throw new HttpError(
+        "No se pudo contactar con Gemini 2.5 Flash. Intentalo de nuevo.",
+        503,
+        error instanceof Error ? error.message : "Unknown AI error",
+      );
     } finally {
       clearTimeout(timeout);
     }
+  }
+
+  private isRetryableStatus(status: number): boolean {
+    return status === 429 || status === 500 || status === 502 || status === 503 || status === 504;
+  }
+
+  private providerError(status: number): HttpError {
+    if (status === 429) {
+      return new HttpError(
+        "Demasiadas solicitudes a Gemini 2.5 Flash. Espera un momento e intentalo de nuevo.",
+        429,
+        "Provider status 429",
+      );
+    }
+    if (this.isRetryableStatus(status)) {
+      return new HttpError(
+        "Gemini 2.5 Flash esta saturado temporalmente. Espera unos segundos e intentalo de nuevo.",
+        503,
+        `Provider status ${status}`,
+      );
+    }
+    return new HttpError("Error del proveedor de IA. Intentalo de nuevo.", 502, `Provider status ${status}`);
+  }
+
+  private delayForAttempt(attempt: number): number {
+    return this.retryDelaysMs[attempt - 1] ?? 0;
+  }
+
+  private sleep(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+      setTimeout(resolve, ms);
+    });
+  }
+
+  private isTimeoutError(error: unknown): boolean {
+    return error instanceof HttpError && error.details === "AI provider timeout";
+  }
+
+  private isModelJsonError(error: unknown): boolean {
+    return error instanceof HttpError && error.status === 422;
+  }
+
+  private isAbortError(error: unknown): boolean {
+    return !!error && typeof error === "object" && "name" in error && error.name === "AbortError";
   }
 
   private extractContent(data: unknown): string {

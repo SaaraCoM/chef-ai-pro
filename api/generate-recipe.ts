@@ -252,6 +252,8 @@ class SupabaseRecipeGuard {
 
 class GeminiRecipeProvider {
   private readonly timingNormalizer = new StepTimingNormalizer();
+  private readonly maxAttempts = 3;
+  private readonly retryDelaysMs = [700, 1600];
 
   constructor(private readonly promptBuilder: RecipePromptBuilder) {}
 
@@ -271,38 +273,132 @@ class GeminiRecipeProvider {
 
   private async generateWithModel(req: RecipeRequestBody, apiKey: string, model: string): Promise<unknown> {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+    for (let attempt = 1; attempt <= this.maxAttempts; attempt += 1) {
+      let response: Response;
+      try {
+        response = await this.requestProvider(url, this.buildPayload(req, attempt > 1));
+      } catch (error) {
+        if (this.isTimeoutError(error) || attempt === this.maxAttempts) throw error;
+        console.error("Gemini provider request failed", {
+          model,
+          attempt,
+          attempts: this.maxAttempts,
+          error: error instanceof Error ? error.message : error,
+        });
+        await this.sleep(this.delayForAttempt(attempt));
+        continue;
+      }
+
+      if (response.ok) {
+        const data = await response.json();
+        const content = this.extractContent(data);
+        try {
+          return this.timingNormalizer.normalizeRecipe(this.parseRecipeJson(content));
+        } catch (error) {
+          if (!this.isModelJsonError(error) || attempt === this.maxAttempts) throw error;
+          console.error("Bad JSON from Gemini, retrying with stricter prompt", {
+            model,
+            attempt,
+            attempts: this.maxAttempts,
+            error: error instanceof Error ? error.message : error,
+            preview: content.slice(0, 1200),
+          });
+          await this.sleep(this.delayForAttempt(attempt));
+          continue;
+        }
+      }
+
+      const details = await response.text().catch(() => "");
+      console.error("Gemini provider error", {
+        model,
+        status: response.status,
+        attempt,
+        attempts: this.maxAttempts,
+        details: details.slice(0, 1000),
+      });
+
+      if (!this.isRetryableStatus(response.status) || attempt === this.maxAttempts) {
+        throw this.providerError(response.status);
+      }
+
+      await this.sleep(this.delayForAttempt(attempt));
+    }
+
+    throw this.providerError(503);
+  }
+
+  private buildPayload(req: RecipeRequestBody, strictJson: boolean): unknown {
+    const strictInstruction = strictJson
+      ? "\n\nREINTENTO OBLIGATORIO: devuelve un unico objeto JSON completo, parseable con JSON.parse, sin Markdown, sin comentarios, sin texto fuera del JSON, sin comas finales y con todas las llaves y arrays cerrados. No expliques nada."
+      : "";
+
+    return {
+      systemInstruction: { parts: [{ text: this.promptBuilder.getSystemPrompt() }] },
+      contents: [{ role: "user", parts: [{ text: `${this.promptBuilder.buildUserPrompt(req)}${strictInstruction}` }] }],
+      generationConfig: {
+        responseMimeType: "application/json",
+        temperature: strictJson ? 0.15 : 0.35,
+        maxOutputTokens: 6144,
+      },
+    };
+  }
+
+  private async requestProvider(url: string, payload: unknown): Promise<Response> {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 22000);
 
     try {
-      const response = await fetch(url, {
+      return await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         signal: controller.signal,
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: this.promptBuilder.getSystemPrompt() }] },
-          contents: [{ role: "user", parts: [{ text: this.promptBuilder.buildUserPrompt(req) }] }],
-          generationConfig: { responseMimeType: "application/json", temperature: 0.35, maxOutputTokens: 4096 },
-        }),
+        body: JSON.stringify(payload),
       });
-
-      if (response.status === 429) throw new Error("Demasiadas solicitudes, espera un momento.");
-      if (!response.ok) {
-        const details = await response.text().catch(() => "");
-        console.error("Gemini provider error", {
-          model,
-          status: response.status,
-          details: details.slice(0, 1000),
-        });
-        throw new Error(`Provider status ${response.status}`);
+    } catch (error) {
+      if (this.isAbortError(error)) {
+        throw new Error("Gemini 2.5 Flash esta tardando demasiado. Espera unos segundos e intentalo de nuevo.");
       }
-
-      const data = await response.json();
-      const content = this.extractContent(data);
-      return this.timingNormalizer.normalizeRecipe(this.parseRecipeJson(content));
+      throw new Error("No se pudo contactar con Gemini 2.5 Flash. Intentalo de nuevo.");
     } finally {
       clearTimeout(timeout);
     }
+  }
+
+  private isRetryableStatus(status: number): boolean {
+    return status === 429 || status === 500 || status === 502 || status === 503 || status === 504;
+  }
+
+  private providerError(status: number): Error {
+    if (status === 429) {
+      return new Error("Demasiadas solicitudes a Gemini 2.5 Flash. Espera un momento e intentalo de nuevo.");
+    }
+    if (this.isRetryableStatus(status)) {
+      return new Error("Gemini 2.5 Flash esta saturado temporalmente. Espera unos segundos e intentalo de nuevo.");
+    }
+    return new Error("Error del proveedor de IA. Intentalo de nuevo.");
+  }
+
+  private delayForAttempt(attempt: number): number {
+    return this.retryDelaysMs[attempt - 1] ?? 0;
+  }
+
+  private sleep(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+      setTimeout(resolve, ms);
+    });
+  }
+
+  private isTimeoutError(error: unknown): boolean {
+    return error instanceof Error && error.message.toLowerCase().includes("tardando demasiado");
+  }
+
+  private isModelJsonError(error: unknown): boolean {
+    return error instanceof Error && error.message.toLowerCase().includes("json invalido");
+  }
+
+  private isAbortError(error: unknown): boolean {
+    return !!error && typeof error === "object" && "name" in error && error.name === "AbortError";
   }
 
   private extractContent(data: any): string {
@@ -318,8 +414,32 @@ class GeminiRecipeProvider {
   private extractJson(text: string): string {
     const clean = text.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/i, "").trim();
     const start = clean.indexOf("{");
-    const end = clean.lastIndexOf("}");
-    return start !== -1 && end !== -1 ? clean.slice(start, end + 1) : clean;
+    if (start === -1) return clean;
+
+    let depth = 0;
+    let inString = false;
+    let escaped = false;
+    for (let index = start; index < clean.length; index += 1) {
+      const char = clean[index];
+      if (escaped) {
+        escaped = false;
+        continue;
+      }
+      if (char === "\\") {
+        escaped = inString;
+        continue;
+      }
+      if (char === "\"") {
+        inString = !inString;
+        continue;
+      }
+      if (inString) continue;
+      if (char === "{") depth += 1;
+      if (char === "}") depth -= 1;
+      if (depth === 0) return clean.slice(start, index + 1);
+    }
+
+    return clean.slice(start);
   }
 
   private parseRecipeJson(content: string): unknown {
@@ -399,6 +519,9 @@ class GenerateRecipeHandler {
     if (message.includes("unauthorized")) return 401;
     if (message.includes("limite diario")) return 429;
     if (message.includes("demasiadas solicitudes")) return 429;
+    if (message.includes("saturado temporalmente")) return 503;
+    if (message.includes("tardando demasiado")) return 503;
+    if (message.includes("no se pudo contactar con gemini")) return 503;
     if (message.includes("json invalido")) return 502;
     if (message.includes("proveedor de ia")) return 502;
     if (message.includes("premium")) return 403;

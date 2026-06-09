@@ -173,7 +173,7 @@ class GeminiRecipeAIService {
     );
     if (error) throw this.toGenerationError(error);
     if (data?.error) {
-      throw new AppError(data.error, "ai/backend", data);
+      throw new AppError(this.friendlyGenerationMessage(data.error, data), "ai/backend", data);
     }
     if (!data?.recipe) {
       throw new AppError("Respuesta vacia de la IA", "ai/empty");
@@ -197,7 +197,7 @@ class GeminiRecipeAIService {
 
     const data = await response.json().catch(() => null);
     if (data?.error) {
-      throw new AppError(data.error, "ai/vercel-api", data);
+      throw new AppError(this.friendlyGenerationMessage(data.error, data), "ai/vercel-api", data);
     }
     if (!response.ok) {
       throw new AppError("No se pudo generar la receta desde Vercel.", "ai/vercel-api", data);
@@ -242,6 +242,29 @@ class GeminiRecipeAIService {
     }
 
     return new AppError(message || "Error al generar la receta", "ai/request", error);
+  }
+
+  private friendlyGenerationMessage(message: unknown, details?: unknown): string {
+    const text = `${String(message ?? "")} ${this.safeDetails(details)}`.toLowerCase();
+    if (text.includes("provider status 503") || text.includes("status 503") || text.includes("saturado")) {
+      return "Gemini 2.5 Flash esta saturado temporalmente. Espera unos segundos e intentalo de nuevo.";
+    }
+    if (text.includes("provider status 429") || text.includes("demasiadas solicitudes")) {
+      return "Demasiadas solicitudes a Gemini 2.5 Flash. Espera un momento e intentalo de nuevo.";
+    }
+    if (text.includes("json invalido") || text.includes("json incompleto")) {
+      return "La IA devolvio una receta incompleta. He reforzado el reintento automatico; prueba de nuevo con una peticion un poco mas concreta.";
+    }
+    if (typeof message === "string" && message.trim()) return message.trim();
+    return "No se pudo generar la receta.";
+  }
+
+  private safeDetails(value: unknown): string {
+    try {
+      return JSON.stringify(value);
+    } catch {
+      return "";
+    }
   }
 }
 

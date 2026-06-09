@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "./supabaseEnv.js";
 
 type RecipeMode = "classic" | "fridge";
+type JsonRecord = Record<string, unknown>;
 
 interface RecipeRequestBody {
   mainIngredient?: string;
@@ -11,6 +12,115 @@ interface RecipeRequestBody {
   dietaryRestrictions?: string[];
   availableIngredients?: string[];
   mode?: RecipeMode;
+}
+
+class RecipeResponseSchema {
+  get(): JsonRecord {
+    return {
+      type: "OBJECT",
+      required: [
+        "id",
+        "title",
+        "summary",
+        "assumptions",
+        "kcal",
+        "servings",
+        "baseServings",
+        "ingredients",
+        "tools",
+        "steps",
+        "keyPoints",
+        "variations",
+        "imageUrl",
+      ],
+      properties: {
+        id: this.stringSchema(),
+        title: this.stringSchema(),
+        summary: {
+          type: "OBJECT",
+          required: ["whatItIs", "difficulty", "estimatedTimeMinutes"],
+          properties: {
+            whatItIs: this.stringSchema(),
+            difficulty: this.stringSchema(),
+            estimatedTimeMinutes: this.numberSchema(),
+          },
+        },
+        assumptions: this.stringArraySchema(3),
+        kcal: this.numberSchema(),
+        servings: this.numberSchema(),
+        baseServings: this.numberSchema(),
+        ingredients: {
+          type: "ARRAY",
+          maxItems: 10,
+          items: {
+            type: "OBJECT",
+            required: ["name", "quantity", "unit", "substitutions", "baseQuantity"],
+            properties: {
+              name: this.stringSchema(),
+              quantity: this.numberSchema(),
+              unit: this.stringSchema(),
+              substitutions: this.stringArraySchema(3),
+              baseQuantity: this.numberSchema(),
+            },
+          },
+        },
+        tools: {
+          type: "ARRAY",
+          maxItems: 10,
+          items: {
+            type: "OBJECT",
+            required: ["name", "alternative"],
+            properties: {
+              name: this.stringSchema(),
+              alternative: this.stringSchema(),
+            },
+          },
+        },
+        steps: {
+          type: "ARRAY",
+          maxItems: 8,
+          items: {
+            type: "OBJECT",
+            required: ["text", "timeMinutes", "visualCue", "timerSeconds", "stepIngredients"],
+            properties: {
+              text: this.stringSchema(),
+              timeMinutes: this.numberSchema(),
+              visualCue: this.stringSchema(),
+              timerSeconds: this.numberSchema(),
+              stepIngredients: this.stringArraySchema(6),
+            },
+          },
+        },
+        keyPoints: {
+          type: "OBJECT",
+          required: ["criticalTechniques", "commonMistakes", "howToKnowItIsDone"],
+          properties: {
+            criticalTechniques: this.stringArraySchema(3),
+            commonMistakes: this.stringArraySchema(3),
+            howToKnowItIsDone: this.stringArraySchema(3),
+          },
+        },
+        variations: this.stringArraySchema(3),
+        imageUrl: this.stringSchema(),
+      },
+    };
+  }
+
+  private stringSchema(): JsonRecord {
+    return { type: "STRING" };
+  }
+
+  private numberSchema(): JsonRecord {
+    return { type: "NUMBER" };
+  }
+
+  private stringArraySchema(maxItems: number): JsonRecord {
+    return {
+      type: "ARRAY",
+      maxItems,
+      items: this.stringSchema(),
+    };
+  }
 }
 
 class RecipeRequestReader {
@@ -108,23 +218,188 @@ class StepTimingNormalizer {
   }
 }
 
-class RecipePromptBuilder {
-  private readonly systemPrompt = "Genera recetas reales, claras y cocinables. Respeta raciones, utensilios y restricciones. Devuelve solo JSON valido segun el esquema. Usa pasos breves y cantidades numericas con unidades claras. Para cualquier paso que requiera esperar o contar una duracion, rellena timeMinutes y timerSeconds: reposos, horneados, cocciones, hervidos, frituras, sofritos, marinados, refrigerados, enfriados, fermentaciones, infusionados, reducciones y precalentados. Si el texto dice un rango como 10-12 min, usa el valor alto para timerSeconds. Si no hace falta temporizador, usa 0.";
+class RecipeJsonCanonicalizer {
+  private readonly timingNormalizer = new StepTimingNormalizer();
 
-  private readonly schemaHint = `JSON:
+  normalize(candidate: unknown, req: RecipeRequestBody): JsonRecord {
+    const source = this.isRecord(candidate) ? candidate : {};
+    const requestedServings = this.positiveInteger(req.servings, 2);
+    const servings = this.positiveInteger(source.servings, requestedServings);
+
+    const recipe: JsonRecord = {
+      id: this.nonEmptyString(source.id, this.uuid()),
+      title: this.nonEmptyString(source.title, "Receta generada"),
+      summary: this.summary(source.summary),
+      assumptions: this.stringArray(source.assumptions, 3),
+      kcal: this.nonNegativeNumber(source.kcal, 0),
+      servings,
+      baseServings: this.positiveInteger(source.baseServings, servings),
+      ingredients: this.ingredients(source.ingredients),
+      tools: this.tools(source.tools),
+      steps: this.steps(source.steps),
+      keyPoints: this.keyPoints(source.keyPoints),
+      variations: this.stringArray(source.variations, 3),
+      imageUrl: this.stringValue(source.imageUrl),
+    };
+
+    return this.timingNormalizer.normalizeRecipe(recipe) as JsonRecord;
+  }
+
+  private summary(value: unknown): JsonRecord {
+    const source = this.isRecord(value) ? value : {};
+    return {
+      whatItIs: this.stringValue(source.whatItIs),
+      difficulty: this.nonEmptyString(source.difficulty, "Media"),
+      estimatedTimeMinutes: this.nonNegativeNumber(source.estimatedTimeMinutes, 0),
+    };
+  }
+
+  private ingredients(value: unknown): JsonRecord[] {
+    const items: JsonRecord[] = [];
+    if (!Array.isArray(value)) return items;
+
+    for (const item of value) {
+      if (!this.isRecord(item)) continue;
+      const quantity = this.nonNegativeNumber(item.quantity, 0);
+      const ingredient: JsonRecord = {
+        name: this.nonEmptyString(item.name, "Ingrediente"),
+        quantity,
+        unit: this.stringValue(item.unit),
+        substitutions: this.stringArray(item.substitutions, 3),
+        baseQuantity: this.nonNegativeNumber(item.baseQuantity, quantity),
+      };
+      items.push(ingredient);
+      if (items.length >= 10) break;
+    }
+
+    return items;
+  }
+
+  private tools(value: unknown): JsonRecord[] {
+    const items: JsonRecord[] = [];
+    if (!Array.isArray(value)) return items;
+
+    for (const item of value) {
+      if (!this.isRecord(item)) continue;
+      const tool: JsonRecord = {
+        name: this.nonEmptyString(item.name, "Utensilio"),
+        alternative: this.stringValue(item.alternative),
+      };
+      items.push(tool);
+      if (items.length >= 10) break;
+    }
+
+    return items;
+  }
+
+  private steps(value: unknown): JsonRecord[] {
+    const items: JsonRecord[] = [];
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        if (!this.isRecord(item)) continue;
+        const step: JsonRecord = {
+          text: this.nonEmptyString(item.text, "Continua con la preparacion siguiendo las cantidades indicadas."),
+          timeMinutes: this.nonNegativeNumber(item.timeMinutes, 0),
+          visualCue: this.stringValue(item.visualCue),
+          timerSeconds: this.nonNegativeNumber(item.timerSeconds, 0),
+          stepIngredients: this.stringArray(item.stepIngredients, 6),
+        };
+        items.push(step);
+        if (items.length >= 8) break;
+      }
+    }
+
+    if (items.length === 0) {
+      items.push({
+        text: "Prepara la receta siguiendo las cantidades indicadas.",
+        timeMinutes: 0,
+        visualCue: "",
+        timerSeconds: 0,
+        stepIngredients: [],
+      });
+    }
+
+    return items;
+  }
+
+  private keyPoints(value: unknown): JsonRecord {
+    const source = this.isRecord(value) ? value : {};
+    return {
+      criticalTechniques: this.stringArray(source.criticalTechniques, 3),
+      commonMistakes: this.stringArray(source.commonMistakes, 3),
+      howToKnowItIsDone: this.stringArray(source.howToKnowItIsDone, 3),
+    };
+  }
+
+  private stringArray(value: unknown, maxItems: number): string[] {
+    const items: string[] = [];
+    if (!Array.isArray(value)) return items;
+
+    for (const item of value) {
+      const text = this.stringValue(item).trim();
+      if (!text) continue;
+      items.push(text);
+      if (items.length >= maxItems) break;
+    }
+
+    return items;
+  }
+
+  private nonEmptyString(value: unknown, fallback: string): string {
+    const text = this.stringValue(value).trim();
+    return text || fallback;
+  }
+
+  private stringValue(value: unknown): string {
+    if (typeof value === "string") return value;
+    if (typeof value === "number" && Number.isFinite(value)) return String(value);
+    return "";
+  }
+
+  private nonNegativeNumber(value: unknown, fallback: number): number {
+    const numberValue = Number(value);
+    if (!Number.isFinite(numberValue) || numberValue < 0) return fallback;
+    return numberValue;
+  }
+
+  private positiveInteger(value: unknown, fallback: number): number {
+    const numberValue = Number(value);
+    if (!Number.isFinite(numberValue) || numberValue <= 0) return Math.max(1, Math.round(fallback));
+    return Math.max(1, Math.round(numberValue));
+  }
+
+  private uuid(): string {
+    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+      return crypto.randomUUID();
+    }
+    return "00000000-0000-4000-8000-000000000000";
+  }
+
+  private isRecord(value: unknown): value is JsonRecord {
+    return !!value && typeof value === "object" && !Array.isArray(value);
+  }
+}
+
+class RecipePromptBuilder {
+  private readonly systemPrompt = "Genera recetas reales, claras y cocinables. Respeta raciones, utensilios y restricciones. Devuelve siempre el mismo JSON exacto segun el esquema: mismas claves, mismos tipos, sin campos extra y sin Markdown. Usa pasos breves y cantidades numericas con unidades claras. Para cualquier paso que requiera esperar o contar una duracion, rellena timeMinutes y timerSeconds: reposos, horneados, cocciones, hervidos, frituras, sofritos, marinados, refrigerados, enfriados, fermentaciones, infusionados, reducciones y precalentados. Si el texto dice un rango como 10-12 min, usa el valor alto para timerSeconds. Si no hace falta temporizador, usa 0.";
+
+  private readonly schemaHint = `JSON exacto:
 {
+  "id": "uuid",
   "title": "",
   "summary": { "whatItIs": "", "difficulty": "", "estimatedTimeMinutes": 0 },
   "assumptions": [],
   "kcal": 0,
   "servings": 0,
-  "ingredients": [ { "name": "", "quantity": 0, "unit": "", "substitutions": [] } ],
+  "baseServings": 0,
+  "ingredients": [ { "name": "", "quantity": 0, "unit": "", "substitutions": [], "baseQuantity": 0 } ],
   "tools": [ { "name": "", "alternative": "" } ],
   "steps": [ { "text": "", "timeMinutes": 0, "visualCue": "", "timerSeconds": 0, "stepIngredients": [] } ],
   "keyPoints": { "criticalTechniques": [], "commonMistakes": [], "howToKnowItIsDone": [] },
-  "variations": []
+  "variations": [],
+  "imageUrl": ""
 }
-Maximo: 10 ingredientes, 8 pasos, 3 puntos por lista y 3 variaciones.`;
+Maximo: 10 ingredientes, 8 pasos, 3 puntos por lista y 3 variaciones. imageUrl debe ser "" porque la foto se genera despues.`;
 
   getSystemPrompt(): string {
     return this.systemPrompt;
@@ -251,7 +526,8 @@ class SupabaseRecipeGuard {
 }
 
 class GeminiRecipeProvider {
-  private readonly timingNormalizer = new StepTimingNormalizer();
+  private readonly canonicalizer = new RecipeJsonCanonicalizer();
+  private readonly responseSchema = new RecipeResponseSchema();
   private readonly maxAttempts = 3;
   private readonly retryDelaysMs = [700, 1600];
 
@@ -294,7 +570,7 @@ class GeminiRecipeProvider {
         const data = await response.json();
         const content = this.extractContent(data);
         try {
-          return this.timingNormalizer.normalizeRecipe(this.parseRecipeJson(content));
+          return this.canonicalizer.normalize(this.parseRecipeJson(content), req);
         } catch (error) {
           if (!this.isModelJsonError(error) || attempt === this.maxAttempts) throw error;
           console.error("Bad JSON from Gemini, retrying with stricter prompt", {
@@ -338,6 +614,7 @@ class GeminiRecipeProvider {
       contents: [{ role: "user", parts: [{ text: `${this.promptBuilder.buildUserPrompt(req)}${strictInstruction}` }] }],
       generationConfig: {
         responseMimeType: "application/json",
+        responseSchema: this.responseSchema.get(),
         temperature: strictJson ? 0.15 : 0.35,
         maxOutputTokens: 6144,
       },

@@ -146,10 +146,10 @@ class GeminiRecipeAIService {
   private async generateRecipeOnce(req: RecipeRequest, accessToken: string): Promise<Recipe> {
     let recipe: Recipe;
     try {
-      recipe = await this.generateWithVercelApi(req, accessToken, true);
-    } catch (error) {
-      if (!this.shouldUseEdgeFallback(error)) throw error;
       recipe = await this.generateWithEdgeFunction(req, accessToken);
+    } catch (error) {
+      if (!this.shouldUseVercelFallback(error)) throw error;
+      recipe = await this.generateWithVercelApi(req, accessToken, true);
     }
 
     return this.attachReferenceImage(this.withoutPersistenceId(this.withValidImageUrl(recipe)));

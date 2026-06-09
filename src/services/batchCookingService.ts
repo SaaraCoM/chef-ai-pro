@@ -173,15 +173,6 @@ async function generateWithVercelApi(input: BatchCookingInput): Promise<BatchCoo
 export const batchCookingService = {
   async generate(input: BatchCookingInput): Promise<BatchCookingPlan> {
     try {
-      return await withTimeout(generateWithVercelApi(input), BATCH_TIMEOUT_MS);
-    } catch (vercelError) {
-      const message = vercelError instanceof AppError
-        ? `${vercelError.message} ${vercelError.code ?? ""}`
-        : vercelError instanceof Error ? vercelError.message : "";
-      if (!shouldUseSecondaryFallback(message)) throw vercelError;
-    }
-
-    try {
       const { data, error } = await withTimeout(
         supabase.functions.invoke("generate-batch-cooking", { body: input }),
         BATCH_TIMEOUT_MS,
@@ -190,7 +181,11 @@ export const batchCookingService = {
       if (!data?.plan) throw new AppError(data?.error || "Respuesta vacia", "ai/empty");
       return normalizePlan(data.plan);
     } catch (error) {
-      throw error;
+      const message = error instanceof AppError
+        ? `${error.message} ${error.code ?? ""}`
+        : error instanceof Error ? error.message : "";
+      if (!shouldUseSecondaryFallback(message)) throw error;
+      return withTimeout(generateWithVercelApi(input), BATCH_TIMEOUT_MS);
     }
   },
 };

@@ -174,21 +174,16 @@ export class ImportRecipeService {
     if (localJsonRecipe) return localJsonRecipe;
 
     try {
-      return await parseWithVercelApi(input);
-    } catch (vercelError) {
-      const message = vercelError instanceof AppError
-        ? `${vercelError.message} ${vercelError.code ?? ""}`
-        : vercelError instanceof Error ? vercelError.message : "";
-      if (!shouldUseVercelFallback(message)) throw vercelError;
-    }
-
-    try {
       const { data, error } = await supabase.functions.invoke("import-recipe", { body: input });
       if (error) throw new AppError(await functionErrorMessage(error), "import/request", error);
       if (!data?.recipe) throw new AppError(data?.error || "No se pudo interpretar la receta", "import/empty");
       return normalizeRecipeJson(data.recipe);
     } catch (edgeError) {
-      throw edgeError;
+      const message = edgeError instanceof AppError
+        ? `${edgeError.message} ${edgeError.code ?? ""}`
+        : edgeError instanceof Error ? edgeError.message : "";
+      if (!shouldUseVercelFallback(message)) throw edgeError;
+      return parseWithVercelApi(input);
     }
   }
 }

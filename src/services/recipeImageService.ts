@@ -37,8 +37,8 @@ async function callVercelImage(prompt: string): Promise<string | null> {
 }
 
 async function callImage(prompt: string): Promise<string | null> {
-  const vercelImage = await callVercelImage(prompt);
-  const imageUrl = vercelImage ?? await callEdgeImage(prompt);
+  const edgeImage = await callEdgeImage(prompt);
+  const imageUrl = edgeImage ?? await callVercelImage(prompt);
   if (!imageUrl) return null;
   return recipeImageStorageService.persist(imageUrl);
 }

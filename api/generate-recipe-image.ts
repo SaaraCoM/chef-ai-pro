@@ -1,3 +1,4 @@
+import { generateImage } from "ai";
 import { createClient } from "@supabase/supabase-js";
 import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "./supabaseEnv.js";
 
@@ -59,6 +60,33 @@ class SupabaseImageGuard {
     if (!(profile?.is_creator === true || profile?.plan === "premium")) {
       throw new Error("La generacion de imagenes es Premium.");
     }
+  }
+}
+
+class AiGatewayImageProvider {
+  async generate(prompt: string): Promise<string> {
+    this.warnIfLocalGatewayEnvIsMissing();
+    const result = await generateImage({
+      model: this.getModel(),
+      prompt,
+      n: 1,
+      size: "1024x1024",
+      maxRetries: 1,
+    });
+
+    if (!result.image?.base64) throw new Error("No image returned");
+    return `data:${result.image.mediaType || "image/png"};base64,${result.image.base64}`;
+  }
+
+  private getModel(): string {
+    return process.env.AI_GATEWAY_IMAGE_MODEL
+      || process.env.DEEPSEEK_IMAGE_MODEL
+      || "openai/gpt-image-1-mini";
+  }
+
+  private warnIfLocalGatewayEnvIsMissing(): void {
+    if (process.env.VERCEL || process.env.VERCEL_OIDC_TOKEN || process.env.AI_GATEWAY_API_KEY) return;
+    console.warn("AI Gateway image generation may need VERCEL_OIDC_TOKEN. Run `vc env pull .env.local` for local tests.");
   }
 }
 
@@ -129,7 +157,8 @@ class GenerateRecipeImageHandler {
   private readonly reader = new ImageRequestReader();
   private readonly validator = new ImagePromptValidator();
   private readonly guard = new SupabaseImageGuard();
-  private readonly provider = new GeminiImageProvider();
+  private readonly provider = new AiGatewayImageProvider();
+  private readonly geminiFallback = new GeminiImageProvider();
 
   async handle(req: any, res: any): Promise<void> {
     if (req.method !== "POST") {
@@ -140,12 +169,29 @@ class GenerateRecipeImageHandler {
     try {
       const prompt = this.validator.validate(this.reader.read(req));
       await this.guard.assertPremiumUser(this.guard.getAuthHeader(req));
-      const imageUrl = await this.provider.generate(prompt);
+      const imageUrl = await this.generateImage(prompt);
       res.status(200).json({ imageUrl });
     } catch (error) {
       const status = this.statusFor(error);
       res.status(status).json({ error: error instanceof Error ? error.message : "Error interno del servidor" });
     }
+  }
+
+  private async generateImage(prompt: string): Promise<string> {
+    try {
+      return await this.provider.generate(prompt);
+    } catch (error) {
+      if (this.prefersDeepSeekImageOnly()) throw error;
+      console.error("AI Gateway image provider failed; using Gemini image fallback", {
+        error: error instanceof Error ? error.message : error,
+      });
+      return this.geminiFallback.generate(prompt);
+    }
+  }
+
+  private prefersDeepSeekImageOnly(): boolean {
+    const model = process.env.AI_GATEWAY_IMAGE_MODEL || process.env.DEEPSEEK_IMAGE_MODEL || "";
+    return model.toLowerCase().startsWith("deepseek/");
   }
 
   private statusFor(error: unknown): number {
@@ -154,6 +200,7 @@ class GenerateRecipeImageHandler {
     if (message.includes("premium")) return 403;
     if (message.includes("prompt invalido")) return 400;
     if (message.includes("demasiadas solicitudes")) return 429;
+    if (message.includes("ai gateway")) return 502;
     if (message.includes("provider status") || message.includes("no image returned")) return 502;
     return 500;
   }

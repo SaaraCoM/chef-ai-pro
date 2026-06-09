@@ -146,10 +146,10 @@ class GeminiRecipeAIService {
   private async generateRecipeOnce(req: RecipeRequest, accessToken: string): Promise<Recipe> {
     let recipe: Recipe;
     try {
-      recipe = await this.generateWithEdgeFunction(req, accessToken);
+      recipe = await this.generateWithVercelApi(req, accessToken, true);
     } catch (error) {
-      if (!this.shouldUseVercelFallback(error)) throw error;
-      recipe = await this.generateWithVercelApi(req, accessToken, this.shouldForceAiGateway(error));
+      if (!this.shouldUseEdgeFallback(error)) throw error;
+      recipe = await this.generateWithEdgeFunction(req, accessToken);
     }
 
     return this.attachReferenceImage(this.withoutPersistenceId(this.withValidImageUrl(recipe)));
@@ -290,9 +290,13 @@ class GeminiRecipeAIService {
       || message.includes("function not found");
   }
 
-  private shouldForceAiGateway(error: unknown): boolean {
+  private shouldUseEdgeFallback(error: unknown): boolean {
     const code = error instanceof AppError ? error.code ?? "" : "";
-    return code === "ai/provider-unavailable" || code === "ai/model-json";
+    const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+    return code === "ai/vercel-unreachable"
+      || message.includes("failed to fetch")
+      || message.includes("load failed")
+      || message.includes("no se pudo contactar con la api de vercel");
   }
 
   private async readResponseBody(response: Response | undefined): Promise<unknown> {

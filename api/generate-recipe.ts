@@ -771,7 +771,9 @@ FALLBACK AI GATEWAY: genera el mismo JSON exacto, completo y parseable. No uses 
   }
 
   private getModel(): string {
-    return process.env.AI_GATEWAY_MODEL || "openai/gpt-5.5";
+    return process.env.AI_GATEWAY_TEXT_MODEL
+      || process.env.AI_GATEWAY_MODEL
+      || "deepseek/deepseek-v3.2";
   }
 
   private warnIfLocalGatewayEnvIsMissing(): void {

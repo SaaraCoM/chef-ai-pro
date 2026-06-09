@@ -146,7 +146,7 @@ class GeminiRecipeAIService {
   private async generateRecipeOnce(req: RecipeRequest, accessToken: string): Promise<Recipe> {
     let recipe: Recipe;
     try {
-      recipe = await this.generateWithEdgeFunction(req);
+      recipe = await this.generateWithEdgeFunction(req, accessToken);
     } catch (error) {
       if (!this.shouldUseVercelFallback(error)) throw error;
       recipe = await this.generateWithVercelApi(req, accessToken);
@@ -209,16 +209,23 @@ class GeminiRecipeAIService {
     return rest;
   }
 
-  private async generateWithEdgeFunction(req: RecipeRequest): Promise<Recipe> {
-    const result = await withTimeout(
-      supabase.functions.invoke("generate-recipe", { body: req }),
+  private async generateWithEdgeFunction(req: RecipeRequest, accessToken: string): Promise<Recipe> {
+    const response = await withTimeout(
+      fetch(`${env.supabaseUrl.replace(/\/$/, "")}/functions/v1/generate-recipe`, {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${accessToken}`,
+          "apikey": env.supabaseAnonKey,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(this.edgeRequestPayload(req)),
+      }),
       GENERATION_TIMEOUT_MS,
     );
-    const { data, error } = result;
-    if (error) {
-      const response = (result as { response?: Response }).response;
-      const errorBody = await this.readResponseBody(response);
-      throw this.toGenerationError(error, errorBody, response?.status);
+
+    const data = await response.json().catch(() => null);
+    if (!response.ok) {
+      throw this.toGenerationError(new Error(`Edge Function returned status ${response.status}`), data, response.status);
     }
     if (data?.error) {
       throw new AppError(this.friendlyGenerationMessage(data.error, data), "ai/backend", data);
@@ -228,6 +235,18 @@ class GeminiRecipeAIService {
     }
 
     return normalizeRecipe(data.recipe as Recipe, req);
+  }
+
+  private edgeRequestPayload(req: RecipeRequest): RecipeRequest {
+    return {
+      mainIngredient: typeof req.mainIngredient === "string" ? req.mainIngredient : "",
+      desiredDish: typeof req.desiredDish === "string" ? req.desiredDish : "",
+      servings: Number.isFinite(Number(req.servings)) ? Math.min(20, Math.max(1, Math.round(Number(req.servings)))) : 2,
+      availableTools: Array.isArray(req.availableTools) ? req.availableTools : [],
+      dietaryRestrictions: Array.isArray(req.dietaryRestrictions) ? req.dietaryRestrictions : [],
+      availableIngredients: Array.isArray(req.availableIngredients) ? req.availableIngredients : [],
+      mode: req.mode === "fridge" ? "fridge" : "classic",
+    };
   }
 
   private async generateWithVercelApi(req: RecipeRequest, accessToken: string): Promise<Recipe> {
@@ -292,6 +311,14 @@ class GeminiRecipeAIService {
       );
     }
 
+    if (this.isEdgeBodyFailure(bodyMessage, status)) {
+      return new AppError(
+        "La Edge Function no pudo leer el cuerpo de la peticion. Se intentara generar desde la API de Vercel.",
+        "ai/edge-server",
+        { error, body, status },
+      );
+    }
+
     if (normalized.includes("relay error invoking") || normalized.includes("functionsrelayerror")) {
       return new AppError(
         "Supabase no pudo ejecutar la Edge Function. Se intentara generar desde la API de Vercel.",
@@ -323,7 +350,27 @@ class GeminiRecipeAIService {
       );
     }
 
+    if (normalized.includes("edge function returned status")) {
+      if (status && status >= 500) {
+        return new AppError(
+          "La Edge Function generate-recipe fallo por un problema interno. Se intentara generar desde la API de Vercel.",
+          "ai/edge-server",
+          { error, body, status },
+        );
+      }
+      return new AppError(
+        this.friendlyGenerationMessage(bodyMessage || "La Edge Function generate-recipe devolvio error.", body),
+        "ai/backend",
+        { error, body, status },
+      );
+    }
+
     return new AppError(message || "Error al generar la receta", "ai/request", error);
+  }
+
+  private isEdgeBodyFailure(message: string, status?: number): boolean {
+    const text = message.toLowerCase();
+    return status === 400 && (text.includes("body inval") || text.includes("body invá") || text.includes("body vac"));
   }
 
   private errorMessageFromBody(body: unknown): string {

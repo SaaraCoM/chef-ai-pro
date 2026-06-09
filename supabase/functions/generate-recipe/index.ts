@@ -194,7 +194,12 @@ class RequestReader {
     if (req.method !== "POST") throw new HttpError("Metodo no permitido", 405, `Method ${req.method}`);
 
     try {
-      const body = await req.json();
+      const rawBody = await req.text();
+      if (!rawBody.trim()) {
+        throw new HttpError("Body vacio", 400, "Request body is empty");
+      }
+
+      const body = this.parseBody(rawBody);
       if (!body || typeof body !== "object" || Array.isArray(body)) {
         throw new HttpError("Body invalido", 400, "Expected JSON object");
       }
@@ -202,6 +207,20 @@ class RequestReader {
     } catch (error) {
       if (error instanceof HttpError) throw error;
       throw new HttpError("Body invalido", 400, "Request body must be valid JSON");
+    }
+  }
+
+  private parseBody(rawBody: string): unknown {
+    const parsed = JSON.parse(rawBody);
+    if (typeof parsed !== "string") return parsed;
+
+    const trimmed = parsed.trim();
+    if (!trimmed) throw new HttpError("Body invalido", 400, "Expected JSON object, got empty string");
+
+    try {
+      return JSON.parse(trimmed);
+    } catch {
+      return parsed;
     }
   }
 }

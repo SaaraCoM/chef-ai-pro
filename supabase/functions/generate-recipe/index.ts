@@ -4,354 +4,636 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-function getSupabaseAuthKey(): string {
-  return Deno.env.get("SUPABASE_ANON_KEY")
-    ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY")
-    ?? "";
-}
+type RecipeMode = "classic" | "fridge";
+type JsonRecord = Record<string, unknown>;
 
-const SYSTEM_PROMPT = `Eres un GPT especializado en búsqueda, adaptación y generación de recetas de cocina que funcionen en la práctica y tengan excelente sabor.
-Tu objetivo es proporcionar recetas claras, fiables, reproducibles y adaptadas al contexto del usuario.
-Comportamiento obligatorio: SIEMPRE generas recetas ejecutables, adaptas raciones, utensilios y restricciones, priorizas sabor, usas pasos claros y precisos.
-NUNCA inventes técnicas absurdas, instrucciones vagas, ignores restricciones, pidas utensilios sin alternativa, ni uses medidas ambiguas.
-Devuelves exclusivamente JSON válido UTF-8 según el esquema solicitado. Los temporizadores deben ser realistas: timerSeconds=0 si no aplica; añade segundos coherentes si hay espera, cocción, reposo, horneado o reducción. Cantidades numéricas con unidades claras (g, ml, unidad, cucharada, cucharadita, pizca). Incluye sustituciones por ingrediente y alternativas reales por utensilio.`;
-
-const SCHEMA_HINT = `Responde solo con JSON con este esquema:
-{
-  "title": "",
-  "summary": { "whatItIs": "", "difficulty": "", "estimatedTimeMinutes": 0 },
-  "assumptions": [""],
-  "kcal": 0,
-  "servings": 0,
-  "ingredients": [ { "name": "", "quantity": 0, "unit": "", "substitutions": [""] } ],
-  "tools": [ { "name": "", "alternative": "" } ],
-  "steps": [ { "text": "", "timeMinutes": 0, "visualCue": "", "timerSeconds": 0, "stepIngredients": ["nombre exacto del ingrediente con cantidad y unidad"] } ],
-  "keyPoints": { "criticalTechniques": [""], "commonMistakes": [""], "howToKnowItIsDone": [""] },
-  "variations": [""]
-}
-IMPORTANTE: para cada paso, "stepIngredients" debe listar los ingredientes EXACTOS que se usan en ese paso, indicando cantidades y unidades reutilizando los del array "ingredients". Si un paso no usa ingredientes (ej. precalentar horno), devuelve [].`;
-
-const FAST_SYSTEM_PROMPT = "Genera recetas reales, claras y cocinables. Respeta raciones, utensilios y restricciones. Devuelve solo JSON valido segun el esquema. Usa pasos breves, cantidades numericas con unidades claras y timerSeconds solo cuando haya espera, coccion o reposo.";
-
-const FAST_SCHEMA_HINT = `JSON:
-{
-  "title": "",
-  "summary": { "whatItIs": "", "difficulty": "", "estimatedTimeMinutes": 0 },
-  "assumptions": [],
-  "kcal": 0,
-  "servings": 0,
-  "ingredients": [ { "name": "", "quantity": 0, "unit": "", "substitutions": [] } ],
-  "tools": [ { "name": "", "alternative": "" } ],
-  "steps": [ { "text": "", "timeMinutes": 0, "visualCue": "", "timerSeconds": 0, "stepIngredients": [] } ],
-  "keyPoints": { "criticalTechniques": [], "commonMistakes": [], "howToKnowItIsDone": [] },
-  "variations": []
-}
-Maximo: 10 ingredientes, 8 pasos, 3 puntos por lista y 3 variaciones.`;
-
-function buildUserPrompt(req: {
-  mainIngredient: string;
+interface RecipeRequestBody {
+  mainIngredient?: string;
   desiredDish?: string;
-  servings: number;
+  servings?: number;
   availableTools?: string[];
   dietaryRestrictions?: string[];
   availableIngredients?: string[];
-  mode?: "classic" | "fridge";
-}) {
-  const mode = req.mode ?? "classic";
-  const fridgeLine =
-    mode === "fridge"
-      ? `MODO NEVERA: inventa una receta usando PREFERENTEMENTE estos ingredientes disponibles en la nevera/despensa: ${(req.availableIngredients ?? []).join(", ") || "(ninguno)"}. Puedes añadir condimentos básicos (sal, pimienta, aceite, agua) si hacen falta. No inventes ingredientes ausentes salvo condimentos básicos.`
-      : "";
-  const mainLine = req.mainIngredient
-    ? `ingredientePrincipal=${req.mainIngredient}`
-    : `ingredientePrincipal=(libre, elige tú uno coherente con el plato deseado o los ingredientes disponibles)`;
-  return `Datos del usuario:
-${mainLine}
-platoDeseado=${req.desiredDish || "(libre)"}
-raciones=${req.servings}
-utensiliosDisponibles=${(req.availableTools ?? []).join(", ") || "(no especificado)"}
-restricciones=${(req.dietaryRestrictions ?? []).join(", ") || "(ninguna)"}
-${fridgeLine}
-
-${SCHEMA_HINT}`;
+  mode?: RecipeMode;
+  noCache?: boolean;
 }
 
-function buildFastUserPrompt(req: {
-  mainIngredient: string;
-  desiredDish?: string;
-  servings: number;
-  availableTools?: string[];
-  dietaryRestrictions?: string[];
-  availableIngredients?: string[];
-  mode?: "classic" | "fridge";
-}) {
-  const mode = req.mode ?? "classic";
-  const fridgeLine =
-    mode === "fridge"
-      ? `Nevera: usar preferentemente ${(req.availableIngredients ?? []).join(", ") || "(ninguno)"}.`
-      : "";
-  return `Ingrediente=${req.mainIngredient || "(libre)"}
-Plato=${req.desiredDish || "(libre)"}
-Raciones=${req.servings}
-Utensilios=${(req.availableTools ?? []).join(", ") || "(no especificado)"}
-Restricciones=${(req.dietaryRestrictions ?? []).join(", ") || "(ninguna)"}
-${fridgeLine}
-
-${FAST_SCHEMA_HINT}`;
+class HttpError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number,
+    public readonly details = "",
+  ) {
+    super(message);
+  }
 }
 
-function stripFences(t: string) {
-  return t.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/i, "").trim();
-}
-function extractJson(t: string) {
-  const c = stripFences(t);
-  const a = c.indexOf("{");
-  const b = c.lastIndexOf("}");
-  return a !== -1 && b !== -1 ? c.slice(a, b + 1) : c;
+class JsonResponse {
+  static ok(body: JsonRecord): Response {
+    return new Response(JSON.stringify(body), {
+      status: 200,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+
+  static error(message: string, status: number, details = ""): Response {
+    return new Response(JSON.stringify({ error: message, details, status }), {
+      status,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
 }
 
-function repairCommonJsonIssues(json: string) {
-  return json
-    .replace(/,\s*([}\]])/g, "$1")
-    .replace(/[\u201C\u201D]/g, "\"")
-    .replace(/[\u2018\u2019]/g, "'");
+class EnvReader {
+  getSupabaseUrl(): string {
+    const value = Deno.env.get("SUPABASE_URL") ?? "";
+    if (!value) throw new HttpError("Error interno del servidor", 500, "Missing SUPABASE_URL");
+    return value;
+  }
+
+  getSupabaseAuthKey(): string {
+    const value = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? "";
+    if (!value) throw new HttpError("Error interno del servidor", 500, "Missing SUPABASE_ANON_KEY");
+    return value;
+  }
+
+  getServiceRoleKey(): string {
+    const value = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+    if (!value) throw new HttpError("Error interno del servidor", 500, "Missing SUPABASE_SERVICE_ROLE_KEY");
+    return value;
+  }
+
+  getGeminiApiKey(): string {
+    const value = Deno.env.get("GEMINI_API_KEY") ?? "";
+    if (!value) throw new HttpError("Error interno del servidor", 500, "Missing GEMINI_API_KEY");
+    return value;
+  }
 }
 
-function parseModelJson(content: string) {
-  const json = extractJson(content);
-  try {
-    return JSON.parse(json);
-  } catch (error) {
+class RequestReader {
+  async read(req: Request): Promise<RecipeRequestBody> {
+    if (req.method === "OPTIONS") throw new HttpError("ok", 204);
+    if (req.method !== "POST") throw new HttpError("Metodo no permitido", 405, `Method ${req.method}`);
+
     try {
-      return JSON.parse(repairCommonJsonIssues(json));
-    } catch {
-      console.error("Bad JSON from model", {
-        error: error instanceof Error ? error.message : error,
-        preview: json.slice(0, 1200),
-      });
-      throw new Error("invalid_model_json");
+      const body = await req.json();
+      if (!body || typeof body !== "object" || Array.isArray(body)) {
+        throw new HttpError("Body invalido", 400, "Expected JSON object");
+      }
+      return body as RecipeRequestBody;
+    } catch (error) {
+      if (error instanceof HttpError) throw error;
+      throw new HttpError("Body invalido", 400, "Request body must be valid JSON");
     }
   }
 }
 
-// Normalises the request body so semantically-equal requests produce the
-// same cache key (case, whitespace and order should not matter).
-function normalizeRequest(body: Record<string, unknown>) {
-  const norm = (s: unknown) => (typeof s === "string" ? s.trim().toLowerCase() : "");
-  const arr = (v: unknown) =>
-    Array.isArray(v) ? [...new Set(v.map((x) => norm(x)).filter(Boolean))].sort() : [];
-  return {
-    mode: body?.mode === "fridge" ? "fridge" : "classic",
-    mainIngredient: norm(body?.mainIngredient),
-    desiredDish: norm(body?.desiredDish),
-    servings: Number(body?.servings ?? 2) || 2,
-    availableTools: arr(body?.availableTools),
-    dietaryRestrictions: arr(body?.dietaryRestrictions),
-    availableIngredients: arr(body?.availableIngredients),
-  };
-}
+class RecipeRequestValidator {
+  validate(body: RecipeRequestBody): RecipeRequestBody {
+    const mode = body.mode === "fridge" ? "fridge" : "classic";
+    const hasMain = this.hasText(body.mainIngredient);
+    const hasDish = this.hasText(body.desiredDish);
+    const hasFridge = Array.isArray(body.availableIngredients) && body.availableIngredients.length > 0;
 
-async function sha256Hex(s: string) {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
-  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-
-  try {
-    // Require authenticated user to prevent anonymous AI credit abuse
-    const authHeader = req.headers.get("Authorization");
-    if (!authHeader) {
-      return new Response(JSON.stringify({ error: "Unauthorized" }), {
-        status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    if (!hasMain && !hasDish && !(mode === "fridge" && hasFridge)) {
+      throw new HttpError("Indica al menos un ingrediente, un plato deseado, o ingredientes de la nevera.", 400);
     }
-    const { createClient } = await import("npm:@supabase/supabase-js@2");
-    const sb = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      getSupabaseAuthKey(),
+
+    return {
+      mainIngredient: this.cleanText(body.mainIngredient),
+      desiredDish: this.cleanText(body.desiredDish),
+      servings: this.servings(body.servings),
+      availableTools: this.cleanArray(body.availableTools),
+      dietaryRestrictions: this.cleanArray(body.dietaryRestrictions),
+      availableIngredients: this.cleanArray(body.availableIngredients),
+      mode,
+      noCache: body.noCache === true,
+    };
+  }
+
+  private hasText(value: unknown): boolean {
+    return typeof value === "string" && value.trim().length > 0;
+  }
+
+  private cleanText(value: unknown): string {
+    return typeof value === "string" ? value.trim() : "";
+  }
+
+  private cleanArray(value: unknown): string[] {
+    if (!Array.isArray(value)) return [];
+    const items: string[] = [];
+    for (const item of value) {
+      if (typeof item === "string" && item.trim()) items.push(item.trim());
+    }
+    return items;
+  }
+
+  private servings(value: unknown): number {
+    const parsed = Number(value ?? 8);
+    if (!Number.isFinite(parsed)) return 8;
+    return Math.min(20, Math.max(1, Math.round(parsed)));
+  }
+}
+
+class PromptBuilder {
+  private readonly systemPrompt = `Devuelve exclusivamente JSON valido. No uses Markdown. No incluyas explicaciones. No incluyas texto antes ni despues. La respuesta debe cumplir exactamente esta estructura: assumptions array, baseServings number, id uuid string, imageUrl string, ingredients array con baseQuantity number, name string, quantity number, substitutions array y unit string, kcal number, keyPoints con commonMistakes array, criticalTechniques array y howToKnowItIsDone array, servings number, steps array con stepIngredients array, text string, timeMinutes number, timerSeconds number y visualCue string, summary con difficulty string, estimatedTimeMinutes number y whatItIs string, title string, tools array con alternative string y name string, variations array. Todos los campos son obligatorios. Numeros como numeros, no strings. Arrays aunque solo haya un elemento.`;
+
+  private readonly schemaHint = `JSON exacto:
+{
+  "assumptions": ["string"],
+  "baseServings": 8,
+  "id": "uuid",
+  "imageUrl": "string",
+  "ingredients": [
+    { "baseQuantity": 0, "name": "string", "quantity": 0, "substitutions": ["string"], "unit": "string" }
+  ],
+  "kcal": 0,
+  "keyPoints": {
+    "commonMistakes": ["string"],
+    "criticalTechniques": ["string"],
+    "howToKnowItIsDone": ["string"]
+  },
+  "servings": 8,
+  "steps": [
+    { "stepIngredients": ["string"], "text": "string", "timeMinutes": 0, "timerSeconds": 0, "visualCue": "string" }
+  ],
+  "summary": { "difficulty": "string", "estimatedTimeMinutes": 0, "whatItIs": "string" },
+  "title": "string",
+  "tools": [
+    { "alternative": "string", "name": "string" }
+  ],
+  "variations": ["string"]
+}
+Maximo: 10 ingredientes, 8 pasos, 3 puntos por lista y 3 variaciones. imageUrl debe ser string; usa "" si no generas imagen.`;
+
+  getSystemPrompt(): string {
+    return this.systemPrompt;
+  }
+
+  buildUserPrompt(req: RecipeRequestBody): string {
+    const mode = req.mode === "fridge" ? "fridge" : "classic";
+    const fridgeLine = mode === "fridge"
+      ? `Nevera: usar preferentemente ${(req.availableIngredients ?? []).join(", ") || "(ninguno)"}.`
+      : "";
+
+    return `Ingrediente=${req.mainIngredient || "(libre)"}
+Plato=${req.desiredDish || "(libre)"}
+Raciones=${req.servings ?? 8}
+Utensilios=${(req.availableTools ?? []).join(", ") || "(no especificado)"}
+Restricciones=${(req.dietaryRestrictions ?? []).join(", ") || "(ninguna)"}
+${fridgeLine}
+
+${this.schemaHint}`;
+  }
+}
+
+class JsonExtractor {
+  extract(text: string): string {
+    const withoutFences = text.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/i, "").trim();
+    const start = withoutFences.indexOf("{");
+    if (start === -1) throw new HttpError("JSON invalido o incompleto devuelto por IA", 422, "No JSON object found");
+
+    let depth = 0;
+    let inString = false;
+    let escaped = false;
+    for (let index = start; index < withoutFences.length; index += 1) {
+      const char = withoutFences[index];
+      if (escaped) {
+        escaped = false;
+        continue;
+      }
+      if (char === "\\") {
+        escaped = inString;
+        continue;
+      }
+      if (char === "\"") {
+        inString = !inString;
+        continue;
+      }
+      if (inString) continue;
+      if (char === "{") depth += 1;
+      if (char === "}") depth -= 1;
+      if (depth === 0) return withoutFences.slice(start, index + 1);
+    }
+
+    throw new HttpError("JSON invalido o incompleto devuelto por IA", 422, "Unclosed JSON object");
+  }
+
+  parse(text: string): JsonRecord {
+    const json = this.extract(text);
+    try {
+      const parsed = JSON.parse(json);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        throw new HttpError("JSON invalido o incompleto devuelto por IA", 422, "Root must be an object");
+      }
+      return parsed as JsonRecord;
+    } catch (error) {
+      if (error instanceof HttpError) throw error;
+      const repaired = json
+        .replace(/,\s*([}\]])/g, "$1")
+        .replace(/[\u201C\u201D]/g, "\"")
+        .replace(/[\u2018\u2019]/g, "'");
+      try {
+        const parsed = JSON.parse(repaired);
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+          throw new HttpError("JSON invalido o incompleto devuelto por IA", 422, "Root must be an object");
+        }
+        return parsed as JsonRecord;
+      } catch {
+        console.error("generate-recipe: bad JSON from AI", { preview: json.slice(0, 1200) });
+        throw new HttpError("JSON invalido o incompleto devuelto por IA", 422, "Model response is not valid JSON");
+      }
+    }
+  }
+}
+
+class RecipeJsonValidator {
+  validate(recipe: unknown): JsonRecord {
+    if (!this.isObject(recipe)) throw new HttpError("JSON invalido o incompleto devuelto por IA", 422, "recipe must be object");
+    const value = recipe as JsonRecord;
+
+    this.assertStringArray(value.assumptions, "assumptions");
+    this.assertNumber(value.baseServings, "baseServings");
+    this.assertString(value.id, "id");
+    this.assertString(value.imageUrl, "imageUrl");
+    this.assertNumber(value.kcal, "kcal");
+    this.assertNumber(value.servings, "servings");
+    this.assertString(value.title, "title");
+    this.assertStringArray(value.variations, "variations");
+
+    this.validateIngredients(value.ingredients);
+    this.validateKeyPoints(value.keyPoints);
+    this.validateSteps(value.steps);
+    this.validateSummary(value.summary);
+    this.validateTools(value.tools);
+
+    return value;
+  }
+
+  private validateIngredients(value: unknown): void {
+    if (!Array.isArray(value)) this.fail("ingredients must be array");
+    for (let index = 0; index < value.length; index += 1) {
+      const item = value[index];
+      if (!this.isObject(item)) this.fail(`ingredients[${index}] must be object`);
+      this.assertNumber(item.baseQuantity, `ingredients[${index}].baseQuantity`);
+      this.assertString(item.name, `ingredients[${index}].name`);
+      this.assertNumber(item.quantity, `ingredients[${index}].quantity`);
+      this.assertStringArray(item.substitutions, `ingredients[${index}].substitutions`);
+      this.assertString(item.unit, `ingredients[${index}].unit`);
+    }
+  }
+
+  private validateKeyPoints(value: unknown): void {
+    if (!this.isObject(value)) this.fail("keyPoints must be object");
+    this.assertStringArray(value.commonMistakes, "keyPoints.commonMistakes");
+    this.assertStringArray(value.criticalTechniques, "keyPoints.criticalTechniques");
+    this.assertStringArray(value.howToKnowItIsDone, "keyPoints.howToKnowItIsDone");
+  }
+
+  private validateSteps(value: unknown): void {
+    if (!Array.isArray(value)) this.fail("steps must be array");
+    for (let index = 0; index < value.length; index += 1) {
+      const item = value[index];
+      if (!this.isObject(item)) this.fail(`steps[${index}] must be object`);
+      this.assertStringArray(item.stepIngredients, `steps[${index}].stepIngredients`);
+      this.assertString(item.text, `steps[${index}].text`);
+      this.assertNumber(item.timeMinutes, `steps[${index}].timeMinutes`);
+      this.assertNumber(item.timerSeconds, `steps[${index}].timerSeconds`);
+      this.assertString(item.visualCue, `steps[${index}].visualCue`);
+    }
+  }
+
+  private validateSummary(value: unknown): void {
+    if (!this.isObject(value)) this.fail("summary must be object");
+    this.assertString(value.difficulty, "summary.difficulty");
+    this.assertNumber(value.estimatedTimeMinutes, "summary.estimatedTimeMinutes");
+    this.assertString(value.whatItIs, "summary.whatItIs");
+  }
+
+  private validateTools(value: unknown): void {
+    if (!Array.isArray(value)) this.fail("tools must be array");
+    for (let index = 0; index < value.length; index += 1) {
+      const item = value[index];
+      if (!this.isObject(item)) this.fail(`tools[${index}] must be object`);
+      this.assertString(item.alternative, `tools[${index}].alternative`);
+      this.assertString(item.name, `tools[${index}].name`);
+    }
+  }
+
+  private assertString(value: unknown, path: string): void {
+    if (typeof value !== "string") this.fail(`${path} must be string`);
+  }
+
+  private assertNumber(value: unknown, path: string): void {
+    if (typeof value !== "number" || !Number.isFinite(value)) this.fail(`${path} must be number`);
+  }
+
+  private assertStringArray(value: unknown, path: string): void {
+    if (!Array.isArray(value)) this.fail(`${path} must be array`);
+    for (let index = 0; index < value.length; index += 1) {
+      if (typeof value[index] !== "string") this.fail(`${path}[${index}] must be string`);
+    }
+  }
+
+  private isObject(value: unknown): value is JsonRecord {
+    return !!value && typeof value === "object" && !Array.isArray(value);
+  }
+
+  private fail(details: string): never {
+    console.error("generate-recipe: schema validation failed", { details });
+    throw new HttpError("JSON invalido o incompleto devuelto por IA", 422, details);
+  }
+}
+
+class CacheKeyBuilder {
+  normalize(body: RecipeRequestBody): JsonRecord {
+    return {
+      mode: body.mode === "fridge" ? "fridge" : "classic",
+      mainIngredient: this.norm(body.mainIngredient),
+      desiredDish: this.norm(body.desiredDish),
+      servings: Number(body.servings ?? 8) || 8,
+      availableTools: this.arr(body.availableTools),
+      dietaryRestrictions: this.arr(body.dietaryRestrictions),
+      availableIngredients: this.arr(body.availableIngredients),
+    };
+  }
+
+  async hash(body: RecipeRequestBody): Promise<string> {
+    const buffer = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(this.normalize(body))));
+    return Array.from(new Uint8Array(buffer)).map((item) => item.toString(16).padStart(2, "0")).join("");
+  }
+
+  private norm(value: unknown): string {
+    return typeof value === "string" ? value.trim().toLowerCase() : "";
+  }
+
+  private arr(value: unknown): string[] {
+    if (!Array.isArray(value)) return [];
+    const unique = new Set<string>();
+    for (const item of value) {
+      const normalized = this.norm(item);
+      if (normalized) unique.add(normalized);
+    }
+    return Array.from(unique).sort();
+  }
+}
+
+class GeminiProvider {
+  constructor(
+    private readonly env: EnvReader,
+    private readonly promptBuilder: PromptBuilder,
+    private readonly extractor: JsonExtractor,
+    private readonly validator: RecipeJsonValidator,
+  ) {}
+
+  async generate(body: RecipeRequestBody): Promise<JsonRecord> {
+    const apiKey = this.env.getGeminiApiKey();
+    const model = "gemini-2.5-flash";
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 22000);
+
+    try {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: this.promptBuilder.getSystemPrompt() }] },
+          contents: [{ role: "user", parts: [{ text: this.promptBuilder.buildUserPrompt(body) }] }],
+          generationConfig: { responseMimeType: "application/json", temperature: 0.35, maxOutputTokens: 4096 },
+        }),
+      });
+
+      console.info("generate-recipe: AI response", { status: response.status });
+      if (!response.ok) {
+        const details = await response.text().catch(() => "");
+        console.error("generate-recipe: AI provider error", { status: response.status, details: details.slice(0, 800) });
+        throw new HttpError("Error del agente IA", 502, `Provider status ${response.status}`);
+      }
+
+      const data = await response.json();
+      const content = this.extractContent(data);
+      return this.validator.validate(this.extractor.parse(content));
+    } catch (error) {
+      if (error instanceof HttpError) throw error;
+      if (error instanceof DOMException && error.name === "AbortError") {
+        throw new HttpError("Error del agente IA", 502, "AI provider timeout");
+      }
+      throw new HttpError("Error del agente IA", 502, error instanceof Error ? error.message : "Unknown AI error");
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  private extractContent(data: unknown): string {
+    const parts = (data as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> })
+      ?.candidates?.[0]?.content?.parts;
+    if (!Array.isArray(parts)) return "";
+    const texts: string[] = [];
+    for (const part of parts) {
+      if (typeof part.text === "string") texts.push(part.text);
+    }
+    return texts.join("");
+  }
+}
+
+class SupabaseGateway {
+  private createClientPromise?: Promise<typeof import("npm:@supabase/supabase-js@2")>;
+
+  constructor(private readonly env: EnvReader) {}
+
+  async createUserClient(authHeader: string) {
+    const { createClient } = await this.loadClient();
+    return createClient(
+      this.env.getSupabaseUrl(),
+      this.env.getSupabaseAuthKey(),
       { global: { headers: { Authorization: authHeader } } },
     );
-    const { data: userData, error: userErr } = await sb.auth.getUser();
-    if (userErr || !userData?.user) {
-      return new Response(JSON.stringify({ error: "Unauthorized" }), {
-        status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+  }
+
+  async createAdminClient() {
+    const { createClient } = await this.loadClient();
+    return createClient(this.env.getSupabaseUrl(), this.env.getServiceRoleKey());
+  }
+
+  private loadClient() {
+    if (!this.createClientPromise) {
+      this.createClientPromise = import("npm:@supabase/supabase-js@2");
     }
+    return this.createClientPromise;
+  }
+}
 
-    // Service-role client for plan/quota enforcement (cannot be tampered by client).
-    const admin = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-    );
-    const userId = userData.user.id;
+class AuthService {
+  constructor(private readonly supabaseGateway: SupabaseGateway) {}
 
-    const { data: profileRow } = await admin
+  async requireUser(req: Request): Promise<{ userId: string; userClient: any; adminClient: any }> {
+    const authHeader = req.headers.get("Authorization") ?? "";
+    if (!authHeader) throw new HttpError("Unauthorized", 401, "Missing Authorization header");
+
+    const userClient = await this.supabaseGateway.createUserClient(authHeader);
+    const { data, error } = await userClient.auth.getUser();
+    if (error || !data?.user) throw new HttpError("Unauthorized", 401, "Invalid Supabase session");
+
+    const adminClient = await this.supabaseGateway.createAdminClient();
+    return { userId: data.user.id, userClient, adminClient };
+  }
+}
+
+class UsagePolicy {
+  private readonly freeDailyRecipes = 5;
+
+  async assertCanGenerate(admin: any, userId: string, mode: RecipeMode): Promise<{ isPremium: boolean; today: string }> {
+    const { data: profile } = await admin
       .from("profiles")
       .select("plan, is_creator")
       .eq("id", userId)
       .maybeSingle();
-    const isPremium =
-      profileRow?.is_creator === true || profileRow?.plan === "premium";
 
-    // Daily quota for free users — enforced server-side.
-    const FREE_DAILY_RECIPES = 5;
+    const isPremium = profile?.is_creator === true || profile?.plan === "premium";
     const today = new Date().toISOString().slice(0, 10);
-    if (!isPremium) {
-      const { data: usageRow } = await admin
-        .from("usage_limits")
-        .select("recipes_generated_today")
-        .eq("user_id", userId)
-        .eq("date", today)
-        .maybeSingle();
-      const used = usageRow?.recipes_generated_today ?? 0;
-      if (used >= FREE_DAILY_RECIPES) {
-        return new Response(
-          JSON.stringify({ error: "Has alcanzado el límite diario gratuito. Hazte Premium para recetas ilimitadas." }),
-          { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-        );
-      }
+    if (isPremium) return { isPremium, today };
+
+    const { data: usageRow } = await admin
+      .from("usage_limits")
+      .select("recipes_generated_today, fridge_feature_used")
+      .eq("user_id", userId)
+      .eq("date", today)
+      .maybeSingle();
+
+    if ((usageRow?.recipes_generated_today ?? 0) >= this.freeDailyRecipes) {
+      throw new HttpError("Has alcanzado el limite diario gratuito. Hazte Premium para recetas ilimitadas.", 403);
     }
 
-    const body = await req.json();
-    const mode = body?.mode === "fridge" ? "fridge" : "classic";
-    const hasMain = typeof body?.mainIngredient === "string" && body.mainIngredient.trim().length > 0;
-    const hasFridge = Array.isArray(body?.availableIngredients) && body.availableIngredients.length > 0;
-    const hasDish = typeof body?.desiredDish === "string" && body.desiredDish.trim().length > 0;
-    if (!hasMain && !hasDish && !(mode === "fridge" && hasFridge)) {
-      return new Response(JSON.stringify({ error: "Indica al menos un ingrediente, un plato deseado, o ingredientes de la nevera." }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    // Fridge mode is premium-only.
-    if (mode === "fridge" && !isPremium) {
-      // Allow first free trial: only if the free user has never used fridge before.
+    if (mode === "fridge") {
       const { data: everUsed } = await admin
         .from("usage_limits")
         .select("id")
         .eq("user_id", userId)
         .eq("fridge_feature_used", true)
         .limit(1);
-      if ((everUsed?.length ?? 0) > 0) {
-        return new Response(JSON.stringify({ error: "El modo nevera completo es Premium." }), {
-          status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
+      if ((everUsed?.length ?? 0) > 0) throw new HttpError("El modo nevera completo es Premium.", 403);
     }
 
-    // --- Per-user cache lookup ---
-    const normalized = normalizeRequest(body);
-    const cacheKeySrc = JSON.stringify(normalized);
-    const promptHash = await sha256Hex(cacheKeySrc);
-    const useCache = body?.noCache !== true;
-    if (useCache) {
-      const { data: cached } = await sb
-        .from("recipe_cache")
-        .select("data")
-        .eq("user_id", userId)
-        .eq("prompt_hash", promptHash)
-        .maybeSingle();
-      if (cached?.data) {
-        return new Response(JSON.stringify({ recipe: cached.data, cached: true }), {
-          status: 200,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-    }
-
-    const apiKey = Deno.env.get("GEMINI_API_KEY");
-    if (!apiKey) {
-      console.error("generate-recipe: missing GEMINI_API_KEY");
-      return new Response(JSON.stringify({ error: "Error interno del servidor" }), {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    const model = "gemini-2.5-flash";
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 22000);
-    const resp = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      signal: controller.signal,
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: FAST_SYSTEM_PROMPT }] },
-        contents: [{ role: "user", parts: [{ text: buildFastUserPrompt(body) }] }],
-        generationConfig: { responseMimeType: "application/json", temperature: 0.35, maxOutputTokens: 4096 },
-      }),
-    });
-    clearTimeout(timeout);
-
-    if (resp.status === 429) {
-      return new Response(JSON.stringify({ error: "Demasiadas solicitudes, espera un momento." }), {
-        status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-    if (!resp.ok) {
-      const txt = await resp.text();
-      console.error("AI gateway error", resp.status, txt);
-      return new Response(JSON.stringify({ error: "Error del proveedor de IA" }), {
-        status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    const data = await resp.json();
-    const content: string =
-      data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("") ?? "";
-    let parsed: unknown;
-    try { parsed = parseModelJson(content); }
-    catch (e) {
-      return new Response(JSON.stringify({ error: "La IA devolvio un JSON invalido. Intentalo de nuevo con una peticion mas concreta." }), {
-        status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    // Persist in user cache (best-effort, ignore conflicts)
-    if (useCache && parsed && typeof parsed === "object") {
-      const title = (parsed as { title?: string })?.title ?? "";
-      await sb
-        .from("recipe_cache")
-        .upsert(
-          { user_id: userId, prompt_hash: promptHash, title, data: parsed, created_by: userId },
-          { onConflict: "user_id,prompt_hash" },
-        )
-        .then(({ error }) => { if (error) console.error("cache upsert", error); });
-    }
-
-    // Increment server-side daily quota (free users) and mark fridge usage.
-    if (!isPremium) {
-      const { data: usageRow } = await admin
-        .from("usage_limits")
-        .select("recipes_generated_today, fridge_feature_used")
-        .eq("user_id", userId)
-        .eq("date", today)
-        .maybeSingle();
-      const next = (usageRow?.recipes_generated_today ?? 0) + 1;
-      const fridgeUsed = (usageRow?.fridge_feature_used ?? false) || mode === "fridge";
-      await admin
-        .from("usage_limits")
-        .upsert(
-          { user_id: userId, date: today, recipes_generated_today: next, fridge_feature_used: fridgeUsed },
-          { onConflict: "user_id,date" },
-        )
-        .then(({ error }) => { if (error) console.error("usage upsert", error); });
-    }
-
-    return new Response(JSON.stringify({ recipe: parsed, cached: false }), {
-      status: 200,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
-  } catch (e) {
-    console.error("generate-recipe unhandled error", e);
-    return new Response(JSON.stringify({ error: "Error interno del servidor" }), {
-      status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return { isPremium, today };
   }
-});
+
+  async increment(admin: any, userId: string, today: string, mode: RecipeMode): Promise<void> {
+    const { data: usageRow } = await admin
+      .from("usage_limits")
+      .select("recipes_generated_today, fridge_feature_used")
+      .eq("user_id", userId)
+      .eq("date", today)
+      .maybeSingle();
+
+    const next = (usageRow?.recipes_generated_today ?? 0) + 1;
+    const fridgeUsed = (usageRow?.fridge_feature_used ?? false) || mode === "fridge";
+    const { error } = await admin
+      .from("usage_limits")
+      .upsert(
+        { user_id: userId, date: today, recipes_generated_today: next, fridge_feature_used: fridgeUsed },
+        { onConflict: "user_id,date" },
+      );
+    if (error) console.error("generate-recipe: usage upsert failed", { message: error.message });
+  }
+}
+
+class RecipeCache {
+  constructor(
+    private readonly keyBuilder: CacheKeyBuilder,
+    private readonly validator: RecipeJsonValidator,
+  ) {}
+
+  async get(userClient: any, userId: string, body: RecipeRequestBody): Promise<{ recipe: JsonRecord | null; key: string }> {
+    const key = await this.keyBuilder.hash(body);
+    if (body.noCache === true) return { recipe: null, key };
+
+    const { data, error } = await userClient
+      .from("recipe_cache")
+      .select("data")
+      .eq("user_id", userId)
+      .eq("prompt_hash", key)
+      .maybeSingle();
+    if (error) {
+      console.error("generate-recipe: cache read failed", { message: error.message });
+      return { recipe: null, key };
+    }
+    if (!data?.data) return { recipe: null, key };
+
+    try {
+      return { recipe: this.validator.validate(data.data), key };
+    } catch (error) {
+      console.error("generate-recipe: ignoring invalid cached recipe", {
+        details: error instanceof HttpError ? error.details : "unknown",
+      });
+      return { recipe: null, key };
+    }
+  }
+
+  async set(userClient: any, userId: string, key: string, recipe: JsonRecord, body: RecipeRequestBody): Promise<void> {
+    if (body.noCache === true) return;
+    const { error } = await userClient
+      .from("recipe_cache")
+      .upsert(
+        { user_id: userId, prompt_hash: key, title: recipe.title, data: recipe, created_by: userId },
+        { onConflict: "user_id,prompt_hash" },
+      );
+    if (error) console.error("generate-recipe: cache upsert failed", { message: error.message });
+  }
+}
+
+class GenerateRecipeHandler {
+  private readonly env = new EnvReader();
+  private readonly reader = new RequestReader();
+  private readonly requestValidator = new RecipeRequestValidator();
+  private readonly recipeValidator = new RecipeJsonValidator();
+  private readonly supabaseGateway = new SupabaseGateway(this.env);
+  private readonly authService = new AuthService(this.supabaseGateway);
+  private readonly usagePolicy = new UsagePolicy();
+  private readonly cache = new RecipeCache(new CacheKeyBuilder(), this.recipeValidator);
+  private readonly provider = new GeminiProvider(
+    this.env,
+    new PromptBuilder(),
+    new JsonExtractor(),
+    this.recipeValidator,
+  );
+
+  async handle(req: Request): Promise<Response> {
+    if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+
+    try {
+      console.info("generate-recipe: start", { method: req.method });
+      const body = this.requestValidator.validate(await this.reader.read(req));
+      console.info("generate-recipe: body", {
+        mode: body.mode,
+        servings: body.servings,
+        toolsCount: body.availableTools?.length ?? 0,
+        restrictionsCount: body.dietaryRestrictions?.length ?? 0,
+        fridgeCount: body.availableIngredients?.length ?? 0,
+      });
+
+      const { userId, userClient, adminClient } = await this.authService.requireUser(req);
+      const access = await this.usagePolicy.assertCanGenerate(adminClient, userId, body.mode ?? "classic");
+      const cached = await this.cache.get(userClient, userId, body);
+      if (cached.recipe) return JsonResponse.ok({ recipe: cached.recipe, cached: true });
+
+      const recipe = await this.provider.generate(body);
+      await this.cache.set(userClient, userId, cached.key, recipe, body);
+      if (!access.isPremium) await this.usagePolicy.increment(adminClient, userId, access.today, body.mode ?? "classic");
+
+      return JsonResponse.ok({ recipe, cached: false });
+    } catch (error) {
+      if (error instanceof HttpError) {
+        if (error.status === 204) return new Response("ok", { headers: corsHeaders });
+        return JsonResponse.error(error.message, error.status, error.details);
+      }
+      console.error("generate-recipe: unhandled error", error);
+      return JsonResponse.error("Error interno del servidor", 500, error instanceof Error ? error.message : "Unknown error");
+    }
+  }
+}
+
+const handler = new GenerateRecipeHandler();
+
+Deno.serve((req) => handler.handle(req));

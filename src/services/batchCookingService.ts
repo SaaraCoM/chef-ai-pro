@@ -47,13 +47,87 @@ export interface BatchCookingInput {
 
 const BATCH_TIMEOUT_MS = 30000;
 
-function shouldUseVercelFallback(message: string): boolean {
+function shouldUseSecondaryFallback(message: string): boolean {
   const normalized = message.toLowerCase();
   return normalized.includes("failed to send")
+    || normalized.includes("failed to fetch")
+    || normalized.includes("network")
+    || normalized.includes("timeout")
+    || normalized.includes("ai gateway")
+    || normalized.includes("gateway")
+    || normalized.includes("503")
+    || normalized.includes("502")
+    || normalized.includes("500")
     || normalized.includes("edge function returned")
     || normalized.includes("proveedor de ia")
     || normalized.includes("json invalido")
     || normalized.includes("json inv");
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+}
+
+function asString(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function asNumber(value: unknown, fallback: number): number {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
+}
+
+function asArray(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : [];
+}
+
+function asStringArray(value: unknown): string[] {
+  if (typeof value === "string") return value.trim() ? [value.trim()] : [];
+  return asArray(value).map(asString).filter(Boolean);
+}
+
+function normalizePlan(candidate: unknown): BatchCookingPlan {
+  const row = asRecord(candidate);
+  const recipes = asArray(row.recipes).map((item) => {
+    const recipe = asRecord(item);
+    return {
+      title: asString(recipe.title),
+      servings: asNumber(recipe.servings, 1),
+      mainIngredients: asStringArray(recipe.mainIngredients),
+      cookMinutes: asNumber(recipe.cookMinutes, 0),
+      notes: asString(recipe.notes),
+    };
+  }).filter((recipe) => recipe.title);
+
+  const shoppingList = asArray(row.shoppingList).map((item) => {
+    const shoppingItem = asRecord(item);
+    return {
+      name: asString(shoppingItem.name),
+      quantity: asNumber(shoppingItem.quantity, 0),
+      unit: asString(shoppingItem.unit),
+    };
+  }).filter((item) => item.name);
+
+  const cookingOrder = asArray(row.cookingOrder).map((item, index) => {
+    const step = asRecord(item);
+    return {
+      step: asNumber(step.step, index + 1),
+      action: asString(step.action),
+      timeMinutes: asNumber(step.timeMinutes, 0),
+      parallelWith: asStringArray(step.parallelWith),
+    };
+  }).filter((step) => step.action);
+
+  return {
+    title: asString(row.title) || "Plan de batch cooking",
+    summary: asString(row.summary),
+    totalTimeMinutes: asNumber(row.totalTimeMinutes, cookingOrder.reduce((sum, step) => sum + step.timeMinutes, 0)),
+    servingsTotal: asNumber(row.servingsTotal, recipes.reduce((sum, recipe) => sum + recipe.servings, 0)),
+    recipes,
+    shoppingList,
+    cookingOrder,
+    storageTips: asStringArray(row.storageTips),
+  };
 }
 
 async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
@@ -87,17 +161,26 @@ async function generateWithVercelApi(input: BatchCookingInput): Promise<BatchCoo
   const data = await response.json().catch(() => null);
 
   if (!response.ok) {
-    throw new AppError(data?.error || "Error al generar el plan", "ai/vercel-api");
+    throw new AppError(data?.error || "Error al generar el plan", `http/${response.status}`);
   }
   if (!data?.plan) {
     throw new AppError(data?.error || "Respuesta vacia", "ai/vercel-empty");
   }
 
-  return data.plan as BatchCookingPlan;
+  return normalizePlan(data.plan);
 }
 
 export const batchCookingService = {
   async generate(input: BatchCookingInput): Promise<BatchCookingPlan> {
+    try {
+      return await withTimeout(generateWithVercelApi(input), BATCH_TIMEOUT_MS);
+    } catch (vercelError) {
+      const message = vercelError instanceof AppError
+        ? `${vercelError.message} ${vercelError.code ?? ""}`
+        : vercelError instanceof Error ? vercelError.message : "";
+      if (!shouldUseSecondaryFallback(message)) throw vercelError;
+    }
+
     try {
       const { data, error } = await withTimeout(
         supabase.functions.invoke("generate-batch-cooking", { body: input }),
@@ -105,11 +188,9 @@ export const batchCookingService = {
       );
       if (error) throw new AppError(error.message || "Error al generar el plan", "ai/request", error);
       if (!data?.plan) throw new AppError(data?.error || "Respuesta vacia", "ai/empty");
-      return data.plan as BatchCookingPlan;
+      return normalizePlan(data.plan);
     } catch (error) {
-      const message = error instanceof Error ? error.message : "";
-      if (!shouldUseVercelFallback(message)) throw error;
-      return generateWithVercelApi(input);
+      throw error;
     }
   },
 };

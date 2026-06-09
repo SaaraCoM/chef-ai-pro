@@ -10,6 +10,14 @@ export interface RecipeImportInput {
 function shouldUseVercelFallback(message: string): boolean {
   const normalized = message.toLowerCase();
   return normalized.includes("failed to send")
+    || normalized.includes("failed to fetch")
+    || normalized.includes("network")
+    || normalized.includes("timeout")
+    || normalized.includes("ai gateway")
+    || normalized.includes("gateway")
+    || normalized.includes("503")
+    || normalized.includes("502")
+    || normalized.includes("500")
     || normalized.includes("edge function returned")
     || normalized.includes("proveedor de ia")
     || normalized.includes("json invalido")
@@ -33,6 +41,51 @@ function asArray(value: unknown): unknown[] {
   return Array.isArray(value) ? value : [];
 }
 
+function asStringArray(value: unknown): string[] {
+  if (typeof value === "string") return value.trim() ? [value.trim()] : [];
+  return asArray(value).map(asString).filter(Boolean);
+}
+
+function normalizeIngredient(value: unknown) {
+  if (typeof value === "string") {
+    return { name: value.trim(), quantity: 0, unit: "", substitutions: [] };
+  }
+
+  const row = asRecord(value);
+  return {
+    name: asString(row.name) || asString(row.text),
+    quantity: asNumber(row.quantity, 0),
+    unit: asString(row.unit),
+    substitutions: asStringArray(row.substitutions),
+    baseQuantity: row.baseQuantity === undefined ? undefined : asNumber(row.baseQuantity, 0),
+  };
+}
+
+function normalizeTool(value: unknown) {
+  if (typeof value === "string") return { name: value.trim(), alternative: "" };
+  const row = asRecord(value);
+  return {
+    name: asString(row.name),
+    alternative: asString(row.alternative),
+  };
+}
+
+function normalizeStep(value: unknown) {
+  if (typeof value === "string") {
+    return { text: value.trim(), timeMinutes: 0, visualCue: "", timerSeconds: 0, stepIngredients: [] };
+  }
+
+  const row = asRecord(value);
+  return {
+    text: asString(row.text) || asString(row.instruction) || asString(row.action),
+    timeMinutes: asNumber(row.timeMinutes, asNumber(row.minutes, 0)),
+    visualCue: asString(row.visualCue),
+    timerSeconds: asNumber(row.timerSeconds, 0),
+    stepIngredients: asStringArray(row.stepIngredients),
+    imageUrl: asString(row.imageUrl) || undefined,
+  };
+}
+
 function normalizeRecipeJson(candidate: unknown): Recipe {
   const row = asRecord(candidate);
   const raw = asRecord(row.data ?? row.recipe ?? candidate);
@@ -47,19 +100,20 @@ function normalizeRecipeJson(candidate: unknown): Recipe {
       difficulty: asString(summary.difficulty) || asString(raw.difficulty) || "Facil",
       estimatedTimeMinutes: asNumber(summary.estimatedTimeMinutes, asNumber(raw.total_time, 0)),
     },
-    assumptions: asArray(raw.assumptions).filter((item) => typeof item === "string"),
+    assumptions: asStringArray(raw.assumptions),
     kcal: asNumber(raw.kcal, 0),
     servings: Math.max(1, Math.round(asNumber(raw.servings, 2))),
     baseServings: raw.baseServings ? Math.max(1, Math.round(asNumber(raw.baseServings, 2))) : undefined,
-    ingredients: asArray(raw.ingredients),
-    tools: asArray(raw.tools),
-    steps: asArray(raw.steps),
+    ingredients: asArray(raw.ingredients).map(normalizeIngredient).filter((ingredient) => ingredient.name),
+    tools: asArray(raw.tools).map(normalizeTool).filter((tool) => tool.name),
+    steps: asArray(raw.steps).map(normalizeStep).filter((step) => step.text),
     keyPoints: {
-      criticalTechniques: asArray(keyPoints.criticalTechniques).filter((item) => typeof item === "string"),
-      commonMistakes: asArray(keyPoints.commonMistakes).filter((item) => typeof item === "string"),
-      howToKnowItIsDone: asArray(keyPoints.howToKnowItIsDone).filter((item) => typeof item === "string"),
+      criticalTechniques: asStringArray(keyPoints.criticalTechniques),
+      commonMistakes: asStringArray(keyPoints.commonMistakes),
+      howToKnowItIsDone: asStringArray(keyPoints.howToKnowItIsDone),
     },
-    variations: asArray(raw.variations).filter((item) => typeof item === "string"),
+    variations: asStringArray(raw.variations),
+    imageUrl: asString(raw.imageUrl) || asString(raw.image_url) || undefined,
     source: raw.source === "generated" || raw.source === "batch_cooking" || raw.source === "manual" ? raw.source : "imported",
     sourceUrl: asString(raw.sourceUrl) || asString(raw.source_url) || undefined,
     importedAt: asString(raw.importedAt) || new Date().toISOString(),
@@ -86,13 +140,13 @@ async function parseWithVercelApi(input: RecipeImportInput): Promise<Recipe> {
   const data = await response.json().catch(() => null);
 
   if (!response.ok) {
-    throw new AppError(data?.error || "No se pudo importar la receta", "import/vercel-api");
+    throw new AppError(data?.error || "No se pudo importar la receta", `http/${response.status}`);
   }
   if (!data?.recipe) {
     throw new AppError(data?.error || "No se pudo interpretar la receta", "import/vercel-empty");
   }
 
-  return data.recipe as Recipe;
+  return normalizeRecipeJson(data.recipe);
 }
 
 async function functionErrorMessage(error: unknown): Promise<string> {
@@ -120,14 +174,21 @@ export class ImportRecipeService {
     if (localJsonRecipe) return localJsonRecipe;
 
     try {
+      return await parseWithVercelApi(input);
+    } catch (vercelError) {
+      const message = vercelError instanceof AppError
+        ? `${vercelError.message} ${vercelError.code ?? ""}`
+        : vercelError instanceof Error ? vercelError.message : "";
+      if (!shouldUseVercelFallback(message)) throw vercelError;
+    }
+
+    try {
       const { data, error } = await supabase.functions.invoke("import-recipe", { body: input });
       if (error) throw new AppError(await functionErrorMessage(error), "import/request", error);
       if (!data?.recipe) throw new AppError(data?.error || "No se pudo interpretar la receta", "import/empty");
-      return data.recipe as Recipe;
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "";
-      if (!shouldUseVercelFallback(message)) throw error;
-      return parseWithVercelApi(input);
+      return normalizeRecipeJson(data.recipe);
+    } catch (edgeError) {
+      throw edgeError;
     }
   }
 }

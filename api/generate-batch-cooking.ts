@@ -1,3 +1,4 @@
+import { generateText } from "ai";
 import { createClient } from "@supabase/supabase-js";
 import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "./supabaseEnv.js";
 
@@ -124,8 +125,143 @@ ${this.schema}`;
   }
 }
 
+class BatchCookingJsonParser {
+  parse(content: string): unknown {
+    const json = this.extractJson(content);
+    try {
+      return JSON.parse(json);
+    } catch (error) {
+      try {
+        return JSON.parse(this.repairCommonJsonIssues(json));
+      } catch {
+        console.error("Bad batch cooking JSON from provider", {
+          error: error instanceof Error ? error.message : error,
+          preview: json.slice(0, 1200),
+        });
+        throw new Error("La IA devolvio un JSON invalido. Intentalo de nuevo con una peticion mas concreta.");
+      }
+    }
+  }
+
+  private extractJson(text: string): string {
+    const clean = text.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/i, "").trim();
+    const start = clean.indexOf("{");
+    const end = clean.lastIndexOf("}");
+    return start !== -1 && end !== -1 ? clean.slice(start, end + 1) : clean;
+  }
+
+  private repairCommonJsonIssues(json: string): string {
+    return json
+      .replace(/,\s*([}\]])/g, "$1")
+      .replace(/[\u201C\u201D]/g, "\"")
+      .replace(/[\u2018\u2019]/g, "'");
+  }
+}
+
+class BatchCookingPlanNormalizer {
+  normalize(value: unknown): Record<string, unknown> {
+    const row = this.record(value);
+    const recipes = this.array(row.recipes).map((item) => this.recipe(item)).filter((item) => item.title);
+    const shoppingList = this.array(row.shoppingList).map((item) => this.shoppingItem(item)).filter((item) => item.name);
+    const cookingOrder = this.array(row.cookingOrder).map((item, index) => this.step(item, index)).filter((item) => item.action);
+
+    return {
+      title: this.string(row.title) || "Plan de batch cooking",
+      summary: this.string(row.summary),
+      totalTimeMinutes: this.number(row.totalTimeMinutes, cookingOrder.reduce((sum, item) => sum + item.timeMinutes, 0)),
+      servingsTotal: this.number(row.servingsTotal, recipes.reduce((sum, item) => sum + item.servings, 0)),
+      recipes,
+      shoppingList,
+      cookingOrder,
+      storageTips: this.stringArray(row.storageTips),
+    };
+  }
+
+  private recipe(value: unknown) {
+    const row = this.record(value);
+    return {
+      title: this.string(row.title),
+      servings: this.number(row.servings, 1),
+      mainIngredients: this.stringArray(row.mainIngredients),
+      cookMinutes: this.number(row.cookMinutes, 0),
+      notes: this.string(row.notes),
+    };
+  }
+
+  private shoppingItem(value: unknown) {
+    const row = this.record(value);
+    return {
+      name: this.string(row.name),
+      quantity: this.number(row.quantity, 0),
+      unit: this.string(row.unit),
+    };
+  }
+
+  private step(value: unknown, index: number) {
+    const row = this.record(value);
+    return {
+      step: this.number(row.step, index + 1),
+      action: this.string(row.action),
+      timeMinutes: this.number(row.timeMinutes, 0),
+      parallelWith: this.stringArray(row.parallelWith),
+    };
+  }
+
+  private record(value: unknown): Record<string, unknown> {
+    return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+  }
+
+  private array(value: unknown): unknown[] {
+    return Array.isArray(value) ? value : [];
+  }
+
+  private string(value: unknown): string {
+    return typeof value === "string" ? value.trim() : "";
+  }
+
+  private number(value: unknown, fallback: number): number {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
+  }
+
+  private stringArray(value: unknown): string[] {
+    if (typeof value === "string") return value.trim() ? [value.trim()] : [];
+    return this.array(value).map((item) => this.string(item)).filter(Boolean);
+  }
+}
+
+class AiGatewayBatchCookingProvider {
+  constructor(
+    private readonly promptBuilder: BatchCookingPromptBuilder,
+    private readonly parser: BatchCookingJsonParser,
+  ) {}
+
+  async generate(req: BatchCookingRequestBody): Promise<unknown> {
+    const { text } = await generateText({
+      model: this.getModel(),
+      system: this.promptBuilder.getSystemPrompt(),
+      prompt: this.promptBuilder.buildUserPrompt(req),
+      temperature: 0.25,
+      maxOutputTokens: 4096,
+      maxRetries: 1,
+    });
+
+    return this.parser.parse(text);
+  }
+
+  private getModel(): string {
+    return process.env.AI_GATEWAY_BATCH_MODEL
+      || process.env.AI_GATEWAY_TEXT_MODEL
+      || process.env.AI_GATEWAY_MODEL
+      || "deepseek/deepseek-v3.2";
+  }
+}
+
 class GeminiBatchCookingProvider {
-  constructor(private readonly promptBuilder: BatchCookingPromptBuilder) {}
+  constructor(
+    private readonly promptBuilder: BatchCookingPromptBuilder,
+    private readonly parser: BatchCookingJsonParser,
+  ) {}
 
   async generate(req: BatchCookingRequestBody): Promise<unknown> {
     const apiKey = process.env.GEMINI_API_KEY || "";
@@ -155,7 +291,7 @@ class GeminiBatchCookingProvider {
       }
 
       const data = await response.json();
-      return this.parseModelJson(this.extractContent(data));
+      return this.parser.parse(this.extractContent(data));
     } finally {
       clearTimeout(timeout);
     }
@@ -170,43 +306,16 @@ class GeminiBatchCookingProvider {
     }
     return texts.join("");
   }
-
-  private extractJson(text: string): string {
-    const clean = text.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/i, "").trim();
-    const start = clean.indexOf("{");
-    const end = clean.lastIndexOf("}");
-    return start !== -1 && end !== -1 ? clean.slice(start, end + 1) : clean;
-  }
-
-  private parseModelJson(content: string): unknown {
-    const json = this.extractJson(content);
-    try {
-      return JSON.parse(json);
-    } catch (error) {
-      try {
-        return JSON.parse(this.repairCommonJsonIssues(json));
-      } catch {
-        console.error("Bad batch cooking JSON from Gemini", {
-          error: error instanceof Error ? error.message : error,
-          preview: json.slice(0, 1200),
-        });
-        throw new Error("La IA devolvio un JSON invalido. Intentalo de nuevo con una peticion mas concreta.");
-      }
-    }
-  }
-
-  private repairCommonJsonIssues(json: string): string {
-    return json
-      .replace(/,\s*([}\]])/g, "$1")
-      .replace(/[\u201C\u201D]/g, "\"")
-      .replace(/[\u2018\u2019]/g, "'");
-  }
 }
 
 class GenerateBatchCookingHandler {
   private readonly reader = new BatchCookingRequestReader();
   private readonly guard = new SupabasePremiumGuard();
-  private readonly provider = new GeminiBatchCookingProvider(new BatchCookingPromptBuilder());
+  private readonly promptBuilder = new BatchCookingPromptBuilder();
+  private readonly parser = new BatchCookingJsonParser();
+  private readonly normalizer = new BatchCookingPlanNormalizer();
+  private readonly provider = new AiGatewayBatchCookingProvider(this.promptBuilder, this.parser);
+  private readonly geminiFallback = new GeminiBatchCookingProvider(this.promptBuilder, this.parser);
 
   async handle(req: any, res: any): Promise<void> {
     if (req.method !== "POST") {
@@ -219,12 +328,23 @@ class GenerateBatchCookingHandler {
       const body = this.reader.read(req);
       const userId = await this.guard.getUserId(this.guard.getAuthHeader(req));
       await this.guard.assertPremium(userId);
-      const plan = await this.provider.generate(body);
+      const plan = this.normalizer.normalize(await this.generatePlan(body));
       res.status(200).json({ plan });
     } catch (error) {
       res.status(this.statusFor(error)).json({
         error: error instanceof Error ? error.message : "Error interno del servidor",
       });
+    }
+  }
+
+  private async generatePlan(body: BatchCookingRequestBody): Promise<unknown> {
+    try {
+      return await this.provider.generate(body);
+    } catch (error) {
+      console.error("AI Gateway batch cooking provider failed; using Gemini fallback", {
+        error: error instanceof Error ? error.message : error,
+      });
+      return this.geminiFallback.generate(body);
     }
   }
 

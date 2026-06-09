@@ -1,3 +1,5 @@
+import { generateText } from "ai";
+
 const SYSTEM_PROMPT = "Convierte recetas externas en JSON valido para NotCooked. No inventes datos si faltan: usa valores razonables y marca cantidades ambiguas con quantity=0 y unit=\"\". Devuelve solo JSON.";
 
 const SCHEMA = `{
@@ -44,6 +46,45 @@ function readString(value: unknown): string {
   if (value && typeof value === "object" && "text" in value) return readString((value as { text?: unknown }).text);
   if (value && typeof value === "object" && "name" in value) return readString((value as { name?: unknown }).name);
   return "";
+}
+
+function readNumber(value: unknown, fallback = 0): number {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
+}
+
+function readStringArray(value: unknown): string[] {
+  if (typeof value === "string") return value.trim() ? [value.trim()] : [];
+  return asArray(value).map((item) => readString(item)).filter(Boolean);
+}
+
+function normalizeIngredient(value: unknown) {
+  if (typeof value === "string") {
+    return { name: value.trim(), quantity: 0, unit: "", substitutions: [] };
+  }
+
+  const row = value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+  return {
+    name: readString(row.name) || readString(row.text),
+    quantity: readNumber(row.quantity, 0),
+    unit: readString(row.unit),
+    substitutions: readStringArray(row.substitutions),
+  };
+}
+
+function normalizeStep(value: unknown) {
+  if (typeof value === "string") {
+    return { text: value.trim(), timeMinutes: 0, visualCue: "", timerSeconds: 0, stepIngredients: [] };
+  }
+
+  const row = value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+  return {
+    text: readString(row.text) || readString(row.instruction) || readString(row.action),
+    timeMinutes: readNumber(row.timeMinutes, readNumber(row.minutes, 0)),
+    visualCue: readString(row.visualCue),
+    timerSeconds: readNumber(row.timerSeconds, 0),
+    stepIngredients: readStringArray(row.stepIngredients),
+  };
 }
 
 function slugHint(sourceUrl: string): string {
@@ -337,6 +378,9 @@ function parseModelJson(content: string): Record<string, unknown> {
 
 function toRecipe(parsed: Record<string, unknown>) {
   const total = Number(parsed.total_time ?? parsed.prep_time ?? parsed.cook_time ?? 0) || 0;
+  const ingredients = asArray(parsed.ingredients).map(normalizeIngredient).filter((ingredient) => ingredient.name);
+  const steps = asArray(parsed.steps).map(normalizeStep).filter((step) => step.text);
+
   return {
     title: String(parsed.title || "Receta importada"),
     description: String(parsed.description || ""),
@@ -354,12 +398,49 @@ function toRecipe(parsed: Record<string, unknown>) {
     kcal: 0,
     servings: Number(parsed.servings ?? 2) || 2,
     baseServings: Number(parsed.servings ?? 2) || 2,
-    ingredients: Array.isArray(parsed.ingredients) ? parsed.ingredients : [],
+    ingredients,
     tools: [],
-    steps: Array.isArray(parsed.steps) ? parsed.steps : [],
+    steps,
     keyPoints: { criticalTechniques: [], commonMistakes: [], howToKnowItIsDone: [] },
     variations: [],
   };
+}
+
+function getImportModel(): string {
+  return process.env.AI_GATEWAY_IMPORT_MODEL
+    || process.env.AI_GATEWAY_TEXT_MODEL
+    || process.env.AI_GATEWAY_MODEL
+    || "deepseek/deepseek-v3.2";
+}
+
+function buildImportPrompt(sourceUrl: string, sourceText: string): string {
+  return `URL original: ${sourceUrl || "(sin URL)"}
+Texto de receta:
+${sourceText.slice(0, 18000)}
+
+Devuelve solo JSON con este esquema:
+${SCHEMA}`;
+}
+
+async function parseWithAiGateway(sourceUrl: string, sourceText: string) {
+  const { text } = await generateText({
+    model: getImportModel(),
+    system: SYSTEM_PROMPT,
+    prompt: buildImportPrompt(sourceUrl, sourceText),
+    temperature: 0.2,
+    maxOutputTokens: 4096,
+    maxRetries: 1,
+  });
+
+  const parsed = parseModelJson(text);
+  if (sourceUrl && !parsed.source_url) parsed.source_url = sourceUrl;
+
+  const recipe = toRecipe(parsed);
+  if (recipe.ingredients.length === 0 || recipe.steps.length === 0) {
+    throw new Error("La URL se ha podido leer, pero no contiene ingredientes y pasos suficientes para exportar una receta.");
+  }
+
+  return recipe;
 }
 
 async function parseWithGemini(sourceUrl: string, sourceText: string) {
@@ -368,19 +449,12 @@ async function parseWithGemini(sourceUrl: string, sourceText: string) {
     throw new Error("GEMINI_API_KEY no esta configurada en Vercel.");
   }
 
-  const prompt = `URL original: ${sourceUrl || "(sin URL)"}
-Texto de receta:
-${sourceText.slice(0, 18000)}
-
-Devuelve solo JSON con este esquema:
-${SCHEMA}`;
-
   const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      contents: [{ role: "user", parts: [{ text: buildImportPrompt(sourceUrl, sourceText) }] }],
       generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 4096 },
     }),
   });
@@ -394,11 +468,36 @@ ${SCHEMA}`;
   const parsed = parseModelJson(content);
   if (sourceUrl && !parsed.source_url) parsed.source_url = sourceUrl;
 
-  if (!Array.isArray(parsed.ingredients) || parsed.ingredients.length === 0 || !Array.isArray(parsed.steps) || parsed.steps.length === 0) {
+  const recipe = toRecipe(parsed);
+  if (recipe.ingredients.length === 0 || recipe.steps.length === 0) {
     throw new Error("La URL se ha podido leer, pero no contiene ingredientes y pasos suficientes para exportar una receta.");
   }
 
-  return toRecipe(parsed);
+  return recipe;
+}
+
+function shouldUseGeminiFallback(error: unknown): boolean {
+  const message = error instanceof Error ? error.message.toLowerCase() : "";
+  return message.includes("json invalido")
+    || message.includes("provider")
+    || message.includes("gateway")
+    || message.includes("ai gateway")
+    || message.includes("rate")
+    || message.includes("503")
+    || message.includes("502")
+    || message.includes("500");
+}
+
+async function parseWithProviderFallback(sourceUrl: string, sourceText: string) {
+  try {
+    return await parseWithAiGateway(sourceUrl, sourceText);
+  } catch (error) {
+    if (!shouldUseGeminiFallback(error)) throw error;
+    console.error("AI Gateway import provider failed; using Gemini fallback", {
+      error: error instanceof Error ? error.message : error,
+    });
+    return parseWithGemini(sourceUrl, sourceText);
+  }
 }
 
 export default async function handler(req: any, res: any) {
@@ -439,7 +538,7 @@ export default async function handler(req: any, res: any) {
       return;
     }
 
-    res.status(200).json({ recipe: await parseWithGemini(sourceUrl, sourceText) });
+    res.status(200).json({ recipe: await parseWithProviderFallback(sourceUrl, sourceText) });
   } catch (error) {
     res.status(500).json({ error: error instanceof Error ? error.message : "Fallo al importar receta" });
   }

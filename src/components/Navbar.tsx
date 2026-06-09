@@ -2,6 +2,7 @@ import { Link, NavLink, useNavigate } from "react-router-dom";
 import { ChefHat, LogOut, Sparkles, BookMarked, Crown, Refrigerator, User, CalendarDays, Layers, Shield, ShoppingBasket, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { AppLogo } from "@/components/AppLogo";
 import { useAuthStore } from "@/features/auth/authStore";
 import { authRepository } from "@/repositories/authRepository";
 import { APP_NAME } from "@/core/constants";
@@ -33,9 +34,7 @@ export function Navbar() {
     <header className="sticky top-0 z-40 border-b border-border/40 bg-background/70 backdrop-blur-xl">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
         <Link to="/" className="flex items-center gap-2 font-semibold">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl gradient-primary text-primary-foreground shadow-elegant">
-            <ChefHat className="h-5 w-5" />
-          </span>
+          <AppLogo className="h-9 w-9 rounded-xl" />
           <span className="hidden sm:inline">{APP_NAME}</span>
         </Link>
 

@@ -53,13 +53,20 @@ class GeminiRecipeAIService {
       throw new AppError("Inicia sesion para generar recetas.", "ai/auth");
     }
 
+    try {
+      return await this.generateWithEdgeFunction(req);
+    } catch (error) {
+      if (!this.shouldUseVercelFallback(error)) throw error;
+      return this.generateWithVercelApi(req, sessionData.session.access_token);
+    }
+  }
+
+  private async generateWithEdgeFunction(req: RecipeRequest): Promise<Recipe> {
     const { data, error } = await withTimeout(
       supabase.functions.invoke("generate-recipe", { body: req }),
       GENERATION_TIMEOUT_MS,
     );
-    if (error) {
-      throw this.toGenerationError(error);
-    }
+    if (error) throw this.toGenerationError(error);
     if (data?.error) {
       throw new AppError(data.error, "ai/backend", data);
     }
@@ -70,6 +77,46 @@ class GeminiRecipeAIService {
     return normalizeRecipe(data.recipe as Recipe, req);
   }
 
+  private async generateWithVercelApi(req: RecipeRequest, accessToken: string): Promise<Recipe> {
+    const response = await withTimeout(
+      fetch("/api/generate-recipe", {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${accessToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(req),
+      }),
+      GENERATION_TIMEOUT_MS,
+    );
+
+    const data = await response.json().catch(() => null);
+    if (data?.error) {
+      throw new AppError(data.error, "ai/vercel-api", data);
+    }
+    if (!response.ok) {
+      throw new AppError("No se pudo generar la receta desde Vercel.", "ai/vercel-api", data);
+    }
+    if (!data?.recipe) {
+      throw new AppError("Respuesta vacia de la IA", "ai/empty");
+    }
+
+    return normalizeRecipe(data.recipe as Recipe, req);
+  }
+
+  private shouldUseVercelFallback(error: unknown): boolean {
+    const code = error instanceof AppError ? error.code ?? "" : "";
+    const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+    return code === "ai/edge-unreachable"
+      || code === "ai/edge-non-2xx"
+      || code === "ai/request"
+      || code === "ai/backend"
+      || message.includes("edge function returned a non-2xx status code")
+      || message.includes("failed to send a request to the edge function")
+      || message.includes("functionshttperror")
+      || message.includes("function not found");
+  }
+
   private toGenerationError(error: unknown): AppError {
     const message = error instanceof Error ? error.message : String(error);
     const normalized = message.toLowerCase();
@@ -77,6 +124,14 @@ class GeminiRecipeAIService {
       return new AppError(
         "No se pudo contactar con la Edge Function generate-recipe. Revisa que exista y este desplegada en Supabase.",
         "ai/edge-unreachable",
+        error,
+      );
+    }
+
+    if (normalized.includes("edge function returned a non-2xx status code")) {
+      return new AppError(
+        "La Edge Function generate-recipe devolvio error. Se intentara generar desde la API de Vercel.",
+        "ai/edge-non-2xx",
         error,
       );
     }

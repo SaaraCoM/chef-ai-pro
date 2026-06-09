@@ -3,7 +3,8 @@ import { Link } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { ChefHat, Loader2, MailCheck } from "lucide-react";
+import { Loader2, MailCheck } from "lucide-react";
+import { AppLogo } from "@/components/AppLogo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -39,9 +40,7 @@ export default function ForgotPasswordPage() {
     <div className="flex min-h-screen items-center justify-center gradient-hero px-4 py-12">
       <div className="w-full max-w-md">
         <div className="mb-8 flex flex-col items-center gap-3 text-center">
-          <span className="flex h-14 w-14 items-center justify-center rounded-2xl gradient-primary text-primary-foreground shadow-elegant">
-            <ChefHat className="h-7 w-7" />
-          </span>
+          <AppLogo className="h-14 w-14" />
           <h1 className="text-3xl">He olvidado mi contraseña</h1>
           <p className="text-muted-foreground">Te enviaremos un enlace para restablecerla.</p>
         </div>

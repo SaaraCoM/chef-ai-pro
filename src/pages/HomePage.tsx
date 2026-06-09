@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { PremiumButton } from "@/components/PremiumButton";
 import { SectionCard } from "@/components/SectionCard";
+import { AppLogo } from "@/components/AppLogo";
 import { useAuthStore } from "@/features/auth/authStore";
 import { Seo } from "@/components/Seo";
 
@@ -37,9 +38,7 @@ export default function HomePage() {
       <section className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr] lg:items-stretch">
         <div className="glass relative overflow-hidden rounded-2xl p-6 sm:p-8">
           <div className="absolute right-6 top-6 hidden h-24 w-24 rounded-full border border-primary/20 sm:block animate-soft-pulse" />
-          <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-2xl gradient-primary text-primary-foreground shadow-elegant animate-float">
-            <ChefHat className="h-7 w-7" />
-          </div>
+          <AppLogo className="mb-6 h-14 w-14 animate-float" />
           <h1 className="mb-3 max-w-2xl text-4xl sm:text-5xl">Tu cocina organizada con IA</h1>
           {user?.displayName && <p className="mb-2 text-base text-muted-foreground">Hola, {user.displayName}</p>}
           <p className="max-w-xl text-lg text-muted-foreground">

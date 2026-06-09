@@ -1,4 +1,4 @@
-import { SubscriptionActivator } from "./subscriptionActivation";
+import { SubscriptionActivator } from "./subscriptionActivation.js";
 
 export type PayPalPlan = "monthly" | "yearly";
 

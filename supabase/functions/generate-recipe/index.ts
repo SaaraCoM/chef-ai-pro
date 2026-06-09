@@ -70,7 +70,10 @@ class EnvReader {
   }
 
   getGeminiApiKey(): string {
-    const value = Deno.env.get("GEMINI_API_KEY") ?? "";
+    const value = Deno.env.get("GEMINI_API_KEY")
+      ?? Deno.env.get("GOOGLE_API_KEY")
+      ?? Deno.env.get("GOOGLE_GENERATIVE_AI_API_KEY")
+      ?? "";
     if (!value) throw new HttpError("Error interno del servidor", 500, "Missing GEMINI_API_KEY");
     return value;
   }
@@ -452,8 +455,11 @@ class GeminiProvider {
 
   async generate(body: RecipeRequestBody): Promise<JsonRecord> {
     const apiKey = this.env.getGeminiApiKey();
-    const model = "gemini-2.5-flash";
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+    return this.generateWithModel(body, apiKey, "gemini-2.5-flash");
+  }
+
+  private async generateWithModel(body: RecipeRequestBody, apiKey: string, model: string): Promise<JsonRecord> {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 22000);
 
@@ -472,7 +478,7 @@ class GeminiProvider {
       console.info("generate-recipe: AI response", { status: response.status });
       if (!response.ok) {
         const details = await response.text().catch(() => "");
-        console.error("generate-recipe: AI provider error", { status: response.status, details: details.slice(0, 800) });
+        console.error("generate-recipe: AI provider error", { model, status: response.status, details: details.slice(0, 800) });
         throw new HttpError("Error del agente IA", 502, `Provider status ${response.status}`);
       }
 

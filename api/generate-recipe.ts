@@ -173,11 +173,21 @@ class GeminiRecipeProvider {
   constructor(private readonly promptBuilder: RecipePromptBuilder) {}
 
   async generate(req: RecipeRequestBody): Promise<unknown> {
-    const apiKey = process.env.GEMINI_API_KEY || "";
+    const apiKey = this.getApiKey();
     if (!apiKey) throw new Error("Falta GEMINI_API_KEY en Vercel.");
 
-    const model = "gemini-2.5-flash";
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+    return this.generateWithModel(req, apiKey, "gemini-2.5-flash");
+  }
+
+  private getApiKey(): string {
+    return process.env.GEMINI_API_KEY
+      || process.env.GOOGLE_API_KEY
+      || process.env.GOOGLE_GENERATIVE_AI_API_KEY
+      || "";
+  }
+
+  private async generateWithModel(req: RecipeRequestBody, apiKey: string, model: string): Promise<unknown> {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 22000);
 
@@ -196,8 +206,12 @@ class GeminiRecipeProvider {
       if (response.status === 429) throw new Error("Demasiadas solicitudes, espera un momento.");
       if (!response.ok) {
         const details = await response.text().catch(() => "");
-        console.error("Gemini provider error", response.status, details);
-        throw new Error("Error del proveedor de IA.");
+        console.error("Gemini provider error", {
+          model,
+          status: response.status,
+          details: details.slice(0, 1000),
+        });
+        throw new Error(`Provider status ${response.status}`);
       }
 
       const data = await response.json();
@@ -301,7 +315,9 @@ class GenerateRecipeHandler {
     const message = error instanceof Error ? error.message.toLowerCase() : "";
     if (message.includes("unauthorized")) return 401;
     if (message.includes("limite diario")) return 429;
+    if (message.includes("demasiadas solicitudes")) return 429;
     if (message.includes("json invalido")) return 502;
+    if (message.includes("proveedor de ia")) return 502;
     if (message.includes("premium")) return 403;
     if (message.includes("indica al menos")) return 400;
     return 500;

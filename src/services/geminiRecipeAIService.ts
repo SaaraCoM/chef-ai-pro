@@ -48,6 +48,11 @@ class GeminiRecipeAIService {
       );
     }
 
+    const { data: sessionData } = await supabase.auth.getSession();
+    if (!sessionData.session?.access_token) {
+      throw new AppError("Inicia sesion para generar recetas.", "ai/auth");
+    }
+
     const { data, error } = await withTimeout(
       supabase.functions.invoke("generate-recipe", { body: req }),
       GENERATION_TIMEOUT_MS,
@@ -70,7 +75,7 @@ class GeminiRecipeAIService {
     const normalized = message.toLowerCase();
     if (normalized.includes("failed to send a request to the edge function")) {
       return new AppError(
-        "No se pudo contactar con la Edge Function generate-recipe. Revisa que este desplegada en Supabase y que Vercel tenga VITE_SUPABASE_URL y la clave publica correctas.",
+        "No se pudo contactar con la Edge Function generate-recipe. Revisa que exista y este desplegada en Supabase.",
         "ai/edge-unreachable",
         error,
       );

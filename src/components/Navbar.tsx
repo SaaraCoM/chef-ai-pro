@@ -19,7 +19,7 @@ const items = [
   { to: "/import", label: "Importar", icon: Upload },
 ];
 
-export function Navbar() {
+export function Navbar({ isSidebar }: { isSidebar?: boolean }) {
   const user = useAuthStore((s) => s.user);
   const isPremium = useAuthStore((s) => s.isPremium);
   const isCreator = useAuthStore((s) => s.profile?.isCreator ?? false);
@@ -30,16 +30,16 @@ export function Navbar() {
     navigate("/login", { replace: true });
   };
 
-  return (
-    <header className="sticky top-0 z-40 border-b border-border/60 bg-background/86 backdrop-blur-xl">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-        <Link to="/" className="flex items-center gap-2.5 font-bold">
-          <AppLogo className="h-10 w-10 rounded-2xl" />
-          <span className="hidden text-base sm:inline">{APP_NAME}</span>
+  if (isSidebar) {
+    return (
+      <div className="flex h-full flex-col p-6">
+        <Link to="/" className="flex items-center gap-3 font-serif font-bold text-2xl text-[#333] mb-10">
+          <AppLogo className="h-10 w-10 rounded-2xl shadow-sm" />
+          <span>{APP_NAME}</span>
         </Link>
 
         {user && (
-          <nav className="hidden items-center gap-1 md:flex">
+          <nav className="flex-1 space-y-1">
             {items.map(({ to, label, icon: Icon }) => (
               <NavLink
                 key={to}
@@ -47,52 +47,79 @@ export function Navbar() {
                 end={to === "/"}
                 className={({ isActive }) =>
                   cn(
-                    "flex items-center gap-2 rounded-2xl px-3 py-2 text-sm font-semibold transition-colors",
+                    "flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold transition-all",
                     isActive
-                      ? "bg-primary/10 text-primary"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                      ? "bg-[#fff2ec] text-[#ff5a1f]"
+                      : "text-gray-500 hover:bg-gray-50 hover:text-gray-900"
                   )
                 }
               >
-                <Icon className="h-4 w-4" />
-                <span className="hidden lg:inline">{label}</span>
+                <Icon className={cn("h-5 w-5")} />
+                <span>{label}</span>
               </NavLink>
             ))}
           </nav>
         )}
 
-        <div className="flex items-center gap-2">
+        <div className="mt-auto space-y-3 pt-6 border-t border-gray-100">
           {user ? (
             <>
               {isPremium ? (
-                <Badge className="hidden rounded-full gradient-primary px-3 py-1 text-primary-foreground sm:inline-flex">
-                  <Crown className="mr-1 h-3 w-3" /> Premium
-                </Badge>
+                <div className="flex items-center gap-2 px-4 py-2 bg-amber-50 text-amber-700 rounded-xl font-bold text-sm">
+                  <Crown className="h-4 w-4" /> Premium Activo
+                </div>
               ) : (
-                <Button variant="outline" size="sm" asChild className="hidden sm:inline-flex">
-                  <Link to="/pricing"><Crown className="mr-1 h-4 w-4" /> Premium</Link>
+                <Button variant="outline" asChild className="w-full justify-start rounded-2xl text-amber-600 border-amber-200 hover:bg-amber-50">
+                  <Link to="/pricing"><Crown className="mr-2 h-4 w-4" /> Ser Premium</Link>
                 </Button>
               )}
-              <Button variant="ghost" size="sm" asChild>
-                <Link to="/profile"><User className="h-4 w-4 sm:mr-2" /><span className="hidden sm:inline">Perfil</span></Link>
+              
+              <Button variant="ghost" asChild className="w-full justify-start rounded-2xl text-gray-600 hover:bg-gray-50">
+                <Link to="/profile"><User className="mr-2 h-4 w-4" /> Perfil</Link>
               </Button>
+              
               {isCreator && (
-                <Button variant="ghost" size="sm" asChild>
-                  <Link to="/admin/bizum"><Shield className="h-4 w-4 sm:mr-2" /><span className="hidden sm:inline">Admin</span></Link>
+                <Button variant="ghost" asChild className="w-full justify-start rounded-2xl text-gray-600 hover:bg-gray-50">
+                  <Link to="/admin/bizum"><Shield className="mr-2 h-4 w-4" /> Admin</Link>
                 </Button>
               )}
-              <Button variant="ghost" size="sm" onClick={handleLogout}>
-                <LogOut className="h-4 w-4 sm:mr-2" />
-                <span className="hidden sm:inline">Salir</span>
+              
+              <Button variant="ghost" onClick={handleLogout} className="w-full justify-start rounded-2xl text-gray-400 hover:text-red-600 hover:bg-red-50">
+                <LogOut className="mr-2 h-4 w-4" /> Salir
               </Button>
             </>
           ) : (
             <>
-              <Button variant="ghost" size="sm" asChild>
+              <Button variant="outline" asChild className="w-full rounded-2xl border-gray-200 text-gray-600">
                 <Link to="/login">Entrar</Link>
               </Button>
-              <Button size="sm" asChild className="gradient-primary text-primary-foreground">
+              <Button asChild className="w-full rounded-2xl bg-[#ff5a1f] hover:bg-[#ff4500] text-white shadow-sm font-bold">
                 <Link to="/register">Registrarse</Link>
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // Mobile Topbar version
+  return (
+    <header className="px-4 py-3 sm:px-6">
+      <div className="flex items-center justify-between gap-4">
+        <Link to="/" className="flex items-center gap-2 font-serif font-bold text-xl text-[#333]">
+          <AppLogo className="h-8 w-8 rounded-xl shadow-sm" />
+          <span>{APP_NAME}</span>
+        </Link>
+
+        <div className="flex items-center gap-2">
+          {!user && (
+            <>
+              <Button variant="ghost" size="sm" asChild className="rounded-xl font-bold">
+                <Link to="/login">Entrar</Link>
+              </Button>
+              <Button size="sm" asChild className="rounded-xl bg-[#ff5a1f] hover:bg-[#ff4500] text-white font-bold">
+                <Link to="/register">Crear cuenta</Link>
               </Button>
             </>
           )}

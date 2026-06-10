@@ -7,18 +7,33 @@ export function AppShell() {
   const location = useLocation();
 
   return (
-    <div className="min-h-screen overflow-x-hidden gradient-hero">
-      <Navbar />
-      <motion.main
-        key={location.pathname}
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.28, ease: "easeOut" }}
-        className="mx-auto max-w-6xl px-4 py-6 pb-24 sm:px-6 sm:py-10 md:pb-10"
-      >
-        <Outlet />
-      </motion.main>
-      <MobileBottomNav />
+    <div className="flex min-h-screen bg-[#fcfcfb] text-[#333]">
+      {/* Sidebar on desktop */}
+      <aside className="hidden lg:flex w-[260px] flex-col fixed inset-y-0 left-0 border-r border-gray-100 bg-white z-40 shadow-[4px_0_24px_rgba(0,0,0,0.02)]">
+        <Navbar isSidebar />
+      </aside>
+
+      {/* Main content wrapper */}
+      <div className="flex-1 flex flex-col lg:pl-[260px] min-w-0 relative">
+        {/* Top Navbar for mobile */}
+        <div className="lg:hidden sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-gray-100">
+           <Navbar />
+        </div>
+
+        <motion.main
+          key={location.pathname}
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.28, ease: "easeOut" }}
+          className="flex-1 w-full mx-auto max-w-7xl px-4 py-6 pb-24 sm:px-6 sm:py-8 lg:px-10"
+        >
+          <Outlet />
+        </motion.main>
+      </div>
+
+      <div className="lg:hidden">
+        <MobileBottomNav />
+      </div>
     </div>
   );
 }

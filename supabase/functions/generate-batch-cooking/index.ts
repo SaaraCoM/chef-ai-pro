@@ -120,7 +120,8 @@ ${SCHEMA}`;
         status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+    const model = Deno.env.get("GEMINI_BATCH_MODEL") ?? "gemini-2.5-flash";
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 24000);
     const resp = await fetch(url, {
@@ -130,7 +131,7 @@ ${SCHEMA}`;
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
         contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-        generationConfig: { responseMimeType: "application/json", temperature: 0.35, maxOutputTokens: 4096 },
+        generationConfig: { responseMimeType: "application/json", temperature: 0.35, maxOutputTokens: 3072 },
       }),
     });
     clearTimeout(timeout);

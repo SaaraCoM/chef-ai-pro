@@ -46,6 +46,53 @@ export interface BatchCookingInput {
 }
 
 const BATCH_TIMEOUT_MS = 30000;
+const BATCH_MEMORY_CACHE_MS = 10 * 60 * 1000;
+
+class BatchCookingRequestKeyBuilder {
+  build(input: BatchCookingInput): string {
+    return JSON.stringify({
+      mode: input.mode === "consolidate" ? "consolidate" : "generate",
+      servings: Number(input.servings ?? 2) || 2,
+      meals: Number(input.meals ?? 8) || 8,
+      restrictions: this.cleanArray(input.restrictions),
+      tools: this.cleanArray(input.tools),
+      preferences: this.cleanText(input.preferences),
+      existingRecipes: this.cleanArray(input.existingRecipes),
+    });
+  }
+
+  private cleanText(value: unknown): string {
+    return typeof value === "string" ? value.trim().toLowerCase() : "";
+  }
+
+  private cleanArray(value: unknown): string[] {
+    if (!Array.isArray(value)) return [];
+    const unique = new Set<string>();
+    for (const item of value) {
+      const normalized = this.cleanText(item);
+      if (normalized) unique.add(normalized);
+    }
+    return Array.from(unique).sort();
+  }
+}
+
+class BatchCookingMemoryCache {
+  private readonly rows = new Map<string, { plan: BatchCookingPlan; expiresAt: number }>();
+
+  get(key: string): BatchCookingPlan | null {
+    const row = this.rows.get(key);
+    if (!row) return null;
+    if (row.expiresAt <= Date.now()) {
+      this.rows.delete(key);
+      return null;
+    }
+    return row.plan;
+  }
+
+  set(key: string, plan: BatchCookingPlan): void {
+    this.rows.set(key, { plan, expiresAt: Date.now() + BATCH_MEMORY_CACHE_MS });
+  }
+}
 
 function shouldUseSecondaryFallback(message: string): boolean {
   const normalized = message.toLowerCase();
@@ -170,8 +217,29 @@ async function generateWithVercelApi(input: BatchCookingInput): Promise<BatchCoo
   return normalizePlan(data.plan);
 }
 
-export const batchCookingService = {
+class BatchCookingService {
+  private readonly keyBuilder = new BatchCookingRequestKeyBuilder();
+  private readonly memoryCache = new BatchCookingMemoryCache();
+  private readonly inFlightRequests = new Map<string, Promise<BatchCookingPlan>>();
+
   async generate(input: BatchCookingInput): Promise<BatchCookingPlan> {
+    const key = this.keyBuilder.build(input);
+    const cached = this.memoryCache.get(key);
+    if (cached) return cached;
+
+    const inFlight = this.inFlightRequests.get(key);
+    if (inFlight) return inFlight;
+
+    const promise = this.generateOnce(input, key);
+    this.inFlightRequests.set(key, promise);
+    try {
+      return await promise;
+    } finally {
+      this.inFlightRequests.delete(key);
+    }
+  }
+
+  private async generateOnce(input: BatchCookingInput, key: string): Promise<BatchCookingPlan> {
     try {
       const { data, error } = await withTimeout(
         supabase.functions.invoke("generate-batch-cooking", { body: input }),
@@ -179,13 +247,19 @@ export const batchCookingService = {
       );
       if (error) throw new AppError(error.message || "Error al generar el plan", "ai/request", error);
       if (!data?.plan) throw new AppError(data?.error || "Respuesta vacia", "ai/empty");
-      return normalizePlan(data.plan);
+      const plan = normalizePlan(data.plan);
+      this.memoryCache.set(key, plan);
+      return plan;
     } catch (error) {
       const message = error instanceof AppError
         ? `${error.message} ${error.code ?? ""}`
         : error instanceof Error ? error.message : "";
       if (!shouldUseSecondaryFallback(message)) throw error;
-      return withTimeout(generateWithVercelApi(input), BATCH_TIMEOUT_MS);
+      const plan = await withTimeout(generateWithVercelApi(input), BATCH_TIMEOUT_MS);
+      this.memoryCache.set(key, plan);
+      return plan;
     }
-  },
-};
+  }
+}
+
+export const batchCookingService = new BatchCookingService();

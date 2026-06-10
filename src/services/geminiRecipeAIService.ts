@@ -3,7 +3,6 @@ import { AppError } from "@/core/errors";
 import { supabase } from "@/integrations/supabase/client";
 import { recipeSchema, type Recipe } from "@/models/recipe";
 import type { RecipeRequest } from "@/models/recipeRequest";
-import { recipeImageService } from "@/services/recipeImageService";
 
 const GENERATION_TIMEOUT_MS = 28000;
 
@@ -152,7 +151,7 @@ class GeminiRecipeAIService {
       recipe = await this.generateWithVercelApi(req, accessToken, true);
     }
 
-    return this.attachReferenceImage(this.withoutPersistenceId(this.withValidImageUrl(recipe)));
+    return this.withoutPersistenceId(this.withValidImageUrl(recipe));
   }
 
   private requestKey(req: RecipeRequest, userId: string): string {
@@ -180,13 +179,6 @@ class GeminiRecipeAIService {
       if (normalized) unique.add(normalized);
     }
     return Array.from(unique).sort();
-  }
-
-  private async attachReferenceImage(recipe: Recipe): Promise<Recipe> {
-    if (this.isRenderableImageUrl(recipe.imageUrl)) return recipe;
-    const imageUrl = await recipeImageService.forRecipe(recipe);
-    if (!imageUrl) return recipe;
-    return { ...recipe, imageUrl };
   }
 
   private withValidImageUrl(recipe: Recipe): Recipe {

@@ -88,11 +88,10 @@ export default function BatchCookingPage() {
           if (d.lunch?.recipeId) ids.add(d.lunch.recipeId);
           if (d.dinner?.recipeId) ids.add(d.dinner.recipeId);
         });
-        const titles: string[] = [];
-        for (const id of ids) {
-          const r = await firestoreService.getRecipe(user.uid, id).catch(() => null);
-          if (r) titles.push(r.title);
-        }
+        const recipes = await Promise.all(
+          Array.from(ids).map((id) => firestoreService.getRecipe(user.uid, id).catch(() => null)),
+        );
+        const titles = recipes.map((recipe) => recipe?.title ?? "").filter(Boolean);
         setPlannerTitles(titles);
       } catch { /* noop */ }
     })();

@@ -783,7 +783,7 @@ class GeminiProvider {
 
   async generate(body: RecipeRequestBody): Promise<JsonRecord> {
     const apiKey = this.env.getGeminiApiKey();
-    return this.generateWithModel(body, apiKey, "gemini-2.5-flash");
+    return this.generateWithModel(body, apiKey, Deno.env.get("GEMINI_RECIPE_MODEL") ?? "gemini-2.5-flash");
   }
 
   private async generateWithModel(body: RecipeRequestBody, apiKey: string, model: string): Promise<JsonRecord> {
@@ -856,7 +856,7 @@ class GeminiProvider {
         responseMimeType: "application/json",
         responseSchema: this.responseSchema.get(),
         temperature: strictJson ? 0.15 : 0.35,
-        maxOutputTokens: 6144,
+        maxOutputTokens: 4096,
       },
     };
   }
@@ -1111,13 +1111,18 @@ class GenerateRecipeHandler {
       });
 
       const { userId, userClient, adminClient } = await this.authService.requireUser(req);
-      const access = await this.usagePolicy.assertCanGenerate(adminClient, userId, body.mode ?? "classic");
-      const cached = await this.cache.get(userClient, userId, body);
+      const [access, cached] = await Promise.all([
+        this.usagePolicy.assertCanGenerate(adminClient, userId, body.mode ?? "classic"),
+        this.cache.get(userClient, userId, body),
+      ]);
       if (cached.recipe) return JsonResponse.ok({ recipe: cached.recipe, cached: true });
 
       const recipe = await this.provider.generate(body);
-      await this.cache.set(userClient, userId, cached.key, recipe, body);
-      if (!access.isPremium) await this.usagePolicy.increment(adminClient, userId, access.today, body.mode ?? "classic");
+      const postGenerationTasks: Promise<void>[] = [this.cache.set(userClient, userId, cached.key, recipe, body)];
+      if (!access.isPremium) postGenerationTasks.push(
+        this.usagePolicy.increment(adminClient, userId, access.today, body.mode ?? "classic"),
+      );
+      await Promise.all(postGenerationTasks);
 
       return JsonResponse.ok({ recipe, cached: false });
     } catch (error) {

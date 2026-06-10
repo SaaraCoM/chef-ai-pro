@@ -539,7 +539,7 @@ class GeminiRecipeProvider {
     const apiKey = this.getApiKey();
     if (!apiKey) throw new Error("Falta GEMINI_API_KEY en Vercel.");
 
-    return this.generateWithModel(req, apiKey, "gemini-2.5-flash");
+    return this.generateWithModel(req, apiKey, process.env.GEMINI_RECIPE_MODEL || "gemini-2.5-flash");
   }
 
   private getApiKey(): string {
@@ -618,7 +618,7 @@ class GeminiRecipeProvider {
         responseMimeType: "application/json",
         responseSchema: this.responseSchema.get(),
         temperature: strictJson ? 0.15 : 0.35,
-        maxOutputTokens: 6144,
+        maxOutputTokens: 4096,
       },
     };
   }
@@ -762,7 +762,7 @@ class AiGatewayRecipeProvider {
 
 FALLBACK AI GATEWAY: genera el mismo JSON exacto, completo y parseable. No uses Markdown, no expliques nada y no añadas campos fuera del esquema.`,
       temperature: 0.2,
-      maxOutputTokens: 6144,
+      maxOutputTokens: 4096,
       maxRetries: 1,
       timeout: 30000,
     });
@@ -948,16 +948,19 @@ class GenerateRecipeHandler {
 
       const mode = body.mode === "fridge" ? "fridge" : "classic";
       const user = await this.guard.getUser(this.guard.getAuthHeader(req));
-      const access = await this.guard.assertCanGenerate(user.id, mode);
-      const cached = await this.cache.get(user.id, body);
+      const [access, cached] = await Promise.all([
+        this.guard.assertCanGenerate(user.id, mode),
+        this.cache.get(user.id, body),
+      ]);
       if (cached.recipe) {
         res.status(200).json({ recipe: cached.recipe, cached: true });
         return;
       }
 
       const recipe = await this.generateWithProviderFallback(body);
-      await this.cache.set(user.id, cached.key, recipe);
-      if (!access.isPremium) await this.guard.incrementUsage(user.id, access.today, mode);
+      const postGenerationTasks: Promise<void>[] = [this.cache.set(user.id, cached.key, recipe)];
+      if (!access.isPremium) postGenerationTasks.push(this.guard.incrementUsage(user.id, access.today, mode));
+      await Promise.all(postGenerationTasks);
 
       res.status(200).json({ recipe, cached: false });
     } catch (error) {

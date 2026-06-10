@@ -242,7 +242,7 @@ class AiGatewayBatchCookingProvider {
       system: this.promptBuilder.getSystemPrompt(),
       prompt: this.promptBuilder.buildUserPrompt(req),
       temperature: 0.25,
-      maxOutputTokens: 4096,
+      maxOutputTokens: 3072,
       maxRetries: 1,
     });
 
@@ -267,7 +267,7 @@ class GeminiBatchCookingProvider {
     const apiKey = process.env.GEMINI_API_KEY || "";
     if (!apiKey) throw new Error("Falta GEMINI_API_KEY en Vercel.");
 
-    const model = "gemini-2.5-flash";
+    const model = process.env.GEMINI_BATCH_MODEL || "gemini-2.5-flash";
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 24000);
@@ -280,7 +280,7 @@ class GeminiBatchCookingProvider {
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: this.promptBuilder.getSystemPrompt() }] },
           contents: [{ role: "user", parts: [{ text: this.promptBuilder.buildUserPrompt(req) }] }],
-          generationConfig: { responseMimeType: "application/json", temperature: 0.35, maxOutputTokens: 4096 },
+          generationConfig: { responseMimeType: "application/json", temperature: 0.35, maxOutputTokens: 3072 },
         }),
       });
 

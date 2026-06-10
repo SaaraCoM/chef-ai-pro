@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -25,6 +25,8 @@ import {
   Utensils,
   Volume2,
   X,
+  Heart,
+  TrendingUp
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
@@ -39,8 +41,6 @@ import { Seo } from "@/components/Seo";
 
 type CheckMap = Record<number, string[]>;
 type NoteMap = Record<number, string>;
-
-const gameButton = "h-12 rounded-2xl text-sm font-bold shadow-sm transition-transform active:scale-[0.98]";
 
 export default function CookModePage() {
   const recipe = useRecipeStore((s) => s.current);
@@ -67,7 +67,6 @@ export default function CookModePage() {
   const selectedBowlItems = step ? bowlItems[stepIdx] ?? [] : [];
   const checkedItems = step ? checkItems[stepIdx] ?? [] : [];
   const completionPercent = Math.round((completed.length / recipe.steps.length) * 100);
-  const slideProgress = Math.round(((idx + 1) / total) * 100);
   const score = completed.length * 100 + Object.values(bowlItems).reduce((sum, items) => sum + items.length * 10, 0);
   const missingCount = Math.max(0, stepIngredients.length - selectedBowlItems.length);
 
@@ -131,39 +130,37 @@ export default function CookModePage() {
   };
 
   return (
-    <div className="min-h-[calc(100vh-100px)] pb-8">
+    <div className="min-h-screen bg-[#fdfdfc] pb-12 font-sans text-[#333]">
       <Seo title={`Cocinando: ${recipe.title} - NotCooked`} description="Modo cocinar gamificado con retos, checklists, bol interactivo y temporizadores." path="/cook" noIndex />
 
-      <div className="sticky top-0 z-20 -mx-3 mb-5 border-b border-border/70 bg-background/92 px-3 py-3 backdrop-blur sm:static sm:mx-0 sm:border-none sm:bg-transparent sm:px-0">
-        <div className="mx-auto flex max-w-6xl items-center gap-3">
-          <Button variant="ghost" size="sm" onClick={() => navigate(-1)} className="shrink-0">
-            <X className="mr-2 h-4 w-4" />Salir
-          </Button>
-          <div className="min-w-0 flex-1">
-            <div className="mb-1 flex items-center justify-between gap-3 text-xs text-muted-foreground">
-              <span>{isIntro ? "Preparacion" : `Reto ${stepIdx + 1} de ${recipe.steps.length}`}</span>
-              <span>{slideProgress}% de la guia</span>
+      <div className="mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8 pt-6">
+        <button onClick={() => navigate(-1)} className="flex items-center gap-2 text-gray-400 hover:text-gray-800 transition-colors text-sm font-semibold mb-6">
+          <ArrowLeft className="w-4 h-4" /> Volver a mis recetas
+        </button>
+
+        <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 mb-8">
+          <div>
+            <h1 className="text-4xl font-serif text-[#333] font-bold flex items-center gap-3">
+              {recipe.title} <span className="text-2xl">🌿</span>
+            </h1>
+            <div className="flex flex-wrap items-center gap-3 mt-4">
+              <span className="bg-[#ff5a1f] text-white px-3 py-1.5 rounded-xl text-sm font-bold flex items-center gap-1.5 shadow-sm">
+                <ChefHat className="w-4 h-4" /> Modo Cocina
+              </span>
+              <span className="flex items-center gap-1.5 text-sm font-medium text-gray-500 bg-white px-3 py-1.5 rounded-xl border border-gray-100 shadow-sm">
+                <TrendingUp className="w-4 h-4 text-gray-400" /> Nivel Intermedio
+              </span>
+              <span className="flex items-center gap-1.5 text-sm font-medium text-gray-500 bg-white px-3 py-1.5 rounded-xl border border-gray-100 shadow-sm">
+                <Timer className="w-4 h-4 text-gray-400" /> {recipe.timeMinutes || 45} min
+              </span>
             </div>
-            <Progress value={slideProgress} className="h-2" />
           </div>
           <GameHud score={score} completionPercent={completionPercent} paused={paused} />
         </div>
-      </div>
 
-      <div className="mx-auto grid max-w-6xl gap-5 lg:grid-cols-[280px_1fr]">
         <MissionRail recipe={recipe} currentIndex={stepIdx} completed={completed} />
 
-        <div className="space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap gap-2">
-              <ModeToggle active={handsFree} onClick={() => setHandsFree((value) => !value)} icon={<Hand className="h-4 w-4" />} label="Manos libres" />
-              <ModeToggle active={paused} onClick={() => setPaused((value) => !value)} icon={<Volume2 className="h-4 w-4" />} label={paused ? "Reanudar" : "Pausar guia"} />
-            </div>
-            <div className="rounded-2xl border border-primary/25 bg-primary/10 px-3 py-2 text-sm font-bold text-primary">
-              {completed.length}/{recipe.steps.length} pasos completados
-            </div>
-          </div>
-
+        <div className="mt-6 w-full max-w-6xl">
           <AnimatePresence mode="wait">
             <motion.div
               key={idx}
@@ -198,23 +195,33 @@ export default function CookModePage() {
               ) : null}
             </motion.div>
           </AnimatePresence>
-
-          <div className={cn("grid gap-3 sm:grid-cols-3", handsFree && "sm:grid-cols-[1fr_1.2fr_1fr]")}>
-            <Button variant="outline" disabled={idx === 0} onClick={goPrev} className={cn(gameButton, handsFree && "h-16 text-base")}>
-              <ArrowLeft className="mr-2 h-4 w-4" />Anterior
-            </Button>
-            <Button
-              disabled={isIntro}
-              onClick={markDone}
-              className={cn(gameButton, "gradient-primary text-primary-foreground", handsFree && "h-16 text-base")}
-            >
-              <BadgeCheck className="mr-2 h-5 w-5" />Hecho
-            </Button>
-            <Button disabled={idx >= total - 1} onClick={goNext} variant="outline" className={cn(gameButton, handsFree && "h-16 text-base")}>
-              Siguiente<ArrowRight className="ml-2 h-4 w-4" />
-            </Button>
-          </div>
         </div>
+
+        {/* Footer actions */}
+        {!isIntro && (
+          <div className="flex items-center justify-between mt-8 max-w-6xl">
+            <button 
+              onClick={goPrev} 
+              disabled={idx === 0}
+              className="flex items-center gap-2 px-6 py-3 rounded-xl border border-gray-200 text-gray-500 font-bold hover:bg-gray-50 disabled:opacity-50 transition-colors bg-white shadow-sm"
+            >
+              <ArrowLeft className="w-4 h-4" /> Anterior
+            </button>
+            <button 
+              onClick={markDone}
+              className="flex items-center gap-2 px-8 py-3 rounded-full bg-white text-green-600 border border-green-200 font-bold hover:bg-green-50 shadow-sm transition-colors"
+            >
+              <CheckCircle2 className="w-5 h-5" /> Marcar como completado
+            </button>
+            <button 
+              onClick={goNext}
+              disabled={idx >= total - 1}
+              className="flex items-center gap-2 px-6 py-3 rounded-xl bg-[#ff5a1f] text-white font-bold hover:bg-[#ff4500] shadow-sm disabled:opacity-50 transition-colors"
+            >
+              Siguiente <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -222,14 +229,27 @@ export default function CookModePage() {
 
 function GameHud({ score, completionPercent, paused }: { score: number; completionPercent: number; paused: boolean }) {
   return (
-    <div className="hidden shrink-0 items-center gap-2 rounded-2xl border border-primary/20 bg-card px-3 py-2 text-sm shadow-soft sm:flex">
-      <Trophy className="h-4 w-4 text-primary" />
-      <span className="font-semibold tabular-nums">{score}</span>
-      <span className="text-muted-foreground">pts</span>
-      <span className="mx-1 h-4 w-px bg-border" />
-      <span className={cn("font-medium", paused ? "text-destructive" : "text-muted-foreground")}>
-        {paused ? "Pausa" : `${completionPercent}%`}
-      </span>
+    <div className="flex items-center gap-4 bg-white rounded-2xl p-2 pr-4 border border-gray-100 shadow-sm">
+      <div className="bg-[#fff9f0] text-[#ff5a1f] px-4 py-2 rounded-xl flex flex-col items-center justify-center">
+        <div className="flex items-center gap-1.5 font-bold text-lg">
+          <Trophy className="h-4 w-4" />
+          <span>{score} pts</span>
+        </div>
+        <div className="text-xs font-semibold text-gray-500 flex items-center gap-1">
+          Racha <Flame className="h-3 w-3 text-[#ff5a1f]" /> 3
+        </div>
+      </div>
+      <div className="flex items-center gap-3 border-l border-gray-100 pl-4">
+        <div className="w-12 h-12 bg-gray-100 rounded-full border-2 border-white shadow-sm flex items-center justify-center text-xl overflow-hidden relative">
+          <div className="absolute inset-0 bg-orange-100 flex items-end justify-center pb-1"><ChefHat className="w-8 h-8 text-orange-400"/></div>
+        </div>
+        <div className="flex flex-col">
+          <span className="text-sm font-bold text-gray-700">Nivel 2</span>
+          <div className="w-12 h-1.5 bg-gray-200 rounded-full mt-1 overflow-hidden">
+            <div className="h-full bg-[#ff5a1f] w-1/3 rounded-full" />
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -251,48 +271,17 @@ function ModeToggle({ active, onClick, icon, label }: { active: boolean; onClick
 }
 
 function IntroSlide({ recipe, onStart }: { recipe: Recipe; onStart: () => void }) {
-  const prepItems = [
-    `${recipe.ingredients.length} ingredientes preparados`,
-    `${recipe.tools.length || 1} utensilios localizados`,
-    `${recipe.steps.length} retos de cocina`,
-  ];
-
   return (
-    <div className="game-panel overflow-hidden rounded-[2rem]">
-      <div className="border-b border-border bg-gradient-to-r from-primary/12 via-accent/10 to-primary/5 p-6 sm:p-8">
-        <div className="mb-4 inline-flex items-center gap-2 rounded-2xl bg-background px-3 py-2 text-sm font-bold text-primary shadow-sm">
-          <Gamepad2 className="h-4 w-4" /> Mision de cocina
+    <div className="bg-white rounded-[2rem] p-8 shadow-sm border border-gray-100">
+      <div className="text-center max-w-2xl mx-auto space-y-6">
+        <div className="inline-flex items-center gap-2 bg-orange-50 text-[#ff5a1f] px-4 py-2 rounded-full font-bold">
+          <Gamepad2 className="h-5 w-5" /> Misión de cocina lista
         </div>
-        <h1 className="max-w-3xl text-3xl font-bold leading-tight sm:text-5xl">{recipe.title}</h1>
-        <p className="mt-3 max-w-2xl text-muted-foreground">
-          Completa cada reto, llena el bol cuando toque y confirma los puntos clave antes de avanzar.
-        </p>
-      </div>
-
-      <div className="grid gap-5 p-5 sm:grid-cols-[1.1fr_0.9fr] sm:p-6">
-        <div className="space-y-3">
-          {prepItems.map((item, index) => (
-            <div key={item} className="flex items-center gap-3 rounded-2xl border border-border bg-background p-4">
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                {index === 0 ? <ListChecks className="h-5 w-5" /> : index === 1 ? <Utensils className="h-5 w-5" /> : <Target className="h-5 w-5" />}
-              </span>
-              <span className="font-medium">{item}</span>
-            </div>
-          ))}
-        </div>
-
-        <div className="rounded-3xl border border-primary/20 bg-primary/5 p-5">
-          <p className="mb-3 text-sm font-semibold uppercase tracking-wide text-primary">Reglas del juego</p>
-          <ul className="space-y-2 text-sm text-muted-foreground">
-            <li>Marca ingredientes para llenar el bol.</li>
-            <li>Usa el temporizador cuando aparezca.</li>
-            <li>Pide una pista si dudas del punto.</li>
-            <li>Completa pasos para sumar puntos.</li>
-          </ul>
-          <Button onClick={onStart} className="mt-5 w-full gradient-primary text-primary-foreground">
-            <ChefHat className="mr-2 h-4 w-4" />Empezar reto
-          </Button>
-        </div>
+        <h2 className="text-4xl font-serif font-bold text-[#333]">¿Todo preparado para empezar?</h2>
+        <p className="text-gray-500 text-lg">Tienes {recipe.steps.length} retos por delante. Recuerda seguir los pasos, llenar el bol y usar el temporizador.</p>
+        <Button onClick={onStart} className="mt-8 px-8 py-6 text-lg rounded-full bg-[#ff5a1f] text-white hover:bg-[#ff4500] shadow-sm font-bold">
+          <ChefHat className="mr-2 h-6 w-6" /> Empezar a cocinar
+        </Button>
       </div>
     </div>
   );
@@ -300,35 +289,54 @@ function IntroSlide({ recipe, onStart }: { recipe: Recipe; onStart: () => void }
 
 function MissionRail({ recipe, currentIndex, completed }: { recipe: Recipe; currentIndex: number; completed: number[] }) {
   return (
-    <aside className="hidden rounded-[2rem] border border-border bg-card p-4 shadow-soft lg:block">
-      <div className="mb-4 flex items-center gap-2 font-semibold">
-        <ClipboardCheck className="h-5 w-5 text-primary" /> Guia de retos
-      </div>
-      <div className="space-y-2">
-        {recipe.steps.map((step, index) => {
-          const done = completed.includes(index);
-          const active = index === currentIndex;
-          return (
-            <div
-              key={`${index}-${step.text}`}
-              className={cn(
-                "rounded-2xl border p-3 text-sm transition-all",
-                active ? "border-primary bg-primary/10" : "border-border bg-background",
-                done && "border-accent/50 bg-accent/10",
-              )}
-            >
-              <div className="flex items-start gap-2">
-                {done ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-accent" /> : <Circle className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />}
-                <div className="min-w-0">
-                  <p className="line-clamp-1 font-medium">{buildStepTitle(step.text, index)}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">{step.timerSeconds > 0 ? `${Math.round(step.timerSeconds / 60)} min` : "Accion rapida"}</p>
+    <div className="flex items-center gap-0 w-full overflow-x-auto pb-4 pt-2 scrollbar-none max-w-6xl mx-auto">
+      {recipe.steps.map((step, index) => {
+        const done = completed.includes(index);
+        const active = index === currentIndex;
+        return (
+          <React.Fragment key={`${index}-${step.text}`}>
+            <div className={cn("flex items-center gap-2 shrink-0 transition-all", active ? "text-[#ff5a1f]" : done ? "text-green-600" : "text-gray-400")}>
+              {active ? (
+                <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-full border border-gray-100 shadow-sm">
+                  <div className="w-8 h-8 rounded-full border-[3px] border-[#ff5a1f] flex items-center justify-center font-bold text-[#ff5a1f] bg-white">
+                    {index + 1}
+                  </div>
+                  <div className="flex flex-col pr-1">
+                    <span className="text-[10px] uppercase font-bold tracking-wider text-[#ff5a1f] leading-none">Reto {index + 1}</span>
+                    <span className="text-sm font-bold text-gray-800 truncate max-w-[120px]">{buildStepTitle(step.text, index)}</span>
+                  </div>
                 </div>
-              </div>
+              ) : done ? (
+                 <div className="flex items-center gap-2">
+                   <div className="w-8 h-8 rounded-full bg-green-500 flex items-center justify-center text-white shadow-sm">
+                     <CheckCircle2 className="w-5 h-5" />
+                   </div>
+                   <div className="flex flex-col">
+                     <span className="text-sm font-bold text-gray-800">{index + 1}</span>
+                     <span className="text-xs text-gray-500 truncate max-w-[100px] font-medium">{buildStepTitle(step.text, index)}</span>
+                   </div>
+                 </div>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <div className="w-6 h-6 rounded-full bg-gray-100 flex items-center justify-center text-xs font-bold text-gray-400 border border-gray-200">
+                    {index + 1}
+                  </div>
+                </div>
+              )}
             </div>
-          );
-        })}
+            {index < recipe.steps.length - 1 && (
+              <div className="flex-1 min-w-[20px] max-w-[40px] px-2 flex items-center">
+                <div className={cn("w-full h-[2px] rounded-full", done ? "bg-green-500" : "bg-gray-200")} />
+              </div>
+            )}
+          </React.Fragment>
+        );
+      })}
+      <div className="flex-1 min-w-[20px] max-w-[40px] px-2 flex items-center">
+        <div className="w-full h-[2px] rounded-full bg-gray-200" />
       </div>
-    </aside>
+      <div className="shrink-0 text-xl filter grayscale opacity-60">🏁</div>
+    </div>
   );
 }
 
@@ -374,31 +382,89 @@ function StepGameSlide(props: {
   } = props;
   const missingCount = Math.max(0, stepIngredients.length - selectedBowlItems.length);
   const tools = getStepTools(recipe, step);
-  const nextPrep = recipe.steps[stepIndex + 1] ? getStepIngredients(recipe, recipe.steps[stepIndex + 1]).slice(0, 3) : [];
 
   const checklist = useMemo(() => {
-    const items = ["Lei la instruccion"];
-    if (tools.length > 0) items.push("Utensilio listo");
+    const items = ["Leí la instrucción"];
     if (step.visualCue) items.push("Punto visual revisado");
     if (step.timerSeconds > 0) items.push("Temporizador preparado");
     return items;
-  }, [step.timerSeconds, step.visualCue, tools.length]);
+  }, [step.timerSeconds, step.visualCue]);
 
   return (
-    <div className="grid gap-5 xl:grid-cols-[1fr_340px]">
-      <div className="game-panel overflow-hidden rounded-[2rem]">
-        <div className="border-b border-border bg-gradient-to-r from-primary/15 via-accent/10 to-background p-5 sm:p-6">
-          <div className="mb-4 flex flex-wrap items-center gap-2">
-            <StatusBadge completed={completed} />
-            <CueBadge icon={<Timer className="h-4 w-4" />} label={step.timerSeconds > 0 ? `${Math.round(step.timerSeconds / 60)} min` : `${step.timeMinutes || 2} min aprox.`} />
-            {tools.slice(0, 2).map((tool) => <CueBadge key={tool} icon={<Utensils className="h-4 w-4" />} label={tool} />)}
+    <div className="bg-white rounded-[2rem] p-6 sm:p-8 shadow-sm border border-gray-100 relative">
+      <div className="grid grid-cols-1 lg:grid-cols-[1.2fr_1fr_1fr] gap-8">
+        
+        {/* Left Column */}
+        <div className="space-y-6 flex flex-col justify-center">
+          <div>
+            <div className="flex items-center gap-2 text-[#ff5a1f] font-bold text-sm tracking-wider uppercase mb-3">
+              <Target className="w-4 h-4" /> Reto {stepIndex + 1} de {recipe.steps.length}
+            </div>
+            <h2 className="text-4xl font-serif text-[#333] font-bold mb-4 leading-tight">{buildStepTitle(step.text, stepIndex)}</h2>
+            <p className={cn("text-gray-600 leading-relaxed", handsFree ? "text-xl" : "text-base")}>{step.text}</p>
           </div>
-          <p className="mb-2 text-sm font-bold text-primary">Reto {stepIndex + 1}</p>
-          <h2 className="text-3xl font-bold leading-tight sm:text-4xl">{buildStepTitle(step.text, stepIndex)}</h2>
-          <p className={cn("mt-4 max-w-3xl leading-relaxed", handsFree ? "text-2xl" : "text-xl")}>{step.text}</p>
+          
+          <div className="flex gap-4">
+            <div className="bg-[#fcfcfb] rounded-2xl p-4 flex-1 border border-gray-100">
+              <div className="flex items-center gap-2 text-[#ff5a1f] mb-1">
+                <Flame className="w-4 h-4" />
+                <span className="font-bold text-sm text-gray-700">Calor</span>
+              </div>
+              <span className="font-bold text-[#333]">Medio</span>
+              <div className="flex gap-1 mt-2">
+                <div className="w-2.5 h-2.5 rounded-full bg-[#ff5a1f]"></div>
+                <div className="w-2.5 h-2.5 rounded-full bg-[#ff5a1f]"></div>
+                <div className="w-2.5 h-2.5 rounded-full bg-gray-200"></div>
+              </div>
+            </div>
+            <div className="bg-[#fcfcfb] rounded-2xl p-4 flex-1 border border-gray-100">
+              <div className="flex items-center gap-2 text-gray-500 mb-1">
+                <Timer className="w-4 h-4" />
+                <span className="font-bold text-sm text-gray-600 leading-tight">Tiempo estimado</span>
+              </div>
+              <span className="font-bold text-[#333]">{step.timerSeconds > 0 ? `${Math.round(step.timerSeconds / 60)}:${(step.timerSeconds % 60).toString().padStart(2, '0')} min` : "Acción rápida"}</span>
+            </div>
+          </div>
+
+          <div className="bg-[#fffcf5] rounded-2xl p-5 border border-orange-100">
+            <div className="flex items-center gap-2 text-[#e69b00] font-bold text-sm mb-2">
+              <Sparkles className="w-4 h-4" /> Pista de éxito
+            </div>
+            <p className="text-sm text-gray-700">{step.visualCue || "Remueve de vez en cuando para que se cocine parejo y no se pegue."}</p>
+          </div>
         </div>
 
-        <div className="grid gap-5 p-5 lg:grid-cols-[1fr_1fr]">
+        {/* Center Column: The Circle & Timer */}
+        <div className="flex flex-col items-center justify-center py-4 lg:py-0 border-y lg:border-y-0 lg:border-x border-gray-100 relative">
+          <div className="relative w-[280px] h-[280px] flex items-center justify-center">
+            {/* The orange ring */}
+            <svg className="absolute inset-0 w-full h-full transform -rotate-90">
+              <circle cx="140" cy="140" r="130" stroke="#ff5a1f" strokeWidth="12" fill="none" strokeDasharray="816" strokeDashoffset={step.timerSeconds > 0 ? "200" : "816"} strokeLinecap="round" className="transition-all duration-1000 ease-out" />
+            </svg>
+            <div className="absolute inset-0 rounded-full border-[12px] border-orange-50 -z-10"></div>
+            
+            {/* Inner content */}
+            <div className="absolute inset-[16px] rounded-full bg-white shadow-inner flex items-center justify-center overflow-hidden border border-gray-50">
+              <Soup className="w-32 h-32 text-[#ff5a1f]/80 drop-shadow-sm" />
+            </div>
+            <Sparkles className="absolute top-12 left-10 text-[#e69b00] w-6 h-6 animate-pulse" />
+            <Sparkles className="absolute bottom-16 right-10 text-[#ff5a1f] w-4 h-4 opacity-50" />
+          </div>
+          
+          <div className="mt-8 text-center bg-white rounded-full px-8 py-2.5 shadow-sm border border-gray-100 min-w-[200px] flex flex-col items-center">
+            <div className="text-[40px] font-bold text-[#ff5a1f] leading-none tracking-tight">
+              {step.timerSeconds > 0 ? `${Math.floor(step.timerSeconds / 60).toString().padStart(2, '0')}:${(step.timerSeconds % 60).toString().padStart(2, '0')}` : "00:00"}
+            </div>
+            <div className="text-[10px] text-gray-400 font-bold uppercase tracking-widest mt-1">Tiempo restante</div>
+          </div>
+          
+          <button className="mt-4 flex items-center gap-2 px-6 py-2 rounded-full border border-gray-200 text-sm font-bold text-gray-600 hover:bg-gray-50 transition-colors">
+            <span className="flex gap-1"><span className="w-1.5 h-3 bg-gray-400 rounded-full"></span><span className="w-1.5 h-3 bg-gray-400 rounded-full"></span></span> Pausar
+          </button>
+        </div>
+
+        {/* Right Column */}
+        <div className="space-y-4">
           <BowlChallenge
             ingredients={stepIngredients}
             selected={selectedBowlItems}
@@ -408,83 +474,45 @@ function StepGameSlide(props: {
           <StepChecklist
             items={checklist}
             selected={checkedItems}
+            tools={tools}
             onToggle={onToggleCheck}
           />
         </div>
-
-        <div className="grid gap-5 border-t border-border p-5 lg:grid-cols-[1fr_1fr]">
-          <CookingCues step={step} />
-          <NextPrep items={nextPrep} />
-        </div>
-
-        {notice && (
-          <div className={cn(
-            "mx-5 mb-5 rounded-xl border px-4 py-3 text-sm font-medium",
-            missingCount > 0 ? "border-destructive/30 bg-destructive/10 text-destructive" : "border-accent/30 bg-accent/10 text-accent-foreground",
-          )}>
-            {notice}
-          </div>
-        )}
       </div>
 
-      <div className="space-y-5">
-        {step.timerSeconds > 0 && <TimerControls seconds={step.timerSeconds} />}
-
-        <div className="rounded-3xl border border-border bg-card p-4 shadow-soft">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2 font-semibold">
-              <HelpCircle className="h-5 w-5 text-primary" /> Pista rapida
-            </div>
-            <Button variant="outline" size="sm" onClick={onToggleHelp}>
-              {helpOpen ? "Ocultar" : "Ayuda"}
-            </Button>
-          </div>
-          {helpOpen ? <HelpPanel recipe={recipe} step={step} /> : <p className="text-sm text-muted-foreground">Pulsa ayuda si no sabes como debe verse, oler o sentirse este paso.</p>}
+      {notice && (
+        <div className={cn("mt-6 rounded-xl border px-4 py-3 text-sm font-medium text-center", missingCount > 0 ? "border-destructive/30 bg-destructive/10 text-destructive" : "border-green-200 bg-green-50 text-green-700")}>
+          {notice}
         </div>
+      )}
 
-        <div className="rounded-3xl border border-border bg-card p-4 shadow-soft">
-          <div className="mb-3 flex items-center gap-2 font-semibold">
-            <StickyNote className="h-5 w-5 text-primary" /> Nota del paso
-          </div>
-          <textarea
-            value={note}
-            onChange={(event) => onNoteChange(event.target.value)}
-            placeholder="Ej: mi horno necesita 2 min mas..."
-            className="min-h-[92px] w-full resize-none rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none ring-primary/20 focus:ring-2"
-          />
+      {/* Bottom row (Help & Notes) */}
+      <div className="mt-8 pt-6 border-t border-gray-100 grid grid-cols-1 md:grid-cols-[auto_1fr] gap-6">
+        <div className="bg-[#fcfcfb] rounded-2xl p-4 border border-gray-100 md:min-w-[250px]">
+           <div className="flex justify-between items-center cursor-pointer" onClick={onToggleHelp}>
+             <div className="flex items-center gap-2 text-[#ff5a1f] font-bold text-sm">
+               <HelpCircle className="w-5 h-5" /> ¿Necesitas ayuda?
+             </div>
+             <div className="text-gray-400 font-bold text-xs bg-white px-2 py-1 rounded-md border border-gray-200 hover:bg-gray-50 transition-colors">{helpOpen ? "Ocultar" : "Ver"}</div>
+           </div>
+           {helpOpen && <div className="mt-4"><HelpPanel recipe={recipe} step={step} /></div>}
         </div>
-
-        <div className="grid grid-cols-2 gap-3">
-          <Button variant="outline" onClick={onResetStep} className="rounded-2xl">
-            <RotateCcw className="mr-2 h-4 w-4" />Reiniciar
-          </Button>
-          <Button onClick={onMarkDone} className="rounded-2xl gradient-primary text-primary-foreground">
-            <CheckCircle2 className="mr-2 h-4 w-4" />Validar
-          </Button>
+        
+        <div className="bg-[#fcfcfb] rounded-2xl p-4 border border-gray-100 flex items-start gap-3 relative">
+          <StickyNote className="w-5 h-5 text-gray-400 mt-0.5" />
+          <div className="flex-1">
+            <div className="font-bold text-sm text-gray-700 mb-1">Notas para este paso</div>
+            <textarea 
+              value={note}
+              onChange={e => onNoteChange(e.target.value)}
+              className="w-full bg-transparent text-sm text-gray-500 resize-none outline-none border-none placeholder:text-gray-400 min-h-[40px]"
+              placeholder="Escribe aquí tus notas o recordatorios..."
+            />
+          </div>
+          <button className="absolute bottom-4 right-4 text-xs font-bold text-gray-400 hover:text-gray-600">Guardar</button>
         </div>
       </div>
     </div>
-  );
-}
-
-function StatusBadge({ completed }: { completed: boolean }) {
-  return (
-    <span className={cn(
-      "inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-semibold",
-      completed ? "bg-accent/15 text-accent-foreground" : "bg-primary/12 text-primary",
-    )}>
-      {completed ? <CheckCircle2 className="h-4 w-4" /> : <Sparkles className="h-4 w-4" />}
-      {completed ? "Completado" : "En curso"}
-    </span>
-  );
-}
-
-function CueBadge({ icon, label }: { icon: ReactNode; label: string }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-background px-3 py-1.5 text-sm font-medium">
-      {icon}
-      {label}
-    </span>
   );
 }
 
@@ -494,127 +522,65 @@ function BowlChallenge({ ingredients, selected, onToggle, onAddAll }: {
   onToggle: (item: string) => void;
   onAddAll: () => void;
 }) {
-  const missing = Math.max(0, ingredients.length - selected.length);
   return (
-    <section className="rounded-2xl border border-primary/25 bg-primary/5 p-4">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2 font-semibold">
-            <Soup className="h-5 w-5 text-primary" /> Bol del reto
-          </div>
-          <p className="mt-1 text-sm text-muted-foreground">{missing === 0 ? "Todo dentro" : `Faltan ${missing}`}</p>
+    <div className="bg-[#fcfcfb] rounded-2xl p-5 border border-gray-100">
+      <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center gap-2 font-bold text-gray-800">
+          <Soup className="w-5 h-5 text-[#e69b00]" /> Ingredientes en juego
         </div>
-        <button type="button" onClick={onAddAll} className="rounded-xl bg-background px-3 py-2 text-xs font-semibold text-primary shadow-sm">
-          Añadir todo
-        </button>
+        <ArrowRight className="w-4 h-4 text-gray-400" />
       </div>
-
-      <div className="mb-4 flex justify-center">
-        <div className={cn(
-          "relative flex h-32 w-32 items-center justify-center rounded-full border-8 bg-background shadow-inner transition-all",
-          missing === 0 ? "border-accent/60" : "border-primary/30",
-        )}>
-          <Soup className="h-12 w-12 text-primary" />
-          <span className="absolute bottom-5 rounded-full bg-card px-3 py-1 text-sm font-bold tabular-nums shadow-sm">
-            {selected.length}/{ingredients.length || 0}
-          </span>
+      <div className="flex justify-center mb-5">
+        <div className="relative w-32 h-16 bg-white rounded-b-full shadow-sm border border-gray-100 flex items-center justify-center overflow-hidden border-t-0">
+           <Heart className="absolute bottom-2 text-[#ff5a1f] w-5 h-5 fill-current" />
         </div>
       </div>
-
       {ingredients.length === 0 ? (
-        <p className="rounded-xl border border-border bg-background p-3 text-sm text-muted-foreground">Este paso no necesita ingredientes nuevos.</p>
+        <p className="text-sm text-gray-400 text-center">No necesitas ingredientes extra aquí.</p>
       ) : (
         <div className="flex flex-wrap gap-2">
-          {ingredients.map((ingredient) => {
-            const active = selected.includes(ingredient);
+          {ingredients.map(ing => {
+            const active = selected.includes(ing);
             return (
-              <button
-                key={ingredient}
-                type="button"
-                onClick={() => onToggle(ingredient)}
-                className={cn(
-                  "rounded-xl border px-3 py-2 text-sm font-medium transition-all",
-                  active ? "border-accent bg-accent text-accent-foreground shadow-sm" : "border-border bg-background hover:border-primary/50",
-                )}
-              >
-                {active ? <CheckCircle2 className="mr-1 inline h-4 w-4" /> : null}
-                {ingredient}
+              <button key={ing} onClick={() => onToggle(ing)} className={cn("px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 border transition-colors", active ? "bg-green-50 text-green-700 border-green-200" : "bg-white text-gray-500 border-gray-200 hover:border-gray-300")}>
+                {active ? <CheckCircle2 className="w-3.5 h-3.5 text-green-500" /> : <div className="w-3 h-3 rounded-full border-[1.5px] border-red-300" />} {ing}
               </button>
             );
           })}
         </div>
       )}
-    </section>
+    </div>
   );
 }
 
-function StepChecklist({ items, selected, onToggle }: { items: string[]; selected: string[]; onToggle: (item: string) => void }) {
+function StepChecklist({ items, selected, tools, onToggle }: { items: string[]; selected: string[]; tools: string[]; onToggle: (item: string) => void }) {
   return (
-    <section className="rounded-2xl border border-border bg-background p-4">
-      <div className="mb-4 flex items-center gap-2 font-semibold">
-        <ListChecks className="h-5 w-5 text-primary" /> Checklist de control
-      </div>
-      <div className="space-y-2">
-        {items.map((item) => {
-          const active = selected.includes(item);
-          return (
-            <button
-              key={item}
-              type="button"
-              onClick={() => onToggle(item)}
-              className={cn(
-                "flex w-full items-center gap-3 rounded-xl border px-3 py-3 text-left text-sm font-medium transition-all",
-                active ? "border-accent bg-accent/10 text-foreground" : "border-border bg-card hover:border-primary/50",
-              )}
-            >
-              {active ? <CheckCircle2 className="h-5 w-5 text-accent" /> : <Circle className="h-5 w-5 text-muted-foreground" />}
-              {item}
-            </button>
-          );
-        })}
-      </div>
-    </section>
-  );
-}
-
-function CookingCues({ step }: { step: RecipeStep }) {
-  const cues = [
-    { icon: <Thermometer className="h-4 w-4" />, label: step.timerSeconds > 0 ? "Mantén el tiempo indicado" : "Control visual" },
-    { icon: <Flame className="h-4 w-4" />, label: step.visualCue || "Busca cambio de textura, color u olor" },
-  ];
-  return (
-    <section className="rounded-2xl border border-border bg-background p-4">
-      <div className="mb-3 flex items-center gap-2 font-semibold">
-        <Target className="h-5 w-5 text-primary" /> Punto esperado
-      </div>
-      <div className="space-y-2">
-        {cues.map((cue) => (
-          <div key={cue.label} className="flex items-start gap-2 rounded-xl border border-border bg-card px-3 py-2 text-sm">
-            <span className="mt-0.5 text-primary">{cue.icon}</span>
-            <span>{cue.label}</span>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-function NextPrep({ items }: { items: string[] }) {
-  return (
-    <section className="rounded-2xl border border-border bg-background p-4">
-      <div className="mb-3 flex items-center gap-2 font-semibold">
-        <ChefHat className="h-5 w-5 text-primary" /> Prepara despues
-      </div>
-      {items.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No hay preparacion extra antes del siguiente reto.</p>
-      ) : (
-        <div className="flex flex-wrap gap-2">
-          {items.map((item) => (
-            <span key={item} className="rounded-xl border border-border bg-card px-3 py-2 text-sm font-medium">{item}</span>
-          ))}
+    <div className="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm">
+      <div className="flex items-center justify-between mb-3">
+        <div className="font-bold text-gray-800 flex items-center gap-2">
+          Tu progreso
         </div>
+        <ArrowRight className="w-4 h-4 text-gray-400" />
+      </div>
+      <div className="flex items-center gap-2 text-sm text-gray-600 mb-5 font-medium">
+        <CheckCircle2 className="w-4 h-4 text-green-500" /> {selected.length} requisitos listos
+      </div>
+      
+      {tools.length > 0 && (
+        <>
+          <div className="font-bold text-sm text-gray-800 mb-3 flex items-center gap-2">
+            <Utensils className="w-4 h-4 text-gray-400" /> Útiles a la vista
+          </div>
+          <div className="space-y-2">
+            {tools.map(tool => (
+              <div key={tool} className="flex items-center gap-2 text-sm text-gray-600 font-medium">
+                <CheckCircle2 className="w-4 h-4 text-green-500" /> {tool}
+              </div>
+            ))}
+          </div>
+        </>
       )}
-    </section>
+    </div>
   );
 }
 

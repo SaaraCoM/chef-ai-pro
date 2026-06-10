@@ -26,7 +26,9 @@ import {
   Volume2,
   X,
   Heart,
-  TrendingUp
+  TrendingUp,
+  Play,
+  Pause
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
@@ -34,7 +36,7 @@ import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import { useRecipeStore } from "../recipe-view/recipeStore";
 import { EmptyState } from "@/components/EmptyState";
-import { TimerControls } from "./TimerControls";
+import { useStepTimer } from "./useStepTimer";
 import type { Recipe } from "@/models/recipe";
 import type { RecipeStep } from "@/models/recipeStep";
 import { Seo } from "@/components/Seo";
@@ -382,6 +384,7 @@ function StepGameSlide(props: {
   } = props;
   const missingCount = Math.max(0, stepIngredients.length - selectedBowlItems.length);
   const tools = getStepTools(recipe, step);
+  const timer = useStepTimer(step.timerSeconds);
 
   const checklist = useMemo(() => {
     const items = ["Leí la instrucción"];
@@ -439,7 +442,14 @@ function StepGameSlide(props: {
           <div className="relative w-[280px] h-[280px] flex items-center justify-center">
             {/* The orange ring */}
             <svg className="absolute inset-0 w-full h-full transform -rotate-90">
-              <circle cx="140" cy="140" r="130" stroke="#ff5a1f" strokeWidth="12" fill="none" strokeDasharray="816" strokeDashoffset={step.timerSeconds > 0 ? "200" : "816"} strokeLinecap="round" className="transition-all duration-1000 ease-out" />
+              <circle 
+                cx="140" cy="140" r="130" 
+                stroke="#ff5a1f" strokeWidth="12" fill="none" 
+                strokeDasharray="816" 
+                strokeDashoffset={step.timerSeconds > 0 ? (816 - (timer.seconds / step.timerSeconds) * 816) : 816} 
+                strokeLinecap="round" 
+                className="transition-all duration-1000 ease-out" 
+              />
             </svg>
             <div className="absolute inset-0 rounded-full border-[12px] border-orange-50 -z-10"></div>
             
@@ -453,14 +463,33 @@ function StepGameSlide(props: {
           
           <div className="mt-8 text-center bg-white rounded-full px-8 py-2.5 shadow-sm border border-gray-100 min-w-[200px] flex flex-col items-center">
             <div className="text-[40px] font-bold text-[#ff5a1f] leading-none tracking-tight">
-              {step.timerSeconds > 0 ? `${Math.floor(step.timerSeconds / 60).toString().padStart(2, '0')}:${(step.timerSeconds % 60).toString().padStart(2, '0')}` : "00:00"}
+              {step.timerSeconds > 0 ? `${Math.floor(timer.seconds / 60).toString().padStart(2, '0')}:${(timer.seconds % 60).toString().padStart(2, '0')}` : "00:00"}
             </div>
             <div className="text-[10px] text-gray-400 font-bold uppercase tracking-widest mt-1">Tiempo restante</div>
           </div>
           
-          <button className="mt-4 flex items-center gap-2 px-6 py-2 rounded-full border border-gray-200 text-sm font-bold text-gray-600 hover:bg-gray-50 transition-colors">
-            <span className="flex gap-1"><span className="w-1.5 h-3 bg-gray-400 rounded-full"></span><span className="w-1.5 h-3 bg-gray-400 rounded-full"></span></span> Pausar
-          </button>
+          <div className="mt-4 flex gap-2">
+            <button 
+              onClick={() => timer.running ? timer.pause() : timer.start()}
+              disabled={step.timerSeconds === 0 || timer.seconds === 0}
+              className="flex items-center gap-2 px-6 py-2 rounded-full border border-gray-200 text-sm font-bold text-gray-600 hover:bg-gray-50 transition-colors disabled:opacity-50"
+            >
+              {timer.running ? (
+                 <><Pause className="w-4 h-4" /> Pausar</>
+              ) : (
+                 <><Play className="w-4 h-4" /> Iniciar</>
+              )}
+            </button>
+            {timer.seconds < step.timerSeconds && !timer.running && (
+              <button 
+                onClick={timer.reset}
+                className="flex items-center gap-2 px-4 py-2 rounded-full border border-gray-200 text-sm font-bold text-gray-600 hover:bg-gray-50 transition-colors"
+                title="Reiniciar temporizador"
+              >
+                <RotateCcw className="w-4 h-4" />
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Right Column */}
@@ -611,11 +640,28 @@ function HelpBlock({ title, items }: { title: string; items: string[] }) {
 }
 
 function getStepIngredients(recipe: Recipe, step: RecipeStep): string[] {
-  if (step.stepIngredients.length > 0) return unique(step.stepIngredients.map(cleanLabel).filter(Boolean));
   const text = normalizeText(step.text);
-  return recipe.ingredients
-    .filter((ingredient) => text.includes(normalizeText(ingredient.name)))
+  const stepIngsNormalized = step.stepIngredients.map(normalizeText);
+  
+  const matchedFromRecipe = recipe.ingredients
+    .filter((ingredient) => {
+       const ingName = normalizeText(ingredient.name);
+       return text.includes(ingName) || stepIngsNormalized.some(s => s.includes(ingName) || ingName.includes(s));
+    })
     .map((ingredient) => cleanLabel(`${ingredient.quantity ? `${ingredient.quantity} ${ingredient.unit}`.trim() : ""} ${ingredient.name}`));
+    
+  const allMatched = [...matchedFromRecipe];
+  
+  step.stepIngredients.forEach(si => {
+     const cleanSi = cleanLabel(si);
+     const normalizedSi = normalizeText(cleanSi);
+     const alreadyIncluded = matchedFromRecipe.some(m => normalizeText(m).includes(normalizedSi));
+     if (!alreadyIncluded && cleanSi) {
+         allMatched.push(cleanSi);
+     }
+  });
+
+  return unique(allMatched);
 }
 
 function getStepTools(recipe: Recipe, step: RecipeStep): string[] {

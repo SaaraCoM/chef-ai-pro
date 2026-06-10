@@ -1,6 +1,6 @@
 import { generateText } from "ai";
 import { createClient } from "@supabase/supabase-js";
-import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "./supabaseEnv.js";
+import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "../server/supabaseEnv.js";
 
 type BatchCookingMode = "generate" | "consolidate";
 

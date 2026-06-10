@@ -1,5 +1,5 @@
-import { SubscriptionActivator } from "./subscriptionActivation.js";
-import { hasSupabaseAdminEnv } from "./supabaseEnv.js";
+import { SubscriptionActivator } from "../server/subscriptionActivation.js";
+import { hasSupabaseAdminEnv } from "../server/supabaseEnv.js";
 
 function readBody(req: any): Record<string, unknown> {
   if (!req.body) return {};

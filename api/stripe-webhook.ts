@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
-import { SubscriptionActivator } from "./subscriptionActivation.js";
-import { hasSupabaseAdminEnv } from "./supabaseEnv.js";
+import { SubscriptionActivator } from "../server/subscriptionActivation.js";
+import { hasSupabaseAdminEnv } from "../server/supabaseEnv.js";
 
 export const config = {
   api: {

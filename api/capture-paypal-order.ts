@@ -7,7 +7,7 @@ import {
   normalizePlan,
   readBody,
 } from "./paypal.js";
-import { hasSupabaseAdminEnv } from "./supabaseEnv.js";
+import { hasSupabaseAdminEnv } from "../server/supabaseEnv.js";
 
 export default async function handler(req: any, res: any) {
   if (req.method !== "POST") {

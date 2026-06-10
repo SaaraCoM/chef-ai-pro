@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Check, Crown, Loader2, Sparkles, Tag, CreditCard, Wallet } from "lucide-react";
+import { CalendarDays, Check, Crown, Loader2, Sparkles, Tag, CreditCard, Wallet, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
@@ -14,13 +14,13 @@ import { cn } from "@/lib/utils";
 import { Seo } from "@/components/Seo";
 
 const features = [
-  "Recetas ilimitadas (sin límite diario)",
+  "Recetas ilimitadas sin limite diario",
   "Meal planner semanal",
   "Macros nutricionales completas",
   "Batch cooking",
-  "Acceso completo a ¿Qué hay en mi nevera?",
+  "Acceso completo a Que hay en mi nevera",
   "Historial ilimitado",
-  "PDF avanzado (con técnicas, errores y variaciones)",
+  "PDF avanzado con tecnicas, errores y variaciones",
   "Lista de compra avanzada",
   "Imagen del plato e imagen por paso",
 ];
@@ -32,8 +32,8 @@ export default function PricingPage() {
   const [coupon, setCoupon] = useState("");
   const [loading, setLoading] = useState<"coupon" | "verifying" | StripePlan | `paypal-${PayPalPlan}` | null>(null);
 
-  const monthlyPrice = useMemo(() => "1 €", []);
-  const yearlyPrice = useMemo(() => "10 €", []);
+  const monthlyPrice = useMemo(() => "1 EUR", []);
+  const yearlyPrice = useMemo(() => "10 EUR", []);
 
   useEffect(() => {
     const checkout = searchParams.get("checkout");
@@ -162,7 +162,7 @@ export default function PricingPage() {
     if (!user) { navigate("/login"); return; }
     const couponCode = coupon.trim();
     if (!couponCode) {
-      toast.error("Introduce un código.");
+      toast.error("Introduce un codigo.");
       return;
     }
     setLoading("coupon");
@@ -176,94 +176,122 @@ export default function PricingPage() {
       window.location.href = checkoutUrl;
     } catch (e) {
       setLoading(null);
-      toast.error((e as Error).message || "No se pudo aplicar el cupón en Stripe.");
+      toast.error((e as Error).message || "No se pudo aplicar el cupon en Stripe.");
     }
   };
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 sm:py-12">
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:py-12">
       <Seo
-        title="Precios y planes — NotCooked"
-        description="Planes Premium de NotCooked: recetas ilimitadas, meal planner, batch cooking y exportación PDF avanzada. Cancela cuando quieras."
+        title="Precios y planes - NotCooked"
+        description="Planes Premium de NotCooked: recetas ilimitadas, meal planner, batch cooking y exportacion PDF avanzada. Cancela cuando quieras."
         path="/pricing"
       />
       <PageHeader
         title="Hazte Premium"
-        subtitle="Recetas ilimitadas, meal planner y mucho más. Cancela cuando quieras."
+        subtitle="Recetas ilimitadas, planner, batch cooking y exportacion avanzada para cocinar sin friccion."
       />
 
       {isPremium && (
-        <Card className="mb-6 flex items-center gap-3 border-primary/40 bg-primary/5 p-4 animate-fade-in">
-          <Crown className="h-6 w-6 text-primary" />
+        <Card className="mb-6 flex items-center gap-3 rounded-3xl border-primary/40 bg-primary/5 p-4 animate-fade-in">
+          <span className="flex h-11 w-11 items-center justify-center rounded-2xl gradient-primary text-primary-foreground shadow-elegant">
+            <Crown className="h-5 w-5" />
+          </span>
           <div>
-            <p className="font-semibold">Ya eres Premium {profile?.isCreator ? "(cuenta creadora)" : ""}</p>
+            <p className="font-bold">Ya eres Premium {profile?.isCreator ? "(cuenta creadora)" : ""}</p>
             <p className="text-sm text-muted-foreground">Tienes acceso completo a todas las funciones.</p>
           </div>
         </Card>
       )}
 
       {loading === "verifying" && (
-        <Card className="mb-6 flex items-center gap-3 border-primary/40 bg-primary/5 p-4 animate-fade-in">
-          <Loader2 className="h-5 w-5 animate-spin text-primary" />
+        <Card className="mb-6 flex items-center gap-3 rounded-3xl border-primary/40 bg-primary/5 p-4 animate-fade-in">
+          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+            <Loader2 className="h-5 w-5 animate-spin" />
+          </span>
           <div>
-            <p className="font-semibold">Verificando pago</p>
+            <p className="font-bold">Verificando pago</p>
             <p className="text-sm text-muted-foreground">Estamos activando tu cuenta Premium.</p>
           </div>
         </Card>
       )}
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <PlanCard
-          title="Premium Mensual"
-          price={monthlyPrice}
-          period="/mes"
-          onStripe={() => handleStripe("monthly")}
-          onPayPal={() => handlePayPal("monthly")}
-          loading={loading === "monthly"}
-          paypalLoading={loading === "paypal-monthly"}
-        />
-        <PlanCard
-          title="Premium Anual"
-          price={yearlyPrice}
-          period="/año"
-          highlighted
-          ribbon="Mejor oferta"
-          originalPrice="12 €"
-          onStripe={() => handleStripe("yearly")}
-          onPayPal={() => handlePayPal("yearly")}
-          loading={loading === "yearly"}
-          paypalLoading={loading === "paypal-yearly"}
-        />
-      </div>
+      <section className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
+        <div className="surface-panel rounded-[2rem] p-6">
+          <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-3xl gradient-primary text-primary-foreground shadow-elegant">
+            <Zap className="h-7 w-7" />
+          </div>
+          <h2 className="mb-3 text-3xl leading-tight">Premium desbloquea el flujo completo</h2>
+          <p className="text-muted-foreground">
+            Genera sin limite diario, planifica la semana y convierte recetas en sesiones de cocina mas claras.
+          </p>
+          <div className="mt-6 space-y-3">
+            {features.slice(0, 5).map((feature) => (
+              <div key={feature} className="flex items-start gap-3 rounded-2xl bg-secondary/80 p-3 text-sm font-semibold">
+                <Check className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+                <span>{feature}</span>
+              </div>
+            ))}
+          </div>
+        </div>
 
-      <Card className="mt-8 p-5 animate-fade-in">
-        <div className="flex items-center gap-2 text-sm font-medium">
-          <Tag className="h-4 w-4 text-primary" />
-          ¿Tienes un código de descuento?
+        <div className="grid gap-5 md:grid-cols-2">
+          <PlanCard
+            title="Premium Mensual"
+            price={monthlyPrice}
+            period="/mes"
+            icon={<CreditCard className="h-5 w-5" />}
+            onStripe={() => handleStripe("monthly")}
+            onPayPal={() => handlePayPal("monthly")}
+            loading={loading === "monthly"}
+            paypalLoading={loading === "paypal-monthly"}
+          />
+          <PlanCard
+            title="Premium Anual"
+            price={yearlyPrice}
+            period="/ano"
+            highlighted
+            ribbon="Mejor oferta"
+            originalPrice="12 EUR"
+            icon={<CalendarDays className="h-5 w-5" />}
+            onStripe={() => handleStripe("yearly")}
+            onPayPal={() => handlePayPal("yearly")}
+            loading={loading === "yearly"}
+            paypalLoading={loading === "paypal-yearly"}
+          />
+        </div>
+      </section>
+
+      <Card className="mt-8 rounded-[2rem] p-5 animate-fade-in">
+        <div className="flex items-center gap-2 text-sm font-bold">
+          <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+            <Tag className="h-4 w-4" />
+          </span>
+          Tienes un codigo de descuento?
         </div>
         <div className="mt-3 flex flex-col gap-3 sm:flex-row">
           <Input
             value={coupon}
-            onChange={(e) => setCoupon(e.target.value)}
-            placeholder="¿Tienes un código de descuento?"
+            onChange={(event) => setCoupon(event.target.value)}
+            placeholder="Introduce tu codigo"
             className="flex-1"
           />
           <Button
             onClick={handleApplyCoupon}
             disabled={!coupon || loading !== null}
-            className="gradient-primary text-primary-foreground"
+            className="rounded-2xl gradient-primary font-bold text-primary-foreground"
           >
             {loading === "coupon" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
-            Aplicar cupón
+            Aplicar cupon
           </Button>
         </div>
       </Card>
 
-      <div className="mt-10 grid gap-3 sm:grid-cols-2">
-        {features.map((f) => (
-          <div key={f} className="flex items-center gap-2 text-sm">
-            <Check className="h-4 w-4 text-primary" />
-            {f}
+      <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {features.slice(5).map((feature) => (
+          <div key={feature} className="flex items-center gap-2 rounded-2xl border border-border bg-card px-4 py-3 text-sm font-semibold">
+            <Check className="h-4 w-4 text-accent" />
+            {feature}
           </div>
         ))}
       </div>
@@ -272,11 +300,12 @@ export default function PricingPage() {
 }
 
 function PlanCard({
-  title, price, period, onStripe, onPayPal, highlighted, ribbon, originalPrice, loading, paypalLoading,
+  title, price, period, icon, onStripe, onPayPal, highlighted, ribbon, originalPrice, loading, paypalLoading,
 }: {
   title: string;
   price: string;
   period: string;
+  icon: ReactNode;
   onStripe: () => void;
   onPayPal: () => void;
   highlighted?: boolean;
@@ -287,15 +316,18 @@ function PlanCard({
 }) {
   return (
     <Card className={cn(
-      "relative p-6 transition-all hover:shadow-elegant animate-fade-in",
-      highlighted && "border-primary/60 ring-2 ring-primary/20"
+      "relative rounded-[2rem] p-6 transition-all hover:shadow-elegant animate-fade-in",
+      highlighted ? "border-primary/60 bg-primary/5 ring-2 ring-primary/20" : "bg-card"
     )}>
       {ribbon && (
-        <Badge className="absolute -top-3 right-4 gradient-primary text-primary-foreground">{ribbon}</Badge>
+        <Badge className="absolute -top-3 right-5 rounded-full gradient-primary px-3 py-1 text-primary-foreground">{ribbon}</Badge>
       )}
-      <h3 className="text-xl font-semibold">{title}</h3>
+      <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+        {icon}
+      </div>
+      <h3 className="text-xl font-bold">{title}</h3>
       <div className="mt-4 flex items-baseline gap-2">
-        <span className="text-4xl font-bold">{price}</span>
+        <span className="text-4xl font-extrabold">{price}</span>
         <span className="text-muted-foreground">{period}</span>
       </div>
       {originalPrice && (
@@ -304,16 +336,16 @@ function PlanCard({
         </p>
       )}
       <ul className="mt-6 space-y-2 text-sm">
-        {features.slice(0, 5).map((f) => (
-          <li key={f} className="flex items-start gap-2">
-            <Check className="mt-0.5 h-4 w-4 text-primary" />{f}
+        {features.slice(0, 5).map((feature) => (
+          <li key={feature} className="flex items-start gap-2">
+            <Check className="mt-0.5 h-4 w-4 text-accent" />{feature}
           </li>
         ))}
       </ul>
       <Button
         onClick={onStripe}
         disabled={loading || paypalLoading}
-        className="mt-6 w-full gradient-primary text-primary-foreground shadow-elegant"
+        className="mt-6 w-full rounded-2xl gradient-primary font-bold text-primary-foreground shadow-elegant"
       >
         {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CreditCard className="mr-2 h-4 w-4" />} Pagar con tarjeta
       </Button>
@@ -321,7 +353,7 @@ function PlanCard({
         onClick={onPayPal}
         disabled={loading || paypalLoading}
         variant="outline"
-        className="mt-3 w-full"
+        className="mt-3 w-full rounded-2xl font-bold"
       >
         {paypalLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Wallet className="mr-2 h-4 w-4" />} Pagar con PayPal
       </Button>

@@ -185,8 +185,11 @@ export default function RecipeViewPage() {
           recipeInstructions: recipe.steps.map((s, i) => ({ "@type": "HowToStep", position: i + 1, text: s.text })),
         }}
       />
-      <header className="mb-2 flex flex-col items-center gap-4 text-center sm:flex-row sm:items-end sm:justify-between sm:text-left">
-        <h1 className="min-w-0 break-words text-2xl sm:text-4xl">{recipe.title}</h1>
+      <header className="surface-panel flex flex-col gap-5 rounded-[2rem] p-5 sm:flex-row sm:items-end sm:justify-between sm:p-6">
+        <div className="min-w-0">
+          <p className="mb-2 text-sm font-bold text-primary">Receta generada</p>
+          <h1 className="min-w-0 break-words text-3xl leading-tight sm:text-5xl">{recipe.title}</h1>
+        </div>
         <div className="flex w-full flex-wrap justify-center gap-2 sm:w-auto sm:justify-end sm:shrink-0">
           <PdfExportButton recipe={recipe} advanced={usage.isPremium} />
           <Button variant="outline" onClick={handleShoppingList}>
@@ -201,7 +204,7 @@ export default function RecipeViewPage() {
       </header>
 
       {/* Hero image of the plated dish */}
-      <div className="relative overflow-hidden rounded-3xl border border-border bg-card shadow-elegant">
+      <div className="relative overflow-hidden rounded-[2rem] border border-border bg-card shadow-elegant">
         {recipe.imageUrl && !imageLoadFailed ? (
           <img
             src={recipe.imageUrl}
@@ -240,7 +243,7 @@ export default function RecipeViewPage() {
             navigate("/cook");
           }}
           disabled={genFull}
-          className="h-14 w-full max-w-[320px] text-base shadow-elegant hover:scale-[1.02] transition-transform animate-fade-in sm:h-16 sm:text-lg"
+          className="h-14 w-full max-w-[360px] rounded-3xl text-base font-extrabold shadow-elegant hover:scale-[1.02] transition-transform animate-fade-in sm:h-16 sm:text-lg"
         >
           {genFull ? (
             <><Loader2 className="mr-3 h-5 w-5 animate-spin" /> Preparando pasos…</>
@@ -263,10 +266,10 @@ export default function RecipeViewPage() {
       <SectionCard title="Preparación">
         <ol className="space-y-4">
           {recipe.steps.map((s, i) => (
-            <li key={i} className="flex gap-4">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full gradient-primary text-sm font-semibold text-primary-foreground">{i + 1}</span>
+            <li key={i} className="flex gap-4 rounded-2xl border border-border bg-background p-4">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl gradient-primary text-sm font-extrabold text-primary-foreground shadow-elegant">{i + 1}</span>
               <div className="flex-1">
-                <p>{s.text}</p>
+                <p className="leading-7">{s.text}</p>
                 {s.visualCue && <p className="mt-1 text-sm text-muted-foreground">👁 {s.visualCue}</p>}
                 {s.timerSeconds > 0 && <p className="mt-1 text-sm text-primary">⏱ {Math.round(s.timerSeconds / 60)} min</p>}
               </div>

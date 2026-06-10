@@ -31,11 +31,11 @@ export function Navbar() {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border/40 bg-background/70 backdrop-blur-xl">
+    <header className="sticky top-0 z-40 border-b border-border/60 bg-background/86 backdrop-blur-xl">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-        <Link to="/" className="flex items-center gap-2 font-semibold">
-          <AppLogo className="h-9 w-9 rounded-xl" />
-          <span className="hidden sm:inline">{APP_NAME}</span>
+        <Link to="/" className="flex items-center gap-2.5 font-bold">
+          <AppLogo className="h-10 w-10 rounded-2xl" />
+          <span className="hidden text-base sm:inline">{APP_NAME}</span>
         </Link>
 
         {user && (
@@ -47,7 +47,7 @@ export function Navbar() {
                 end={to === "/"}
                 className={({ isActive }) =>
                   cn(
-                    "flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition-colors",
+                    "flex items-center gap-2 rounded-2xl px-3 py-2 text-sm font-semibold transition-colors",
                     isActive
                       ? "bg-primary/10 text-primary"
                       : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -65,7 +65,7 @@ export function Navbar() {
           {user ? (
             <>
               {isPremium ? (
-                <Badge className="hidden gradient-primary text-primary-foreground sm:inline-flex">
+                <Badge className="hidden rounded-full gradient-primary px-3 py-1 text-primary-foreground sm:inline-flex">
                   <Crown className="mr-1 h-3 w-3" /> Premium
                 </Badge>
               ) : (

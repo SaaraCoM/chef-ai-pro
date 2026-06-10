@@ -40,7 +40,7 @@ import { Seo } from "@/components/Seo";
 type CheckMap = Record<number, string[]>;
 type NoteMap = Record<number, string>;
 
-const gameButton = "h-12 rounded-xl text-sm font-semibold shadow-sm transition-transform active:scale-[0.98]";
+const gameButton = "h-12 rounded-2xl text-sm font-bold shadow-sm transition-transform active:scale-[0.98]";
 
 export default function CookModePage() {
   const recipe = useRecipeStore((s) => s.current);
@@ -150,7 +150,7 @@ export default function CookModePage() {
         </div>
       </div>
 
-      <div className="mx-auto grid max-w-6xl gap-5 lg:grid-cols-[260px_1fr]">
+      <div className="mx-auto grid max-w-6xl gap-5 lg:grid-cols-[280px_1fr]">
         <MissionRail recipe={recipe} currentIndex={stepIdx} completed={completed} />
 
         <div className="space-y-5">
@@ -159,7 +159,7 @@ export default function CookModePage() {
               <ModeToggle active={handsFree} onClick={() => setHandsFree((value) => !value)} icon={<Hand className="h-4 w-4" />} label="Manos libres" />
               <ModeToggle active={paused} onClick={() => setPaused((value) => !value)} icon={<Volume2 className="h-4 w-4" />} label={paused ? "Reanudar" : "Pausar guia"} />
             </div>
-            <div className="rounded-xl border border-primary/25 bg-primary/10 px-3 py-2 text-sm font-semibold text-primary">
+            <div className="rounded-2xl border border-primary/25 bg-primary/10 px-3 py-2 text-sm font-bold text-primary">
               {completed.length}/{recipe.steps.length} pasos completados
             </div>
           </div>
@@ -222,7 +222,7 @@ export default function CookModePage() {
 
 function GameHud({ score, completionPercent, paused }: { score: number; completionPercent: number; paused: boolean }) {
   return (
-    <div className="hidden shrink-0 items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-sm sm:flex">
+    <div className="hidden shrink-0 items-center gap-2 rounded-2xl border border-primary/20 bg-card px-3 py-2 text-sm shadow-soft sm:flex">
       <Trophy className="h-4 w-4 text-primary" />
       <span className="font-semibold tabular-nums">{score}</span>
       <span className="text-muted-foreground">pts</span>
@@ -240,7 +240,7 @@ function ModeToggle({ active, onClick, icon, label }: { active: boolean; onClick
       type="button"
       onClick={onClick}
       className={cn(
-        "inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium transition-all",
+        "inline-flex items-center gap-2 rounded-2xl border px-3 py-2 text-sm font-bold transition-all",
         active ? "border-primary bg-primary text-primary-foreground shadow-elegant" : "border-border bg-card hover:border-primary/40",
       )}
     >
@@ -258,9 +258,9 @@ function IntroSlide({ recipe, onStart }: { recipe: Recipe; onStart: () => void }
   ];
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-border bg-card">
+    <div className="game-panel overflow-hidden rounded-[2rem]">
       <div className="border-b border-border bg-gradient-to-r from-primary/12 via-accent/10 to-primary/5 p-6 sm:p-8">
-        <div className="mb-4 inline-flex items-center gap-2 rounded-xl bg-background px-3 py-2 text-sm font-semibold text-primary shadow-sm">
+        <div className="mb-4 inline-flex items-center gap-2 rounded-2xl bg-background px-3 py-2 text-sm font-bold text-primary shadow-sm">
           <Gamepad2 className="h-4 w-4" /> Mision de cocina
         </div>
         <h1 className="max-w-3xl text-3xl font-bold leading-tight sm:text-5xl">{recipe.title}</h1>
@@ -272,7 +272,7 @@ function IntroSlide({ recipe, onStart }: { recipe: Recipe; onStart: () => void }
       <div className="grid gap-5 p-5 sm:grid-cols-[1.1fr_0.9fr] sm:p-6">
         <div className="space-y-3">
           {prepItems.map((item, index) => (
-            <div key={item} className="flex items-center gap-3 rounded-xl border border-border bg-background p-4">
+            <div key={item} className="flex items-center gap-3 rounded-2xl border border-border bg-background p-4">
               <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
                 {index === 0 ? <ListChecks className="h-5 w-5" /> : index === 1 ? <Utensils className="h-5 w-5" /> : <Target className="h-5 w-5" />}
               </span>
@@ -281,7 +281,7 @@ function IntroSlide({ recipe, onStart }: { recipe: Recipe; onStart: () => void }
           ))}
         </div>
 
-        <div className="rounded-2xl border border-primary/20 bg-primary/5 p-5">
+        <div className="rounded-3xl border border-primary/20 bg-primary/5 p-5">
           <p className="mb-3 text-sm font-semibold uppercase tracking-wide text-primary">Reglas del juego</p>
           <ul className="space-y-2 text-sm text-muted-foreground">
             <li>Marca ingredientes para llenar el bol.</li>
@@ -300,7 +300,7 @@ function IntroSlide({ recipe, onStart }: { recipe: Recipe; onStart: () => void }
 
 function MissionRail({ recipe, currentIndex, completed }: { recipe: Recipe; currentIndex: number; completed: number[] }) {
   return (
-    <aside className="hidden rounded-2xl border border-border bg-card p-4 lg:block">
+    <aside className="hidden rounded-[2rem] border border-border bg-card p-4 shadow-soft lg:block">
       <div className="mb-4 flex items-center gap-2 font-semibold">
         <ClipboardCheck className="h-5 w-5 text-primary" /> Guia de retos
       </div>
@@ -312,7 +312,7 @@ function MissionRail({ recipe, currentIndex, completed }: { recipe: Recipe; curr
             <div
               key={`${index}-${step.text}`}
               className={cn(
-                "rounded-xl border p-3 text-sm transition-all",
+                "rounded-2xl border p-3 text-sm transition-all",
                 active ? "border-primary bg-primary/10" : "border-border bg-background",
                 done && "border-accent/50 bg-accent/10",
               )}
@@ -386,14 +386,14 @@ function StepGameSlide(props: {
 
   return (
     <div className="grid gap-5 xl:grid-cols-[1fr_340px]">
-      <div className="overflow-hidden rounded-2xl border border-border bg-card">
+      <div className="game-panel overflow-hidden rounded-[2rem]">
         <div className="border-b border-border bg-gradient-to-r from-primary/15 via-accent/10 to-background p-5 sm:p-6">
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <StatusBadge completed={completed} />
             <CueBadge icon={<Timer className="h-4 w-4" />} label={step.timerSeconds > 0 ? `${Math.round(step.timerSeconds / 60)} min` : `${step.timeMinutes || 2} min aprox.`} />
             {tools.slice(0, 2).map((tool) => <CueBadge key={tool} icon={<Utensils className="h-4 w-4" />} label={tool} />)}
           </div>
-          <p className="mb-2 text-sm font-semibold uppercase tracking-wide text-primary">Reto {stepIndex + 1}</p>
+          <p className="mb-2 text-sm font-bold text-primary">Reto {stepIndex + 1}</p>
           <h2 className="text-3xl font-bold leading-tight sm:text-4xl">{buildStepTitle(step.text, stepIndex)}</h2>
           <p className={cn("mt-4 max-w-3xl leading-relaxed", handsFree ? "text-2xl" : "text-xl")}>{step.text}</p>
         </div>
@@ -430,7 +430,7 @@ function StepGameSlide(props: {
       <div className="space-y-5">
         {step.timerSeconds > 0 && <TimerControls seconds={step.timerSeconds} />}
 
-        <div className="rounded-2xl border border-border bg-card p-4">
+        <div className="rounded-3xl border border-border bg-card p-4 shadow-soft">
           <div className="mb-3 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2 font-semibold">
               <HelpCircle className="h-5 w-5 text-primary" /> Pista rapida
@@ -442,7 +442,7 @@ function StepGameSlide(props: {
           {helpOpen ? <HelpPanel recipe={recipe} step={step} /> : <p className="text-sm text-muted-foreground">Pulsa ayuda si no sabes como debe verse, oler o sentirse este paso.</p>}
         </div>
 
-        <div className="rounded-2xl border border-border bg-card p-4">
+        <div className="rounded-3xl border border-border bg-card p-4 shadow-soft">
           <div className="mb-3 flex items-center gap-2 font-semibold">
             <StickyNote className="h-5 w-5 text-primary" /> Nota del paso
           </div>
@@ -455,10 +455,10 @@ function StepGameSlide(props: {
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          <Button variant="outline" onClick={onResetStep} className="rounded-xl">
+          <Button variant="outline" onClick={onResetStep} className="rounded-2xl">
             <RotateCcw className="mr-2 h-4 w-4" />Reiniciar
           </Button>
-          <Button onClick={onMarkDone} className="rounded-xl gradient-primary text-primary-foreground">
+          <Button onClick={onMarkDone} className="rounded-2xl gradient-primary text-primary-foreground">
             <CheckCircle2 className="mr-2 h-4 w-4" />Validar
           </Button>
         </div>

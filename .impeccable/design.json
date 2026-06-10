@@ -1,0 +1,187 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-06-10T00:00:00+02:00",
+  "title": "Design System: NotCooked",
+  "extensions": {
+    "colorMeta": {
+      "warm-canvas": {
+        "role": "neutral",
+        "displayName": "Warm Canvas",
+        "canonical": "hsl(30 40% 98%)",
+        "tonalRamp": ["oklch(15% 0.01 65)", "oklch(28% 0.012 65)", "oklch(42% 0.014 65)", "oklch(58% 0.014 65)", "oklch(72% 0.012 65)", "oklch(84% 0.01 65)", "oklch(92% 0.008 65)", "oklch(98% 0.006 65)"]
+      },
+      "kitchen-ink": {
+        "role": "neutral",
+        "displayName": "Kitchen Ink",
+        "canonical": "hsl(20 25% 12%)",
+        "tonalRamp": ["oklch(13% 0.03 45)", "oklch(22% 0.035 45)", "oklch(34% 0.04 45)", "oklch(48% 0.035 45)", "oklch(62% 0.028 45)", "oklch(76% 0.02 45)", "oklch(88% 0.014 45)", "oklch(96% 0.01 45)"]
+      },
+      "flame-primary": {
+        "role": "primary",
+        "displayName": "Flame Primary",
+        "canonical": "hsl(18 88% 52%)",
+        "tonalRamp": ["oklch(18% 0.07 40)", "oklch(30% 0.11 40)", "oklch(42% 0.15 40)", "oklch(55% 0.18 40)", "oklch(66% 0.17 40)", "oklch(78% 0.13 40)", "oklch(88% 0.08 40)", "oklch(95% 0.04 40)"]
+      },
+      "herb-accent": {
+        "role": "secondary",
+        "displayName": "Herb Accent",
+        "canonical": "hsl(145 55% 42%)",
+        "tonalRamp": ["oklch(18% 0.055 150)", "oklch(30% 0.08 150)", "oklch(42% 0.1 150)", "oklch(55% 0.11 150)", "oklch(66% 0.1 150)", "oklch(78% 0.075 150)", "oklch(88% 0.045 150)", "oklch(95% 0.025 150)"]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Recipe Display",
+        "purpose": "Recipe titles, hero moments, and large cooking challenge headings."
+      },
+      "body": {
+        "displayName": "Product Body",
+        "purpose": "Forms, navigation, instructions, labels, and dense app UI."
+      }
+    },
+    "shadows": [
+      {
+        "name": "elegant-lift",
+        "value": "0 10px 40px -10px hsl(18 88% 52% / 0.25)",
+        "purpose": "Premium CTAs, active hero elements, important hover states, and recipe focus cards."
+      },
+      {
+        "name": "glass-surface",
+        "value": "0 8px 32px hsl(20 25% 12% / 0.08)",
+        "purpose": "Semi-transparent cards and app shell panels."
+      },
+      {
+        "name": "widget-lift",
+        "value": "0 8px 18px hsl(20 25% 12% / 0.12)",
+        "purpose": "Cooking ingredients, bowl items, and compact game widgets."
+      }
+    ],
+    "motion": [
+      {
+        "name": "smooth-standard",
+        "value": "cubic-bezier(0.4, 0, 0.2, 1)",
+        "purpose": "Default transition curve for hover, door, and state changes."
+      },
+      {
+        "name": "product-transition",
+        "value": "150ms-300ms",
+        "purpose": "Quick product feedback without slowing task flow."
+      }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "xl", "value": "1280px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Default action button for product workflows.",
+      "html": "<button class=\"ds-btn-primary\">Nueva receta</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 8px 16px; border: 0; border-radius: 10px; background: #f05a19; color: #fcfaf8; font-family: 'Nunito Sans', system-ui, sans-serif; font-size: 14px; font-weight: 600; transition: background-color 160ms ease, box-shadow 160ms ease, transform 160ms ease; } .ds-btn-primary:hover { background: #d84f16; } .ds-btn-primary:focus-visible { outline: 2px solid #f05a19; outline-offset: 2px; } .ds-btn-primary:active { transform: scale(0.98); }"
+    },
+    {
+      "name": "Premium Button",
+      "kind": "button",
+      "refersTo": "button-premium",
+      "description": "High-emphasis CTA for premium or main generation actions.",
+      "html": "<button class=\"ds-btn-premium\">Generar receta</button>",
+      "css": ".ds-btn-premium { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 8px 16px; border: 0; border-radius: 10px; background: linear-gradient(135deg, #f05a19, #fa9e42); color: #fcfaf8; font-family: 'Nunito Sans', system-ui, sans-serif; font-size: 14px; font-weight: 700; box-shadow: 0 10px 40px -10px rgba(240, 90, 25, 0.25); transition: opacity 160ms ease, box-shadow 160ms ease, transform 160ms ease; } .ds-btn-premium:hover { opacity: 0.95; box-shadow: 0 18px 45px -18px rgba(240, 90, 25, 0.45); } .ds-btn-premium:focus-visible { outline: 2px solid #f05a19; outline-offset: 2px; } .ds-btn-premium:active { transform: scale(0.98); }"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Secondary action button for navigation or lower-priority choices.",
+      "html": "<button class=\"ds-btn-outline\">Mis recetas</button>",
+      "css": ".ds-btn-outline { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 8px 16px; border: 1px solid #ebe6e0; border-radius: 10px; background: #fcfaf8; color: #261c17; font-family: 'Nunito Sans', system-ui, sans-serif; font-size: 14px; font-weight: 600; transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease; } .ds-btn-outline:hover { background: #30a661; border-color: #30a661; color: #fcfaf8; } .ds-btn-outline:focus-visible { outline: 2px solid #f05a19; outline-offset: 2px; }"
+    },
+    {
+      "name": "Glass Card",
+      "kind": "card",
+      "refersTo": "card-glass",
+      "description": "Main dashboard and feature surface with tactile warmth.",
+      "html": "<section class=\"ds-card-glass\"><h3>Tu cocina organizada</h3><p>Genera recetas adaptadas a tus ingredientes y restricciones.</p></section>",
+      "css": ".ds-card-glass { max-width: 360px; padding: 24px; border: 1px solid rgba(231, 224, 218, 0.5); border-radius: 16px; background: rgba(255, 255, 255, 0.7); color: #261c17; box-shadow: 0 8px 32px rgba(38, 28, 23, 0.08); backdrop-filter: blur(24px); font-family: 'Nunito Sans', system-ui, sans-serif; } .ds-card-glass h3 { margin: 0 0 8px; font-family: 'Playfair Display', Georgia, serif; font-size: 24px; line-height: 1.15; } .ds-card-glass p { margin: 0; color: #7e7167; font-size: 14px; line-height: 1.6; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input-default",
+      "description": "Default field for forms and recipe inputs.",
+      "html": "<input class=\"ds-input\" placeholder=\"Ingrediente o receta\" />",
+      "css": ".ds-input { box-sizing: border-box; width: 100%; height: 40px; padding: 8px 12px; border: 1px solid #ebe6e0; border-radius: 10px; background: #fcfaf8; color: #261c17; font-family: 'Nunito Sans', system-ui, sans-serif; font-size: 14px; } .ds-input::placeholder { color: #7e7167; } .ds-input:focus-visible { outline: 2px solid #f05a19; outline-offset: 2px; } .ds-input:disabled { cursor: not-allowed; opacity: 0.5; }"
+    },
+    {
+      "name": "Active Nav Item",
+      "kind": "nav",
+      "refersTo": "navigation-active",
+      "description": "Selected route treatment for the desktop navigation.",
+      "html": "<a class=\"ds-nav-active\" href=\"#\">Generar</a>",
+      "css": ".ds-nav-active { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 12px; background: rgba(240, 90, 25, 0.1); color: #f05a19; font-family: 'Nunito Sans', system-ui, sans-serif; font-size: 14px; font-weight: 700; text-decoration: none; transition: background-color 160ms ease, color 160ms ease; } .ds-nav-active:hover { background: rgba(240, 90, 25, 0.14); } .ds-nav-active:focus-visible { outline: 2px solid #f05a19; outline-offset: 2px; }"
+    },
+    {
+      "name": "Cooking Chip",
+      "kind": "chip",
+      "refersTo": "chip-selected",
+      "description": "Selected ingredient or completed checklist state in cooking mode.",
+      "html": "<button class=\"ds-cooking-chip\">✓ Tomate</button>",
+      "css": ".ds-cooking-chip { display: inline-flex; align-items: center; gap: 4px; padding: 8px 12px; border: 1px solid #30a661; border-radius: 12px; background: #30a661; color: #fcfaf8; font-family: 'Nunito Sans', system-ui, sans-serif; font-size: 14px; font-weight: 700; box-shadow: 0 8px 18px rgba(38, 28, 23, 0.12); transition: transform 160ms ease, box-shadow 160ms ease; } .ds-cooking-chip:hover { box-shadow: 0 10px 24px rgba(38, 28, 23, 0.16); } .ds-cooking-chip:focus-visible { outline: 2px solid #f05a19; outline-offset: 2px; } .ds-cooking-chip:active { transform: scale(0.98); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "La Cocina Guiada",
+    "overview": "NotCooked should feel like a calm kitchen assistant that becomes more playful when the user starts cooking. The base interface is a practical product UI: familiar controls, readable cards, clear hierarchy, and warm culinary color. The cooking mode can be more game-like, but every widget, animation, timer, score, badge, or checklist must help the user understand progress, timing, ingredients, or next action.",
+    "keyCharacteristics": [
+      "Warm restrained palette with orange as the main action color and green as success/progress.",
+      "Familiar shadcn-style product controls with softly rounded, tactile surfaces.",
+      "Game-like cooking widgets only when they clarify recipe state or step progress.",
+      "Mobile-first readability for users cooking with one hand or in a busy kitchen.",
+      "Motion that confirms state changes instead of staging decorative page choreography."
+    ],
+    "rules": [
+      {
+        "name": "The Flame Is Earned Rule",
+        "body": "Flame Primary is for actions, current position, premium value, and progress. Do not use it as decoration across passive surfaces.",
+        "section": "colors"
+      },
+      {
+        "name": "The Herb Means Done Rule",
+        "body": "Herb Accent communicates successful completion, selected ingredients, or readiness. Do not use green for unrelated decoration.",
+        "section": "colors"
+      },
+      {
+        "name": "The UI Stays Sans Rule",
+        "body": "Buttons, forms, navigation, timers, badges, tables, and labels use Nunito Sans. Display serif inside dense product controls is prohibited.",
+        "section": "typography"
+      },
+      {
+        "name": "The Lift Has a Job Rule",
+        "body": "Shadows appear for active affordances, important widgets, and focused panels. Do not stack shadows on every card.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do make the next cooking action obvious through layout, state, iconography, and copy.",
+      "Do use Flame Primary for primary action, active route, progress, and premium emphasis.",
+      "Do use Herb Accent for completed steps, selected ingredients, and success states.",
+      "Do preserve large touch targets in cooking mode, especially for timers, previous/next, done, and ingredient selection.",
+      "Do respect reduced motion and keep animation tied to state changes.",
+      "Do keep product controls familiar and consistent across generation, planning, shopping, saving, and cooking."
+    ],
+    "donts": [
+      "Don't create a cold generic SaaS look.",
+      "Don't make the app feel like a premium gourmet product that is inaccessible.",
+      "Don't use template-like AI visuals.",
+      "Don't rely on decoration instead of clarity.",
+      "Don't add confusing controls, passive recipe pages, or animations that do not help the user understand progress, timing, steps, ingredients, or cooking state.",
+      "Don't use gradient text; the current `.text-gradient` utility should be avoided in new work.",
+      "Don't use glassmorphism as decoration. Glass is allowed only when it improves hierarchy or tactile layering.",
+      "Don't use display typography inside dense product controls."
+    ]
+  }
+}

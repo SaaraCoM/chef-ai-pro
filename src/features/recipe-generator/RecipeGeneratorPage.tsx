@@ -2,9 +2,19 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2, Minus, Plus, Shuffle, Sparkles, Wand2 } from "lucide-react";
+import {
+  CheckCircle2,
+  ChefHat,
+  Loader2,
+  Minus,
+  Plus,
+  Search,
+  Shuffle,
+  Sparkles,
+  Utensils,
+  Wand2,
+} from "lucide-react";
 import { toast } from "sonner";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -25,19 +35,19 @@ import { useRecipeGenerator } from "./useRecipeGenerator";
 const RECIPE_IDEAS = [
   { ingredient: "Pollo", dish: "curry cremoso" },
   { ingredient: "Garbanzos", dish: "ensalada templada" },
-  { ingredient: "Salmón", dish: "bowl con arroz" },
-  { ingredient: "Calabacín", dish: "pasta ligera" },
-  { ingredient: "Lentejas", dish: "guiso rápido" },
+  { ingredient: "Salmon", dish: "bowl con arroz" },
+  { ingredient: "Calabacin", dish: "pasta ligera" },
+  { ingredient: "Lentejas", dish: "guiso rapido" },
 ];
 
 export default function RecipeGeneratorPage() {
   const navigate = useNavigate();
-  const setRecipe = useRecipeStore((s) => s.setRecipe);
+  const setRecipe = useRecipeStore((state) => state.setRecipe);
   const generator = useRecipeGenerator();
   const usage = useUsageLimits();
   const invalidateUsage = useInvalidateUsage();
-  const user = useAuthStore((s) => s.user);
-  const profile = useAuthStore((s) => s.profile);
+  const user = useAuthStore((state) => state.user);
+  const profile = useAuthStore((state) => state.profile);
   const [premiumOpen, setPremiumOpen] = useState(false);
 
   const form = useForm<RecipeGeneratorForm>({
@@ -115,17 +125,17 @@ export default function RecipeGeneratorPage() {
     <div>
       <Seo
         title="Generar receta con IA - NotCooked"
-        description="Crea recetas personalizadas con IA según tus ingredientes, utensilios, raciones y restricciones alimentarias."
+        description="Crea recetas personalizadas con IA segun tus ingredientes, utensilios, raciones y restricciones alimentarias."
         path="/generate"
         noIndex
       />
       <PageHeader
         title="Generar receta con IA"
-        subtitle="Cuéntale a tu chef qué quieres cocinar y la IA hará el resto"
+        subtitle="Pide un plato concreto o empieza desde un ingrediente. Rellena al menos uno y NotCooked genera la receta."
         actions={
           <Button type="button" variant="outline" onClick={surpriseMe} disabled={generator.isPending}>
             <Shuffle className="mr-2 h-4 w-4" />
-            Sorpréndeme
+            Sorprendeme
           </Button>
         }
       />
@@ -135,23 +145,49 @@ export default function RecipeGeneratorPage() {
       </div>
 
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-        <SectionCard title="¿Qué quieres cocinar?" icon={<Sparkles className="h-5 w-5" />}>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="mainIngredient">Ingrediente principal (opcional)</Label>
-              <Input id="mainIngredient" placeholder="Pollo, lentejas, salmón..." {...form.register("mainIngredient")} />
+        <SectionCard title="Elige como quieres empezar" icon={<Sparkles className="h-5 w-5" />}>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className="rounded-3xl border border-primary/25 bg-primary/5 p-4">
+              <div className="mb-3 flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-2xl gradient-primary text-primary-foreground shadow-elegant">
+                  <Search className="h-5 w-5" />
+                </span>
+                <div>
+                  <p className="font-bold">Quiero una receta especifica</p>
+                  <p className="text-sm leading-5 text-muted-foreground">Escribe el plato: curry, risotto, ramen, tortilla...</p>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="desiredDish">Plato deseado (opcional)</Label>
+                <Input id="desiredDish" placeholder="Ej. risotto de limon, curry cremoso..." {...form.register("desiredDish")} />
+              </div>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="desiredDish">Plato deseado (opcional)</Label>
-              <Input id="desiredDish" placeholder="Curry, ensalada, guiso..." {...form.register("desiredDish")} />
+
+            <div className="rounded-3xl border border-border bg-background p-4">
+              <div className="mb-3 flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                  <Utensils className="h-5 w-5" />
+                </span>
+                <div>
+                  <p className="font-bold">Tengo un ingrediente principal</p>
+                  <p className="text-sm leading-5 text-muted-foreground">La IA propone una receta alrededor de lo que ya tienes.</p>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="mainIngredient">Ingrediente principal (opcional)</Label>
+                <Input id="mainIngredient" placeholder="Ej. pollo, lentejas, salmon..." {...form.register("mainIngredient")} />
+              </div>
             </div>
           </div>
-          <p className="mt-2 text-xs text-muted-foreground">Rellena al menos uno de los dos campos.</p>
+
+          <p className="mt-4 rounded-2xl bg-secondary px-4 py-3 text-sm font-semibold text-muted-foreground">
+            Puedes usar uno o ambos campos. La generacion sigue funcionando igual: la IA crea la receta y despues la abre en la vista de receta.
+          </p>
 
           <div className="mt-5">
-            <p className="mb-2 flex items-center gap-2 text-sm font-medium">
+            <p className="mb-2 flex items-center gap-2 text-sm font-bold">
               <Wand2 className="h-4 w-4 text-primary" />
-              Ideas rápidas
+              Ideas rapidas
             </p>
             <div className="flex flex-wrap gap-2">
               {RECIPE_IDEAS.map((idea) => (
@@ -159,7 +195,7 @@ export default function RecipeGeneratorPage() {
                   key={`${idea.ingredient}-${idea.dish}`}
                   type="button"
                   onClick={() => applyIdea(idea)}
-                  className="rounded-full border border-border bg-card px-3 py-1.5 text-sm transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:text-primary"
+                  className="rounded-full border border-border bg-card px-3 py-1.5 text-sm font-semibold transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:text-primary"
                 >
                   {idea.ingredient} + {idea.dish}
                 </button>
@@ -177,7 +213,7 @@ export default function RecipeGeneratorPage() {
                   <Button aria-label="Disminuir raciones" type="button" variant="outline" size="icon" onClick={() => field.onChange(Math.max(1, field.value - 1))}>
                     <Minus className="h-4 w-4" />
                   </Button>
-                  <span className="min-w-[3rem] text-center text-2xl font-semibold tabular-nums">{field.value}</span>
+                  <span className="min-w-[3rem] text-center text-2xl font-extrabold tabular-nums">{field.value}</span>
                   <Button aria-label="Aumentar raciones" type="button" variant="outline" size="icon" onClick={() => field.onChange(Math.min(20, field.value + 1))}>
                     <Plus className="h-4 w-4" />
                   </Button>
@@ -187,7 +223,7 @@ export default function RecipeGeneratorPage() {
           </div>
         </SectionCard>
 
-        <SectionCard title="Utensilios disponibles">
+        <SectionCard title="Utensilios disponibles" icon={<ChefHat className="h-5 w-5" />}>
           <Controller
             control={form.control}
             name="availableTools"
@@ -201,7 +237,7 @@ export default function RecipeGeneratorPage() {
                       key={tool}
                       onClick={() => toggleArray("availableTools", tool)}
                       className={cn(
-                        "rounded-full border px-4 py-2 text-sm transition-all hover:-translate-y-0.5",
+                        "rounded-full border px-4 py-2 text-sm font-semibold transition-all hover:-translate-y-0.5",
                         active
                           ? "border-primary bg-primary text-primary-foreground shadow-elegant"
                           : "border-border bg-card hover:border-primary/50"
@@ -216,7 +252,7 @@ export default function RecipeGeneratorPage() {
           />
         </SectionCard>
 
-        <SectionCard title="Restricciones alimentarias">
+        <SectionCard title="Restricciones alimentarias" icon={<CheckCircle2 className="h-5 w-5" />}>
           <Controller
             control={form.control}
             name="dietaryRestrictions"
@@ -230,13 +266,13 @@ export default function RecipeGeneratorPage() {
                       key={diet}
                       onClick={() => toggleArray("dietaryRestrictions", diet)}
                       className={cn(
-                        "rounded-full border px-4 py-2 text-sm transition-all hover:-translate-y-0.5",
+                        "inline-flex items-center rounded-full border px-4 py-2 text-sm font-semibold transition-all hover:-translate-y-0.5",
                         active
                           ? "border-accent bg-accent text-accent-foreground shadow-elegant"
                           : "border-border bg-card hover:border-accent/50"
                       )}
                     >
-                      {active && <Badge variant="secondary" className="mr-1">OK</Badge>}
+                      {active && <CheckCircle2 className="mr-1.5 h-4 w-4" />}
                       {diet}
                     </button>
                   );
@@ -253,8 +289,10 @@ export default function RecipeGeneratorPage() {
                 <Sparkles className="h-6 w-6" />
               </div>
               <div className="flex-1">
-                <p className="font-semibold">Cocinando una propuesta personalizada</p>
-                <p className="text-sm text-muted-foreground">Ajustando ingredientes, raciones, técnicas y tiempos. Si Gemini está ocupado, reintentamos automáticamente sin duplicar la solicitud.</p>
+                <p className="font-bold">Cocinando una propuesta personalizada</p>
+                <p className="text-sm leading-6 text-muted-foreground">
+                  Ajustando ingredientes, raciones, tecnicas y tiempos. Si Gemini esta ocupado, reintentamos automaticamente sin duplicar la solicitud.
+                </p>
                 <div className="mt-3 h-2 overflow-hidden rounded-full bg-primary/15">
                   <div className="h-full w-2/3 rounded-full gradient-primary animate-pulse" />
                 </div>
@@ -264,11 +302,11 @@ export default function RecipeGeneratorPage() {
         )}
 
         <div className="flex justify-end">
-          <PremiumButton type="submit" size="lg" disabled={generator.isPending || usage.loading} className="min-w-[200px]">
+          <PremiumButton type="submit" size="lg" disabled={generator.isPending || usage.loading} className="min-w-[210px]">
             {generator.isPending ? (
               <>
                 <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                Generando con reintentos...
+                Generando...
               </>
             ) : (
               <>
@@ -283,8 +321,8 @@ export default function RecipeGeneratorPage() {
       <PremiumModal
         open={premiumOpen}
         onOpenChange={setPremiumOpen}
-        title="Has alcanzado el límite diario gratuito"
-        description={`Como usuario gratuito puedes generar ${usage.recipesLimit} recetas al día. Hazte Premium para generar sin límites.`}
+        title="Has alcanzado el limite diario gratuito"
+        description={`Como usuario gratuito puedes generar ${usage.recipesLimit} recetas al dia. Hazte Premium para generar sin limites.`}
       />
     </div>
   );

@@ -7,7 +7,7 @@ export const PremiumButton = forwardRef<HTMLButtonElement, ButtonProps>(
     <Button
       ref={ref}
       className={cn(
-        "gradient-primary text-primary-foreground shadow-elegant transition-all hover:opacity-95 hover:shadow-xl",
+        "gradient-primary text-primary-foreground shadow-elegant transition-all duration-200 hover:-translate-y-0.5 hover:opacity-95 hover:shadow-xl active:translate-y-0",
         className
       )}
       {...props}

@@ -15,8 +15,8 @@ import { APP_NAME } from "@/core/constants";
 import { Seo } from "@/components/Seo";
 
 const schema = z.object({
-  email: z.string().email("Email no valido"),
-  password: z.string().min(6, "Minimo 6 caracteres"),
+  email: z.string().email("Email no válido"),
+  password: z.string().min(6, "Mínimo 6 caracteres"),
 });
 
 type Form = z.infer<typeof schema>;
@@ -44,7 +44,7 @@ export default function LoginPage() {
 
   return (
     <main className="grid min-h-screen gradient-hero px-4 py-8 lg:grid-cols-[minmax(0,1fr)_480px] lg:p-8">
-      <Seo title="Iniciar sesion - NotCooked" description="Accede a tu cuenta de NotCooked para generar recetas, guardar favoritas y planificar tu semana." path="/login" noIndex />
+      <Seo title="Iniciar sesión - NotCooked" description="Accede a tu cuenta de NotCooked para generar recetas, guardar favoritas y planificar tu semana." path="/login" noIndex />
 
       <section className="hidden min-h-[calc(100vh-4rem)] flex-col justify-between rounded-[2rem] border border-border bg-card/70 p-8 shadow-soft backdrop-blur lg:flex">
         <Link to="/" className="flex items-center gap-3 font-extrabold">
@@ -97,7 +97,7 @@ export default function LoginPage() {
               {form.formState.errors.email && <p className="text-sm text-destructive">{form.formState.errors.email.message}</p>}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="password">Contrasena</Label>
+              <Label htmlFor="password">Contraseña</Label>
               <Input id="password" type="password" autoComplete="current-password" {...form.register("password")} />
               {form.formState.errors.password && <p className="text-sm text-destructive">{form.formState.errors.password.message}</p>}
             </div>
@@ -106,10 +106,10 @@ export default function LoginPage() {
               Entrar
             </Button>
             <p className="text-center text-sm">
-              <Link to="/forgot-password" className="font-bold text-primary hover:underline">He olvidado mi contrasena</Link>
+              <Link to="/forgot-password" className="font-semibold text-primary hover:underline">He olvidado mi contraseña</Link>
             </p>
             <p className="text-center text-sm text-muted-foreground">
-              No tienes cuenta? <Link to="/register" className="font-bold text-primary hover:underline">Registrate</Link>
+              ¿No tienes cuenta? <Link to="/register" className="font-semibold text-primary hover:underline">Regístrate</Link>
             </p>
           </form>
         </div>

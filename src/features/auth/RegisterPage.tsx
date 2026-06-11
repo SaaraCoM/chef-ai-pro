@@ -15,9 +15,9 @@ import { APP_NAME } from "@/core/constants";
 import { Seo } from "@/components/Seo";
 
 const schema = z.object({
-  displayName: z.string().min(2, "Minimo 2 caracteres"),
-  email: z.string().email("Email no valido"),
-  password: z.string().min(6, "Minimo 6 caracteres"),
+  displayName: z.string().min(2, "Mínimo 2 caracteres"),
+  email: z.string().email("Email no válido"),
+  password: z.string().min(6, "Mínimo 6 caracteres"),
 });
 
 type Form = z.infer<typeof schema>;
@@ -54,7 +54,7 @@ export default function RegisterPage() {
           <div className="mb-5 inline-flex h-14 w-14 items-center justify-center rounded-3xl gradient-primary text-primary-foreground shadow-elegant">
             <Sparkles className="h-7 w-7" />
           </div>
-          <h1 className="mb-4 text-5xl leading-tight">Empieza a cocinar con mas claridad</h1>
+          <h1 className="mb-4 text-5xl leading-tight">Empieza a cocinar con más claridad</h1>
           <p className="max-w-lg text-lg leading-8 text-muted-foreground">
             Crea recetas, guarda resultados, genera listas de compra y entra al modo cocinar con pasos guiados.
           </p>
@@ -100,7 +100,7 @@ export default function RegisterPage() {
               {form.formState.errors.email && <p className="text-sm text-destructive">{form.formState.errors.email.message}</p>}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="password">Contrasena</Label>
+              <Label htmlFor="password">Contraseña</Label>
               <Input id="password" type="password" autoComplete="new-password" {...form.register("password")} />
               {form.formState.errors.password && <p className="text-sm text-destructive">{form.formState.errors.password.message}</p>}
             </div>
@@ -109,7 +109,7 @@ export default function RegisterPage() {
               Crear cuenta
             </Button>
             <p className="text-center text-sm text-muted-foreground">
-              Ya tienes cuenta? <Link to="/login" className="font-bold text-primary hover:underline">Entrar</Link>
+              ¿Ya tienes cuenta? <Link to="/login" className="font-semibold text-primary hover:underline">Entrar</Link>
             </p>
           </form>
         </div>

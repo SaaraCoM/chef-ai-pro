@@ -33,12 +33,9 @@ export function Navbar({ isSidebar }: { isSidebar?: boolean }) {
   if (isSidebar) {
     return (
       <div className="flex h-full flex-col p-6">
-        <Link to="/" className="mb-10 flex items-center gap-3">
-          <AppLogo className="h-12 w-12 rounded-[1.4rem]" />
-          <span className="leading-none">
-            <span className="block text-2xl font-extrabold text-foreground">{APP_NAME}</span>
-            <span className="mt-1 block text-xs font-bold text-primary">{APP_TAGLINE}</span>
-          </span>
+        <Link to="/" className="mb-10 flex flex-col items-start gap-2">
+          <AppLogo variant="wordmark" className="h-14 w-48 bg-transparent" />
+          <span className="text-xs font-bold text-primary">{APP_TAGLINE}</span>
         </Link>
 
         {user && (
@@ -111,8 +108,8 @@ export function Navbar({ isSidebar }: { isSidebar?: boolean }) {
     <header className="px-4 py-3 sm:px-6">
       <div className="flex items-center justify-between gap-4">
         <Link to="/" className="flex items-center gap-2">
-          <AppLogo className="h-9 w-9 rounded-2xl" />
-          <span className="text-xl font-extrabold text-foreground">{APP_NAME}</span>
+          <AppLogo variant="wordmark" className="h-9 w-32 bg-transparent" />
+          <span className="sr-only">{APP_NAME}</span>
         </Link>
 
         <div className="flex items-center gap-2">

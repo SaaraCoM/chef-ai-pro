@@ -3,7 +3,7 @@ const APP_SHELL = [
   "/",
   "/manifest.webmanifest",
   "/icon.svg",
-  "/logo.png",
+  "/logo.svg",
   "/favicon.ico"
 ];
 

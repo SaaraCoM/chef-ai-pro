@@ -11,7 +11,7 @@
     --popover: 0 0% 100%;
     --popover-foreground: 0 0% 12%;
     --primary: 24 100% 62%;
-    --primary-foreground: 0 0% 12%;
+    --primary-foreground: 30 100% 97%;
     --primary-glow: 26 100% 92%;
     --secondary: 26 100% 92%;
     --secondary-foreground: 0 0% 12%;
@@ -47,7 +47,7 @@
     --popover: 24 18% 13%;
     --popover-foreground: 30 100% 97%;
     --primary: 24 100% 62%;
-    --primary-foreground: 0 0% 12%;
+    --primary-foreground: 30 100% 97%;
     --primary-glow: 26 100% 78%;
     --secondary: 25 36% 18%;
     --secondary-foreground: 30 100% 97%;
@@ -75,13 +75,25 @@
 
   body {
     @apply bg-background text-foreground antialiased;
-    font-family: 'Nunito Sans', system-ui, sans-serif;
+    font-family: 'Iosevka Charon', 'Iosevka', 'Cascadia Code', 'SFMono-Regular', Consolas, monospace;
     font-kerning: normal;
   }
 
   h1, h2, h3, h4 {
-    font-family: 'Nunito Sans', system-ui, sans-serif;
+    font-family: 'Nunito', ui-rounded, system-ui, sans-serif;
     letter-spacing: 0;
+  }
+
+  button,
+  [role="button"],
+  input[type="button"],
+  input[type="submit"],
+  input[type="reset"] {
+    font-family: 'Nunito', ui-rounded, system-ui, sans-serif;
+  }
+
+  :where(button, a, [role="button"]):where(.bg-primary, .gradient-primary) {
+    font-family: 'Nunito', ui-rounded, system-ui, sans-serif;
   }
 }
 

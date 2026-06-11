@@ -142,7 +142,7 @@ export default function CookModePage() {
 
         <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 mb-8">
           <div>
-            <h1 className="text-4xl font-serif text-[#333] font-bold flex items-center gap-3">
+            <h1 className="text-4xl font-heading text-[#333] font-bold flex items-center gap-3">
               {recipe.title} <span className="text-2xl">🌿</span>
             </h1>
             <div className="flex flex-wrap items-center gap-3 mt-4">
@@ -279,7 +279,7 @@ function IntroSlide({ recipe, onStart }: { recipe: Recipe; onStart: () => void }
         <div className="inline-flex items-center gap-2 bg-secondary text-primary px-4 py-2 rounded-full font-bold">
           <Gamepad2 className="h-5 w-5" /> Misión de cocina lista
         </div>
-        <h2 className="text-4xl font-serif font-bold text-[#333]">¿Todo preparado para empezar?</h2>
+        <h2 className="text-4xl font-heading font-bold text-[#333]">¿Todo preparado para empezar?</h2>
         <p className="text-gray-500 text-lg">Tienes {recipe.steps.length} retos por delante. Recuerda seguir los pasos, llenar el bol y usar el temporizador.</p>
         <Button onClick={onStart} className="motion-press mt-8 px-8 py-6 text-lg rounded-full bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm font-bold">
           <ChefHat className="mr-2 h-6 w-6" /> Empezar a cocinar
@@ -403,7 +403,7 @@ function StepGameSlide(props: {
             <div className="flex items-center gap-2 text-primary font-bold text-sm tracking-wider uppercase mb-3">
               <Target className="w-4 h-4" /> Reto {stepIndex + 1} de {recipe.steps.length}
             </div>
-            <h2 className="text-4xl font-serif text-[#333] font-bold mb-4 leading-tight">{buildStepTitle(step.text, stepIndex)}</h2>
+            <h2 className="text-4xl font-heading text-[#333] font-bold mb-4 leading-tight">{buildStepTitle(step.text, stepIndex)}</h2>
             <p className={cn("text-gray-600 leading-relaxed", handsFree ? "text-xl" : "text-base")}>{step.text}</p>
           </div>
           

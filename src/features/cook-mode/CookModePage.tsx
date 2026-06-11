@@ -614,18 +614,105 @@ function StepChecklist({ items, selected, tools, onToggle }: { items: string[]; 
 }
 
 function HelpPanel({ recipe, step }: { recipe: Recipe; step: RecipeStep }) {
+  const [question, setQuestion] = useState("");
+  const [answer, setAnswer] = useState(() => buildStepAssistantAnswer(recipe, step, ""));
   const mistakes = recipe.keyPoints.commonMistakes.slice(0, 2);
   const done = recipe.keyPoints.howToKnowItIsDone.slice(0, 2);
   const substitutions = recipe.ingredients.flatMap((ingredient) => ingredient.substitutions.slice(0, 1)).slice(0, 2);
 
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setAnswer(buildStepAssistantAnswer(recipe, step, question));
+  };
+
   return (
     <div className="space-y-3 text-sm">
-      <HelpBlock title="Ahora busca" items={[step.visualCue || "Una textura y color coherentes con la instruccion."]} />
+      <form onSubmit={handleSubmit} className="rounded-xl border border-primary/20 bg-secondary/60 p-3">
+        <label htmlFor="cook-step-question" className="mb-2 block font-semibold text-foreground">
+          Pregunta sobre este paso
+        </label>
+        <div className="flex gap-2">
+          <input
+            id="cook-step-question"
+            value={question}
+            onChange={(event) => setQuestion(event.target.value)}
+            className="min-w-0 flex-1 rounded-xl border border-border bg-white px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            placeholder="Ej: ¿cómo sé si está dorado?"
+          />
+          <button
+            type="submit"
+            className="motion-press rounded-xl bg-primary px-3 py-2 font-semibold text-primary-foreground hover:bg-primary/90"
+          >
+            Preguntar
+          </button>
+        </div>
+        <p className="mt-3 rounded-xl bg-white p-3 leading-6 text-muted-foreground">{answer}</p>
+      </form>
+
+      <HelpBlock title="Ahora busca" items={[step.visualCue || "Una textura y color coherentes con la instrucción."]} />
       {done.length > 0 && <HelpBlock title="Listo cuando" items={done} />}
       {mistakes.length > 0 && <HelpBlock title="Evita" items={mistakes} />}
       {substitutions.length > 0 && <HelpBlock title="Sustituciones" items={substitutions} />}
     </div>
   );
+}
+
+function buildStepAssistantAnswer(recipe: Recipe, step: RecipeStep, question: string): string {
+  const normalizedQuestion = normalizeText(question);
+  const time = step.timerSeconds > 0
+    ? `Este paso tiene un tiempo claro: ${formatStepDuration(step.timerSeconds)}.`
+    : "Este paso no necesita temporizador; hazlo con calma y avanza cuando la señal visual coincida.";
+  const visualCue = step.visualCue
+    ? `La señal más importante es: ${step.visualCue}.`
+    : "Mira que el aspecto sea uniforme y coherente con la instrucción antes de seguir.";
+  const ingredients = step.stepIngredients.length > 0
+    ? `Ingredientes de este paso: ${step.stepIngredients.join(", ")}.`
+    : "No parece que tengas que añadir ingredientes nuevos en este paso.";
+  const tools = getStepTools(recipe, step);
+  const toolsLine = tools.length > 0
+    ? `Ten a mano: ${tools.join(", ")}.`
+    : "Usa el utensilio más cómodo que tengas para controlar bien el paso.";
+  const commonMistake = recipe.keyPoints.commonMistakes[0]
+    ? `Evita esto: ${recipe.keyPoints.commonMistakes[0]}`
+    : "Si dudas, baja un poco el fuego y revisa más a menudo; es más fácil corregir que arreglar algo quemado.";
+
+  if (!normalizedQuestion) {
+    return `${time} ${visualCue} ${ingredients}`;
+  }
+
+  if (includesAny(normalizedQuestion, ["tiempo", "cuanto", "cuánto", "minuto", "temporizador", "esperar"])) {
+    return `${time} Si el color, olor o textura llega antes, baja el fuego o retira del calor; no esperes a que se queme. ${visualCue}`;
+  }
+
+  if (includesAny(normalizedQuestion, ["listo", "punto", "dorado", "hecho", "textura", "color", "olor"])) {
+    return `${visualCue} Si todavía está pálido, duro, líquido o crudo, dale un poco más de tiempo y revisa cada minuto.`;
+  }
+
+  if (includesAny(normalizedQuestion, ["ingrediente", "añado", "anado", "poner", "cantidad", "sustituir", "cambiar"])) {
+    return `${ingredients} Añádelos poco a poco si el paso implica mezcla, y remueve para repartirlos antes de continuar.`;
+  }
+
+  if (includesAny(normalizedQuestion, ["utensilio", "sarten", "sartén", "olla", "cuchillo", "batidor", "bandeja"])) {
+    return `${toolsLine} Si el recipiente se llena demasiado, usa uno más grande para que el calor llegue de forma uniforme.`;
+  }
+
+  if (includesAny(normalizedQuestion, ["error", "quem", "pega", "salado", "crudo", "seco", "espeso", "liquido", "líquido"])) {
+    return `${commonMistake} Para corregir, baja el fuego, remueve y avanza por señales visuales, no solo por intuición.`;
+  }
+
+  return `${time} ${visualCue} ${ingredients} ${toolsLine}`;
+}
+
+function includesAny(value: string, terms: string[]): boolean {
+  return terms.some((term) => value.includes(normalizeText(term)));
+}
+
+function formatStepDuration(seconds: number): string {
+  const minutes = Math.floor(seconds / 60);
+  const remainingSeconds = seconds % 60;
+  if (minutes <= 0) return `${remainingSeconds} segundos`;
+  if (remainingSeconds === 0) return `${minutes} minuto${minutes === 1 ? "" : "s"}`;
+  return `${minutes} minuto${minutes === 1 ? "" : "s"} y ${remainingSeconds} segundos`;
 }
 
 function HelpBlock({ title, items }: { title: string; items: string[] }) {

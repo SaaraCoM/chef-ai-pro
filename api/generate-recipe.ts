@@ -80,7 +80,7 @@ class RecipeResponseSchema {
         },
         steps: {
           type: "ARRAY",
-          maxItems: 8,
+          maxItems: 12,
           items: {
             type: "OBJECT",
             required: ["text", "timeMinutes", "visualCue", "timerSeconds", "stepIngredients"],
@@ -307,7 +307,7 @@ class RecipeJsonCanonicalizer {
           stepIngredients: this.stringArray(item.stepIngredients, 6),
         };
         items.push(step);
-        if (items.length >= 8) break;
+        if (items.length >= 12) break;
       }
     }
 
@@ -383,7 +383,7 @@ class RecipeJsonCanonicalizer {
 }
 
 class RecipePromptBuilder {
-  private readonly systemPrompt = "Genera recetas reales, claras y cocinables. Respeta raciones, utensilios y restricciones. Devuelve siempre el mismo JSON exacto segun el esquema: mismas claves, mismos tipos, sin campos extra y sin Markdown. Usa pasos breves y cantidades numericas con unidades claras. Para cualquier paso que requiera esperar o contar una duracion, rellena timeMinutes y timerSeconds: reposos, horneados, cocciones, hervidos, frituras, sofritos, marinados, refrigerados, enfriados, fermentaciones, infusionados, reducciones y precalentados. Si el texto dice un rango como 10-12 min, usa el valor alto para timerSeconds. Si no hace falta temporizador, usa 0.";
+  private readonly systemPrompt = "Genera recetas reales, claras y cocinables. Respeta raciones, utensilios y restricciones. Devuelve siempre el mismo JSON exacto segun el esquema: mismas claves, mismos tipos, sin campos extra y sin Markdown. Actua como un chef docente para personas que no saben cocinar. Cada step.text debe ser autonomo, claro y accionable: empieza con un verbo, indica exactamente que hacer, con que ingrediente o utensilio, durante cuanto tiempo, a que intensidad si aplica, como remover/cortar/mezclar y que debe ver u oler la persona. Divide la receta en pasos pequenos; no agrupes varias tecnicas importantes en un unico paso. No asumas conocimientos previos: explica terminos como sofreir, pochar, reducir, dorar, al dente o sellar dentro del texto del paso. Para cualquier paso que requiera esperar o contar una duracion, rellena timeMinutes y timerSeconds: reposos, horneados, cocciones, hervidos, frituras, sofritos, marinados, refrigerados, enfriados, fermentaciones, infusionados, reducciones, precalentados y preparaciones con tiempo de corte o mezcla relevante. Si el texto dice un rango como 10-12 min, usa el valor alto para timerSeconds. Si no hace falta temporizador, usa 0. visualCue debe dar una senal concreta de exito y stepIngredients solo los ingredientes usados en ese paso.";
 
   private readonly schemaHint = `JSON exacto:
 {
@@ -401,7 +401,7 @@ class RecipePromptBuilder {
   "variations": [],
   "imageUrl": ""
 }
-Maximo: 10 ingredientes, 8 pasos, 3 puntos por lista y 3 variaciones. imageUrl debe ser "" porque la foto se genera despues.`;
+Maximo: 10 ingredientes, 12 pasos, 3 puntos por lista y 3 variaciones. imageUrl debe ser "" porque la foto se genera despues. Cada text debe poder seguirlo alguien que nunca ha cocinado: accion, cantidad o ingrediente, utensilio, intensidad, tiempo y senal de exito cuando aplique.`;
 
   getSystemPrompt(): string {
     return this.systemPrompt;
@@ -618,7 +618,7 @@ class GeminiRecipeProvider {
         responseMimeType: "application/json",
         responseSchema: this.responseSchema.get(),
         temperature: strictJson ? 0.15 : 0.35,
-        maxOutputTokens: 4096,
+        maxOutputTokens: 6144,
       },
     };
   }
@@ -762,7 +762,7 @@ class AiGatewayRecipeProvider {
 
 FALLBACK AI GATEWAY: genera el mismo JSON exacto, completo y parseable. No uses Markdown, no expliques nada y no añadas campos fuera del esquema.`,
       temperature: 0.2,
-      maxOutputTokens: 4096,
+      maxOutputTokens: 6144,
       maxRetries: 1,
       timeout: 30000,
     });

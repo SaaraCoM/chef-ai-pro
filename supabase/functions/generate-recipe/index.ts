@@ -84,7 +84,7 @@ class RecipeResponseSchema {
         },
         steps: {
           type: "ARRAY",
-          maxItems: 8,
+          maxItems: 12,
           items: {
             type: "OBJECT",
             required: ["text", "timeMinutes", "visualCue", "timerSeconds", "stepIngredients"],
@@ -273,7 +273,11 @@ class RecipeRequestValidator {
 }
 
 class PromptBuilder {
-  private readonly systemPrompt = `Devuelve exclusivamente JSON valido. No uses Markdown. No incluyas explicaciones. No incluyas texto antes ni despues. Devuelve siempre el mismo JSON exacto: mismas claves, mismos tipos, sin campos extra y sin omitir campos. La respuesta debe cumplir exactamente esta estructura: assumptions array, baseServings number, id uuid string, imageUrl string, ingredients array con baseQuantity number, name string, quantity number, substitutions array y unit string, kcal number, keyPoints con commonMistakes array, criticalTechniques array y howToKnowItIsDone array, servings number, steps array con stepIngredients array, text string, timeMinutes number, timerSeconds number y visualCue string, summary con difficulty string, estimatedTimeMinutes number y whatItIs string, title string, tools array con alternative string y name string, variations array. Todos los campos son obligatorios. Numeros como numeros, no strings. Arrays aunque solo haya un elemento. Para cualquier paso que requiera esperar o contar una duracion, rellena timeMinutes y timerSeconds: reposos, horneados, cocciones, hervidos, frituras, sofritos, marinados, refrigerados, enfriados, fermentaciones, infusionados, reducciones y precalentados. Si el texto dice un rango como 10-12 min, usa el valor alto para timerSeconds. Si no hace falta temporizador, usa 0.`;
+  private readonly systemPrompt = `Devuelve exclusivamente JSON valido. No uses Markdown. No incluyas explicaciones. No incluyas texto antes ni despues. Devuelve siempre el mismo JSON exacto: mismas claves, mismos tipos, sin campos extra y sin omitir campos. La respuesta debe cumplir exactamente esta estructura: assumptions array, baseServings number, id uuid string, imageUrl string, ingredients array con baseQuantity number, name string, quantity number, substitutions array y unit string, kcal number, keyPoints con commonMistakes array, criticalTechniques array y howToKnowItIsDone array, servings number, steps array con stepIngredients array, text string, timeMinutes number, timerSeconds number y visualCue string, summary con difficulty string, estimatedTimeMinutes number y whatItIs string, title string, tools array con alternative string y name string, variations array. Todos los campos son obligatorios. Numeros como numeros, no strings. Arrays aunque solo haya un elemento.
+
+Actua como un chef docente para personas que no saben cocinar. Cada step.text debe ser autonomo, claro y accionable: empieza con un verbo, indica exactamente que hacer, con que ingrediente o utensilio, durante cuanto tiempo, a que intensidad si aplica, como remover/cortar/mezclar y que debe ver u oler la persona. Divide la receta en pasos pequenos; no agrupes varias tecnicas importantes en un unico paso. No asumas conocimientos previos: explica terminos como sofreir, pochar, reducir, dorar, al dente o sellar dentro del texto del paso. Evita frases vagas como "cocina hasta que este listo" si no das una senal comprobable.
+
+Para cualquier paso que requiera esperar o contar una duracion, rellena timeMinutes y timerSeconds: reposos, horneados, cocciones, hervidos, frituras, sofritos, marinados, refrigerados, enfriados, fermentaciones, infusionados, reducciones, precalentados y preparaciones con tiempo de corte o mezcla relevante. Si el texto dice un rango como 10-12 min, usa el valor alto para timerSeconds. Si no hace falta temporizador, usa 0. visualCue debe decir la senal concreta de exito de ese paso. stepIngredients debe listar solo los ingredientes usados en ese paso.`;
 
   private readonly schemaHint = `JSON exacto:
 {
@@ -301,7 +305,7 @@ class PromptBuilder {
   "variations": ["string"],
   "imageUrl": ""
 }
-Maximo: 10 ingredientes, 8 pasos, 3 puntos por lista y 3 variaciones. imageUrl debe ser string; usa "" porque la foto de referencia se genera despues con el servicio de imagen. timeMinutes es la duracion del paso cuando haya espera o coccion; timerSeconds debe ser timeMinutes * 60 en esos casos.`;
+Maximo: 10 ingredientes, 12 pasos, 3 puntos por lista y 3 variaciones. imageUrl debe ser string; usa "" porque la foto de referencia se genera despues con el servicio de imagen. timeMinutes es la duracion del paso cuando haya espera, preparacion cronometrable o coccion; timerSeconds debe ser timeMinutes * 60 en esos casos. Cada text debe poder seguirlo alguien que nunca ha cocinado: accion, cantidad o ingrediente, utensilio, intensidad, tiempo y senal de exito cuando aplique.`;
 
   getSystemPrompt(): string {
     return this.systemPrompt;
@@ -539,7 +543,7 @@ class RecipeJsonValidator {
           timerSeconds: this.nonNegativeNumber(item.timerSeconds, 0),
           stepIngredients: this.stringArray(item.stepIngredients, 6),
         });
-        if (items.length >= 8) break;
+        if (items.length >= 12) break;
       }
     }
 
@@ -856,7 +860,7 @@ class GeminiProvider {
         responseMimeType: "application/json",
         responseSchema: this.responseSchema.get(),
         temperature: strictJson ? 0.15 : 0.35,
-        maxOutputTokens: 4096,
+        maxOutputTokens: 6144,
       },
     };
   }

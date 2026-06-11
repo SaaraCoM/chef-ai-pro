@@ -167,28 +167,17 @@ export default function HomePage() {
       </section>
 
       <section className="rounded-[2rem] border border-primary/20 bg-secondary p-6 sm:p-7">
-        <div className="grid gap-5 lg:grid-cols-[0.9fr_1.1fr] lg:items-center">
-          <div>
-            <h2 className="text-2xl font-semibold leading-tight text-foreground sm:text-3xl">
-              Una app que se siente como casa
-            </h2>
-            <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground sm:text-base">
-              La marca NotCooked es cálida, simple y bienvenida para cualquier nivel de cocina.
-              La interfaz prioriza decisiones claras, botones grandes y progreso visible.
-            </p>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-3">
-            {productSteps.map((item) => {
-              const Icon = item.icon;
-              return (
-                <div key={item.title} className="rounded-[1.4rem] border border-primary/15 bg-card p-4 shadow-soft">
-                  <Icon className="mb-3 h-5 w-5 text-primary" />
-                  <p className="font-semibold text-foreground">{item.title}</p>
-                  <p className="mt-1 text-sm leading-5 text-muted-foreground">{item.description}</p>
-                </div>
-              );
-            })}
-          </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          {productSteps.map((item) => {
+            const Icon = item.icon;
+            return (
+              <div key={item.title} className="rounded-[1.4rem] border border-primary/15 bg-card p-4 shadow-soft">
+                <Icon className="mb-3 h-5 w-5 text-primary" />
+                <p className="font-semibold text-foreground">{item.title}</p>
+                <p className="mt-1 text-sm leading-5 text-muted-foreground">{item.description}</p>
+              </div>
+            );
+          })}
         </div>
       </section>
 

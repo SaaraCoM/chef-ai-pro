@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -24,6 +24,7 @@ import {
   Trophy,
   Utensils,
   Volume2,
+  VolumeX,
   X,
   Heart,
   TrendingUp,
@@ -55,9 +56,10 @@ export default function CookModePage() {
   const [checkItems, setCheckItems] = useState<CheckMap>({});
   const [notes, setNotes] = useState<NoteMap>({});
   const [handsFree, setHandsFree] = useState(false);
-  const [paused, setPaused] = useState(false);
+  const [voiceEnabled, setVoiceEnabled] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [notice, setNotice] = useState("");
+  const narrator = useRobotNarrator();
 
   if (!recipe || !recipe.steps.length) {
     return <EmptyState title="Sin pasos" description="Genera una receta primero." />;
@@ -74,15 +76,31 @@ export default function CookModePage() {
   const score = completed.length * 100 + Object.values(bowlItems).reduce((sum, items) => sum + items.length * 10, 0);
   const missingCount = Math.max(0, stepIngredients.length - selectedBowlItems.length);
 
+  const narrationText = useMemo(() => {
+    if (!step) return "";
+    const visualCue = step.visualCue ? `Pista de éxito: ${step.visualCue}.` : "";
+    const timer = step.timerSeconds > 0 ? `Temporizador recomendado: ${formatStepDuration(step.timerSeconds)}.` : "";
+    return `Reto ${stepIdx + 1} de ${recipe.steps.length}. ${buildStepTitle(step.text, stepIdx)}. ${step.text}. ${visualCue} ${timer}`;
+  }, [recipe.steps.length, step, stepIdx]);
+
+  useEffect(() => {
+    if (!voiceEnabled || !narrationText) return;
+    narrator.speak(narrationText);
+  }, [voiceEnabled, narrationText, narrator]);
+
+  useEffect(() => narrator.cancel, [narrator]);
+
   const goNext = () => {
     setNotice("");
     setHelpOpen(false);
+    narrator.cancel();
     setIdx((current) => Math.min(total - 1, current + 1));
   };
 
   const goPrev = () => {
     setNotice("");
     setHelpOpen(false);
+    narrator.cancel();
     setIdx((current) => Math.max(0, current - 1));
   };
 
@@ -159,7 +177,33 @@ export default function CookModePage() {
               </span>
             </div>
           </div>
-          <GameHud score={score} completionPercent={completionPercent} paused={paused} />
+          <div className="flex flex-col items-stretch gap-3 sm:items-end">
+            <GameHud score={score} completionPercent={completionPercent} />
+            <div className="flex flex-wrap justify-start gap-2 sm:justify-end">
+              <ModeToggle
+                active={voiceEnabled}
+                onClick={() => setVoiceEnabled((value) => !value)}
+                disabled={!narrator.supported}
+                icon={voiceEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+                label={voiceEnabled ? "Voz activa" : "Voz robótica"}
+              />
+              <button
+                type="button"
+                onClick={() => narrator.speak(narrationText)}
+                disabled={!narrator.supported || !narrationText}
+                className="motion-chip inline-flex items-center gap-2 rounded-2xl border border-border bg-card px-3 py-2 text-sm font-bold hover:border-primary/40 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Volume2 className="h-4 w-4" />
+                Repetir paso
+              </button>
+              <ModeToggle
+                active={handsFree}
+                onClick={() => setHandsFree((value) => !value)}
+                icon={<Hand className="h-4 w-4" />}
+                label="Texto grande"
+              />
+            </div>
+          </div>
         </div>
 
         <MissionRail recipe={recipe} currentIndex={stepIdx} completed={completed} />
@@ -231,7 +275,36 @@ export default function CookModePage() {
   );
 }
 
-function GameHud({ score, completionPercent, paused }: { score: number; completionPercent: number; paused: boolean }) {
+function useRobotNarrator() {
+  const supported = typeof window !== "undefined" && "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
+
+  const cancel = useCallback(() => {
+    if (!supported) return;
+    window.speechSynthesis.cancel();
+  }, [supported]);
+
+  const speak = useCallback((text: string) => {
+    if (!supported || !text.trim()) return;
+
+    window.speechSynthesis.cancel();
+
+    const utterance = new SpeechSynthesisUtterance(text);
+    const voices = window.speechSynthesis.getVoices();
+    const spanishVoice = voices.find((voice) => voice.lang.toLowerCase().startsWith("es"));
+
+    utterance.lang = spanishVoice?.lang ?? "es-ES";
+    utterance.voice = spanishVoice ?? null;
+    utterance.rate = 0.88;
+    utterance.pitch = 0.55;
+    utterance.volume = 1;
+
+    window.speechSynthesis.speak(utterance);
+  }, [supported]);
+
+  return useMemo(() => ({ supported, speak, cancel }), [cancel, speak, supported]);
+}
+
+function GameHud({ score, completionPercent }: { score: number; completionPercent: number }) {
   return (
     <div className="flex items-center gap-4 bg-white rounded-2xl p-2 pr-4 border border-gray-100 shadow-sm">
       <div className="bg-secondary text-primary px-4 py-2 rounded-xl flex flex-col items-center justify-center">
@@ -258,13 +331,14 @@ function GameHud({ score, completionPercent, paused }: { score: number; completi
   );
 }
 
-function ModeToggle({ active, onClick, icon, label }: { active: boolean; onClick: () => void; icon: ReactNode; label: string }) {
+function ModeToggle({ active, onClick, icon, label, disabled = false }: { active: boolean; onClick: () => void; icon: ReactNode; label: string; disabled?: boolean }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      disabled={disabled}
       className={cn(
-        "motion-chip inline-flex items-center gap-2 rounded-2xl border px-3 py-2 text-sm font-bold",
+        "motion-chip inline-flex items-center gap-2 rounded-2xl border px-3 py-2 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-50",
         active ? "border-primary bg-primary text-primary-foreground shadow-elegant" : "border-border bg-card hover:border-primary/40",
       )}
     >

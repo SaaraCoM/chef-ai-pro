@@ -24,7 +24,7 @@ export function MobileBottomNav() {
             end={to === "/"}
             className={({ isActive }) =>
               cn(
-                "flex flex-1 flex-col items-center gap-0.5 rounded-2xl px-2 py-1.5 text-[11px] font-bold transition-colors",
+                "motion-press flex flex-1 flex-col items-center gap-0.5 rounded-2xl px-2 py-1.5 text-[11px] font-bold",
                 isActive ? "bg-primary/10 text-primary" : "text-muted-foreground"
               )
             }

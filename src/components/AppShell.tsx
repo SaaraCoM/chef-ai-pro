@@ -1,10 +1,11 @@
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { Outlet, useLocation } from "react-router-dom";
 import { Navbar } from "./Navbar";
 import { MobileBottomNav } from "./MobileBottomNav";
 
 export function AppShell() {
   const location = useLocation();
+  const shouldReduceMotion = useReducedMotion();
 
   return (
     <div className="flex min-h-screen bg-[#fcfcfb] text-[#333]">
@@ -22,9 +23,9 @@ export function AppShell() {
 
         <motion.main
           key={location.pathname}
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.28, ease: "easeOut" }}
+          initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, transform: "translateY(10px)" }}
+          animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, transform: "translateY(0)" }}
+          transition={{ duration: shouldReduceMotion ? 0.12 : 0.18, ease: [0.23, 1, 0.32, 1] }}
           className="flex-1 w-full mx-auto max-w-7xl px-4 py-6 pb-24 sm:px-6 sm:py-8 lg:px-10"
         >
           <Outlet />

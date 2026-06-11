@@ -10,7 +10,7 @@ interface Props {
 
 export function SectionCard({ title, icon, actions, children, className }: Props) {
   return (
-    <section className={cn("surface-panel rounded-3xl p-5 transition-all duration-200 sm:p-6", className)}>
+    <section className={cn("surface-panel motion-surface rounded-3xl p-5 sm:p-6", className)}>
       {(title || actions) && (
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           {title && (

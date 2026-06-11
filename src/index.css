@@ -31,7 +31,13 @@
     --shadow-elegant: 0 8px 30px rgba(0, 0, 0, 0.04);
     --shadow-glass: 0 18px 54px rgba(0, 0, 0, 0.06);
     --shadow-soft: 0 4px 14px rgba(0, 0, 0, 0.03);
-    --transition-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+    --motion-fast: 140ms;
+    --motion-standard: 190ms;
+    --motion-slow: 320ms;
+    --transition-smooth: var(--ease-out);
   }
   .dark {
     --background: 20 20% 10%;
@@ -89,8 +95,82 @@
     box-shadow: var(--shadow-soft);
   }
   .action-tile {
-    @apply border border-border bg-card transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-elegant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2;
+    @apply border border-border bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2;
+    transition:
+      transform var(--motion-fast) var(--ease-out),
+      border-color var(--motion-fast) var(--ease-out),
+      box-shadow var(--motion-standard) var(--ease-out),
+      background-color var(--motion-fast) var(--ease-out),
+      color var(--motion-fast) var(--ease-out);
   }
+  @media (hover: hover) and (pointer: fine) {
+    .action-tile:hover {
+      transform: translateY(-2px);
+      border-color: hsl(var(--primary) / 0.35);
+      box-shadow: var(--shadow-elegant);
+    }
+  }
+  .action-tile:active {
+    transform: scale(0.985);
+  }
+
+  .motion-press {
+    transition:
+      transform var(--motion-fast) var(--ease-out),
+      background-color var(--motion-fast) var(--ease-out),
+      border-color var(--motion-fast) var(--ease-out),
+      color var(--motion-fast) var(--ease-out),
+      box-shadow var(--motion-standard) var(--ease-out),
+      opacity var(--motion-fast) var(--ease-out);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .motion-press:hover {
+      transform: translateY(-1px);
+    }
+  }
+  .motion-press:active {
+    transform: scale(0.97);
+  }
+
+  .motion-surface {
+    transition:
+      transform var(--motion-standard) var(--ease-out),
+      border-color var(--motion-fast) var(--ease-out),
+      box-shadow var(--motion-standard) var(--ease-out),
+      background-color var(--motion-fast) var(--ease-out);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .motion-surface:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-elegant);
+    }
+  }
+
+  .motion-chip {
+    transition:
+      transform var(--motion-fast) var(--ease-out),
+      background-color var(--motion-fast) var(--ease-out),
+      border-color var(--motion-fast) var(--ease-out),
+      color var(--motion-fast) var(--ease-out),
+      box-shadow var(--motion-standard) var(--ease-out);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .motion-chip:hover {
+      transform: translateY(-1px);
+    }
+  }
+  .motion-chip:active {
+    transform: scale(0.96);
+  }
+
+  .motion-enter-soft {
+    animation: enter-soft 280ms var(--ease-out) both;
+  }
+
+  .motion-cook-step {
+    animation: cook-step-in 240ms var(--ease-out) both;
+  }
+
   .game-panel {
     @apply border border-primary/20 bg-card;
     box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.55), var(--shadow-soft);
@@ -120,6 +200,32 @@
 
   .animate-soft-pulse {
     animation: soft-pulse 2.6s ease-in-out infinite;
+  }
+
+  .kitchen-loader-ring {
+    animation: kitchen-ring 1.15s linear infinite;
+  }
+
+  .kitchen-loader-flame {
+    animation: kitchen-flame 1.7s var(--ease-in-out) infinite;
+  }
+
+  .kitchen-loader-steam {
+    animation: kitchen-steam 1.4s var(--ease-out) infinite;
+  }
+
+  .kitchen-progress-shimmer {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .kitchen-progress-shimmer::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, hsl(0 0% 100% / 0.42), transparent);
+    animation: kitchen-shimmer 1.6s var(--ease-out) infinite;
   }
 
   .stagger-in {
@@ -188,7 +294,7 @@
     border-radius: 20px;
     background: linear-gradient(140deg, hsl(0 0% 100%), hsl(30 45% 95%));
     box-shadow: 0 18px 36px hsl(20 25% 12% / 0.16);
-    transition: transform 0.9s var(--transition-smooth), box-shadow 0.9s var(--transition-smooth);
+    transition: transform 560ms var(--ease-drawer), box-shadow 560ms var(--ease-out);
   }
 
   .fridge-illustration.is-open .fridge-door {
@@ -263,6 +369,67 @@
   }
 }
 
+@keyframes enter-soft {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes cook-step-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+@keyframes kitchen-ring {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes kitchen-flame {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+    box-shadow: var(--shadow-elegant);
+  }
+  45% {
+    transform: translateY(-3px) scale(1.025);
+    box-shadow: 0 14px 36px hsl(var(--primary) / 0.26);
+  }
+}
+
+@keyframes kitchen-steam {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.94);
+  }
+  35% {
+    opacity: 0.75;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-12px) scale(1.04);
+  }
+}
+
+@keyframes kitchen-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
 @keyframes stagger-in {
   from {
     opacity: 0;
@@ -291,5 +458,12 @@
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .motion-press,
+  .motion-surface,
+  .motion-chip,
+  .action-tile {
+    transform: none !important;
   }
 }

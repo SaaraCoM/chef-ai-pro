@@ -47,7 +47,7 @@ export function Navbar({ isSidebar }: { isSidebar?: boolean }) {
                 end={to === "/"}
                 className={({ isActive }) =>
                   cn(
-                    "flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold transition-all",
+                    "motion-press flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold",
                     isActive
                       ? "bg-[#fff2ec] text-[#ff5a1f]"
                       : "text-gray-500 hover:bg-gray-50 hover:text-gray-900"
@@ -69,31 +69,31 @@ export function Navbar({ isSidebar }: { isSidebar?: boolean }) {
                   <Crown className="h-4 w-4" /> Premium Activo
                 </div>
               ) : (
-                <Button variant="outline" asChild className="w-full justify-start rounded-2xl text-amber-600 border-amber-200 hover:bg-amber-50">
+                <Button variant="outline" asChild className="motion-press w-full justify-start rounded-2xl text-amber-600 border-amber-200 hover:bg-amber-50">
                   <Link to="/pricing"><Crown className="mr-2 h-4 w-4" /> Ser Premium</Link>
                 </Button>
               )}
               
-              <Button variant="ghost" asChild className="w-full justify-start rounded-2xl text-gray-600 hover:bg-gray-50">
+              <Button variant="ghost" asChild className="motion-press w-full justify-start rounded-2xl text-gray-600 hover:bg-gray-50">
                 <Link to="/profile"><User className="mr-2 h-4 w-4" /> Perfil</Link>
               </Button>
               
               {isCreator && (
-                <Button variant="ghost" asChild className="w-full justify-start rounded-2xl text-gray-600 hover:bg-gray-50">
+                <Button variant="ghost" asChild className="motion-press w-full justify-start rounded-2xl text-gray-600 hover:bg-gray-50">
                   <Link to="/admin/bizum"><Shield className="mr-2 h-4 w-4" /> Admin</Link>
                 </Button>
               )}
               
-              <Button variant="ghost" onClick={handleLogout} className="w-full justify-start rounded-2xl text-gray-400 hover:text-red-600 hover:bg-red-50">
+              <Button variant="ghost" onClick={handleLogout} className="motion-press w-full justify-start rounded-2xl text-gray-400 hover:text-red-600 hover:bg-red-50">
                 <LogOut className="mr-2 h-4 w-4" /> Salir
               </Button>
             </>
           ) : (
             <>
-              <Button variant="outline" asChild className="w-full rounded-2xl border-gray-200 text-gray-600">
+              <Button variant="outline" asChild className="motion-press w-full rounded-2xl border-gray-200 text-gray-600">
                 <Link to="/login">Entrar</Link>
               </Button>
-              <Button asChild className="w-full rounded-2xl bg-[#ff5a1f] hover:bg-[#ff4500] text-white shadow-sm font-bold">
+              <Button asChild className="motion-press w-full rounded-2xl bg-[#ff5a1f] hover:bg-[#ff4500] text-white shadow-sm font-bold">
                 <Link to="/register">Registrarse</Link>
               </Button>
             </>
@@ -115,10 +115,10 @@ export function Navbar({ isSidebar }: { isSidebar?: boolean }) {
         <div className="flex items-center gap-2">
           {!user && (
             <>
-              <Button variant="ghost" size="sm" asChild className="rounded-xl font-bold">
+              <Button variant="ghost" size="sm" asChild className="motion-press rounded-xl font-bold">
                 <Link to="/login">Entrar</Link>
               </Button>
-              <Button size="sm" asChild className="rounded-xl bg-[#ff5a1f] hover:bg-[#ff4500] text-white font-bold">
+              <Button size="sm" asChild className="motion-press rounded-xl bg-[#ff5a1f] hover:bg-[#ff4500] text-white font-bold">
                 <Link to="/register">Crear cuenta</Link>
               </Button>
             </>

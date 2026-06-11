@@ -316,7 +316,7 @@ function PlanCard({
 }) {
   return (
     <Card className={cn(
-      "relative rounded-[2rem] p-6 transition-all hover:shadow-elegant animate-fade-in",
+      "motion-surface motion-enter-soft relative rounded-[2rem] p-6",
       highlighted ? "border-primary/60 bg-primary/5 ring-2 ring-primary/20" : "bg-card"
     )}>
       {ribbon && (

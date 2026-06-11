@@ -247,7 +247,10 @@ export default function ShoppingListPage() {
                 <span className="text-muted-foreground">{progress.checked}/{progress.total} marcados</span>
               </div>
               <div className="h-2 overflow-hidden rounded-full bg-muted">
-                <div className="h-full rounded-full gradient-primary transition-all duration-500" style={{ width: `${progress.percent}%` }} />
+                <div
+                  className="h-full rounded-full gradient-primary transition-[width] duration-300 [transition-timing-function:cubic-bezier(0.23,1,0.32,1)]"
+                  style={{ width: `${progress.percent}%` }}
+                />
               </div>
             </div>
 

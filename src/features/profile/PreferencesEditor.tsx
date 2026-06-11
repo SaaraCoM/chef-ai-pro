@@ -32,7 +32,7 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
       type="button"
       onClick={onClick}
       className={cn(
-        "rounded-full border px-4 py-2 text-sm transition-all",
+        "motion-chip rounded-full border px-4 py-2 text-sm",
         active
           ? "border-primary bg-primary text-primary-foreground shadow-elegant"
           : "border-border bg-card hover:border-primary/50"

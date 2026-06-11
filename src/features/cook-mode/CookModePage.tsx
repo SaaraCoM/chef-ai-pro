@@ -166,10 +166,10 @@ export default function CookModePage() {
           <AnimatePresence mode="wait">
             <motion.div
               key={idx}
-              initial={{ opacity: 0, y: 18 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -18 }}
-              transition={{ duration: 0.22 }}
+              initial={{ opacity: 0, transform: "translateY(14px) scale(0.985)", filter: "blur(2px)" }}
+              animate={{ opacity: 1, transform: "translateY(0) scale(1)", filter: "blur(0px)" }}
+              exit={{ opacity: 0, transform: "translateY(-8px) scale(0.99)", filter: "blur(1px)" }}
+              transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
             >
               {isIntro ? (
                 <IntroSlide recipe={recipe} onStart={goNext} />
@@ -205,20 +205,20 @@ export default function CookModePage() {
             <button 
               onClick={goPrev} 
               disabled={idx === 0}
-              className="flex items-center gap-2 px-6 py-3 rounded-xl border border-gray-200 text-gray-500 font-bold hover:bg-gray-50 disabled:opacity-50 transition-colors bg-white shadow-sm"
+              className="motion-press flex items-center gap-2 px-6 py-3 rounded-xl border border-gray-200 text-gray-500 font-bold hover:bg-gray-50 disabled:opacity-50 bg-white shadow-sm"
             >
               <ArrowLeft className="w-4 h-4" /> Anterior
             </button>
             <button 
               onClick={markDone}
-              className="flex items-center gap-2 px-8 py-3 rounded-full bg-white text-green-600 border border-green-200 font-bold hover:bg-green-50 shadow-sm transition-colors"
+              className="motion-press flex items-center gap-2 px-8 py-3 rounded-full bg-white text-green-600 border border-green-200 font-bold hover:bg-green-50 shadow-sm"
             >
               <CheckCircle2 className="w-5 h-5" /> Marcar como completado
             </button>
             <button 
               onClick={goNext}
               disabled={idx >= total - 1}
-              className="flex items-center gap-2 px-6 py-3 rounded-xl bg-[#ff5a1f] text-white font-bold hover:bg-[#ff4500] shadow-sm disabled:opacity-50 transition-colors"
+              className="motion-press flex items-center gap-2 px-6 py-3 rounded-xl bg-[#ff5a1f] text-white font-bold hover:bg-[#ff4500] shadow-sm disabled:opacity-50"
             >
               Siguiente <ArrowRight className="w-4 h-4" />
             </button>
@@ -262,7 +262,7 @@ function ModeToggle({ active, onClick, icon, label }: { active: boolean; onClick
       type="button"
       onClick={onClick}
       className={cn(
-        "inline-flex items-center gap-2 rounded-2xl border px-3 py-2 text-sm font-bold transition-all",
+        "motion-chip inline-flex items-center gap-2 rounded-2xl border px-3 py-2 text-sm font-bold",
         active ? "border-primary bg-primary text-primary-foreground shadow-elegant" : "border-border bg-card hover:border-primary/40",
       )}
     >
@@ -281,7 +281,7 @@ function IntroSlide({ recipe, onStart }: { recipe: Recipe; onStart: () => void }
         </div>
         <h2 className="text-4xl font-serif font-bold text-[#333]">¿Todo preparado para empezar?</h2>
         <p className="text-gray-500 text-lg">Tienes {recipe.steps.length} retos por delante. Recuerda seguir los pasos, llenar el bol y usar el temporizador.</p>
-        <Button onClick={onStart} className="mt-8 px-8 py-6 text-lg rounded-full bg-[#ff5a1f] text-white hover:bg-[#ff4500] shadow-sm font-bold">
+        <Button onClick={onStart} className="motion-press mt-8 px-8 py-6 text-lg rounded-full bg-[#ff5a1f] text-white hover:bg-[#ff4500] shadow-sm font-bold">
           <ChefHat className="mr-2 h-6 w-6" /> Empezar a cocinar
         </Button>
       </div>
@@ -297,9 +297,9 @@ function MissionRail({ recipe, currentIndex, completed }: { recipe: Recipe; curr
         const active = index === currentIndex;
         return (
           <React.Fragment key={`${index}-${step.text}`}>
-            <div className={cn("flex items-center gap-2 shrink-0 transition-all", active ? "text-[#ff5a1f]" : done ? "text-green-600" : "text-gray-400")}>
+            <div className={cn("flex items-center gap-2 shrink-0 transition-[color,transform] duration-150 ease-out", active ? "text-[#ff5a1f]" : done ? "text-green-600" : "text-gray-400")}>
               {active ? (
-                <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-full border border-gray-100 shadow-sm">
+                <div className="motion-enter-soft flex items-center gap-2 bg-white px-3 py-1.5 rounded-full border border-gray-100 shadow-sm">
                   <div className="w-8 h-8 rounded-full border-[3px] border-[#ff5a1f] flex items-center justify-center font-bold text-[#ff5a1f] bg-white">
                     {index + 1}
                   </div>
@@ -310,7 +310,7 @@ function MissionRail({ recipe, currentIndex, completed }: { recipe: Recipe; curr
                 </div>
               ) : done ? (
                  <div className="flex items-center gap-2">
-                   <div className="w-8 h-8 rounded-full bg-green-500 flex items-center justify-center text-white shadow-sm">
+                   <div className="motion-enter-soft w-8 h-8 rounded-full bg-green-500 flex items-center justify-center text-white shadow-sm">
                      <CheckCircle2 className="w-5 h-5" />
                    </div>
                    <div className="flex flex-col">
@@ -448,7 +448,7 @@ function StepGameSlide(props: {
                 strokeDasharray="816" 
                 strokeDashoffset={step.timerSeconds > 0 ? (816 - (timer.seconds / step.timerSeconds) * 816) : 816} 
                 strokeLinecap="round" 
-                className="transition-all duration-1000 ease-out" 
+                className="transition-[stroke-dashoffset] duration-300 [transition-timing-function:cubic-bezier(0.23,1,0.32,1)]" 
               />
             </svg>
             <div className="absolute inset-0 rounded-full border-[12px] border-orange-50 -z-10"></div>
@@ -457,7 +457,7 @@ function StepGameSlide(props: {
             <div className="absolute inset-[16px] rounded-full bg-white shadow-inner flex items-center justify-center overflow-hidden border border-gray-50">
               <Soup className="w-32 h-32 text-[#ff5a1f]/80 drop-shadow-sm" />
             </div>
-            <Sparkles className="absolute top-12 left-10 text-[#e69b00] w-6 h-6 animate-pulse" />
+            <Sparkles className="kitchen-loader-steam absolute top-12 left-10 text-[#e69b00] w-6 h-6" />
             <Sparkles className="absolute bottom-16 right-10 text-[#ff5a1f] w-4 h-4 opacity-50" />
           </div>
           
@@ -472,7 +472,7 @@ function StepGameSlide(props: {
             <button 
               onClick={() => timer.running ? timer.pause() : timer.start()}
               disabled={step.timerSeconds === 0 || timer.seconds === 0}
-              className="flex items-center gap-2 px-6 py-2 rounded-full border border-gray-200 text-sm font-bold text-gray-600 hover:bg-gray-50 transition-colors disabled:opacity-50"
+              className="motion-press flex items-center gap-2 px-6 py-2 rounded-full border border-gray-200 text-sm font-bold text-gray-600 hover:bg-gray-50 disabled:opacity-50"
             >
               {timer.running ? (
                  <><Pause className="w-4 h-4" /> Pausar</>
@@ -483,7 +483,7 @@ function StepGameSlide(props: {
             {timer.seconds < step.timerSeconds && !timer.running && (
               <button 
                 onClick={timer.reset}
-                className="flex items-center gap-2 px-4 py-2 rounded-full border border-gray-200 text-sm font-bold text-gray-600 hover:bg-gray-50 transition-colors"
+                className="motion-press flex items-center gap-2 px-4 py-2 rounded-full border border-gray-200 text-sm font-bold text-gray-600 hover:bg-gray-50"
                 title="Reiniciar temporizador"
               >
                 <RotateCcw className="w-4 h-4" />
@@ -522,7 +522,7 @@ function StepGameSlide(props: {
              <div className="flex items-center gap-2 text-[#ff5a1f] font-bold text-sm">
                <HelpCircle className="w-5 h-5" /> ¿Necesitas ayuda?
              </div>
-             <div className="text-gray-400 font-bold text-xs bg-white px-2 py-1 rounded-md border border-gray-200 hover:bg-gray-50 transition-colors">{helpOpen ? "Ocultar" : "Ver"}</div>
+             <div className="motion-press text-gray-400 font-bold text-xs bg-white px-2 py-1 rounded-md border border-gray-200 hover:bg-gray-50">{helpOpen ? "Ocultar" : "Ver"}</div>
            </div>
            {helpOpen && <div className="mt-4"><HelpPanel recipe={recipe} step={step} /></div>}
         </div>
@@ -571,7 +571,7 @@ function BowlChallenge({ ingredients, selected, onToggle, onAddAll }: {
           {ingredients.map(ing => {
             const active = selected.includes(ing);
             return (
-              <button key={ing} onClick={() => onToggle(ing)} className={cn("px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 border transition-colors", active ? "bg-green-50 text-green-700 border-green-200" : "bg-white text-gray-500 border-gray-200 hover:border-gray-300")}>
+              <button key={ing} onClick={() => onToggle(ing)} className={cn("motion-chip px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 border", active ? "bg-green-50 text-green-700 border-green-200" : "bg-white text-gray-500 border-gray-200 hover:border-gray-300")}>
                 {active ? <CheckCircle2 className="w-3.5 h-3.5 text-green-500" /> : <div className="w-3 h-3 rounded-full border-[1.5px] border-red-300" />} {ing}
               </button>
             );

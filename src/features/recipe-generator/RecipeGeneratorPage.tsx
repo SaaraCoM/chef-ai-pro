@@ -195,7 +195,7 @@ export default function RecipeGeneratorPage() {
                   key={`${idea.ingredient}-${idea.dish}`}
                   type="button"
                   onClick={() => applyIdea(idea)}
-                  className="rounded-full border border-border bg-card px-3 py-1.5 text-sm font-semibold transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:text-primary"
+                  className="motion-chip rounded-full border border-border bg-card px-3 py-1.5 text-sm font-semibold hover:border-primary/50 hover:text-primary"
                 >
                   {idea.ingredient} + {idea.dish}
                 </button>
@@ -237,7 +237,7 @@ export default function RecipeGeneratorPage() {
                       key={tool}
                       onClick={() => toggleArray("availableTools", tool)}
                       className={cn(
-                        "rounded-full border px-4 py-2 text-sm font-semibold transition-all hover:-translate-y-0.5",
+                        "motion-chip rounded-full border px-4 py-2 text-sm font-semibold",
                         active
                           ? "border-primary bg-primary text-primary-foreground shadow-elegant"
                           : "border-border bg-card hover:border-primary/50"
@@ -266,7 +266,7 @@ export default function RecipeGeneratorPage() {
                       key={diet}
                       onClick={() => toggleArray("dietaryRestrictions", diet)}
                       className={cn(
-                        "inline-flex items-center rounded-full border px-4 py-2 text-sm font-semibold transition-all hover:-translate-y-0.5",
+                        "motion-chip inline-flex items-center rounded-full border px-4 py-2 text-sm font-semibold",
                         active
                           ? "border-accent bg-accent text-accent-foreground shadow-elegant"
                           : "border-border bg-card hover:border-accent/50"
@@ -285,7 +285,7 @@ export default function RecipeGeneratorPage() {
         {generator.isPending && (
           <SectionCard className="border-primary/30 bg-primary/5">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl gradient-primary text-primary-foreground shadow-elegant animate-float">
+              <div className="kitchen-loader-flame flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl gradient-primary text-primary-foreground shadow-elegant">
                 <Sparkles className="h-6 w-6" />
               </div>
               <div className="flex-1">
@@ -294,7 +294,7 @@ export default function RecipeGeneratorPage() {
                   Ajustando ingredientes, raciones, tecnicas y tiempos. Si Gemini esta ocupado, reintentamos automaticamente sin duplicar la solicitud.
                 </p>
                 <div className="mt-3 h-2 overflow-hidden rounded-full bg-primary/15">
-                  <div className="h-full w-2/3 rounded-full gradient-primary animate-pulse" />
+                  <div className="kitchen-progress-shimmer h-full w-2/3 rounded-full gradient-primary" />
                 </div>
               </div>
             </div>

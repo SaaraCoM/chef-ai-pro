@@ -236,7 +236,7 @@ export default function FridgePage() {
                 key={pack.name}
                 type="button"
                 onClick={() => addPack(pack.items)}
-                className="rounded-full border border-primary/30 bg-primary/5 px-3 py-1.5 text-sm text-primary transition-all hover:-translate-y-0.5 hover:bg-primary/10"
+                className="motion-chip rounded-full border border-primary/30 bg-primary/5 px-3 py-1.5 text-sm text-primary hover:bg-primary/10"
               >
                 + {pack.name}
               </button>
@@ -271,7 +271,7 @@ export default function FridgePage() {
                     key={suggestion}
                     type="button"
                     onClick={() => add(suggestion)}
-                    className="rounded-full border border-border bg-card px-3 py-1.5 text-sm transition-all hover:-translate-y-0.5 hover:border-primary/50"
+                    className="motion-chip rounded-full border border-border bg-card px-3 py-1.5 text-sm hover:border-primary/50"
                   >
                     <span className="inline-flex items-center gap-1.5">
                       <IngredientIcon name={suggestion} className="h-3.5 w-3.5" />

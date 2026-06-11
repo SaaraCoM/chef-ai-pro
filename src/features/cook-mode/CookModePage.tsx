@@ -28,8 +28,10 @@ import {
   Heart,
   TrendingUp,
   Play,
-  Pause
+  Pause,
+  Loader2
 } from "lucide-react";
+import { cookAssistantService } from "@/services/cookAssistantService";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -615,38 +617,64 @@ function StepChecklist({ items, selected, tools, onToggle }: { items: string[]; 
 
 function HelpPanel({ recipe, step }: { recipe: Recipe; step: RecipeStep }) {
   const [question, setQuestion] = useState("");
-  const [answer, setAnswer] = useState(() => buildStepAssistantAnswer(recipe, step, ""));
+  const [answer, setAnswer] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
   const mistakes = recipe.keyPoints.commonMistakes.slice(0, 2);
   const done = recipe.keyPoints.howToKnowItIsDone.slice(0, 2);
   const substitutions = recipe.ingredients.flatMap((ingredient) => ingredient.substitutions.slice(0, 1)).slice(0, 2);
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setAnswer(buildStepAssistantAnswer(recipe, step, question));
+    if (!question.trim() || isLoading) return;
+    
+    setIsLoading(true);
+    setAnswer("");
+    try {
+      const response = await cookAssistantService.askQuestion({
+        recipeTitle: recipe.title,
+        stepText: step.text,
+        question: question.trim(),
+        contextTools: getStepTools(recipe, step),
+        contextIngredients: getStepIngredients(recipe, step)
+      });
+      setAnswer(response);
+      setQuestion("");
+    } catch (error) {
+      setAnswer("Ups, hubo un problema conectando con el asistente. Inténtalo de nuevo más tarde.");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
     <div className="space-y-3 text-sm">
       <form onSubmit={handleSubmit} className="rounded-xl border border-primary/20 bg-secondary/60 p-3">
-        <label htmlFor="cook-step-question" className="mb-2 block font-semibold text-foreground">
-          Pregunta sobre este paso
+        <label htmlFor="cook-step-question" className="mb-2 block font-semibold text-foreground flex items-center gap-2">
+          Pregunta sobre este paso al Asistente IA <Sparkles className="w-4 h-4 text-primary" />
         </label>
         <div className="flex gap-2">
           <input
             id="cook-step-question"
             value={question}
             onChange={(event) => setQuestion(event.target.value)}
-            className="min-w-0 flex-1 rounded-xl border border-border bg-white px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            disabled={isLoading}
+            className="min-w-0 flex-1 rounded-xl border border-border bg-white px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
             placeholder="Ej: ¿cómo sé si está dorado?"
           />
           <button
             type="submit"
-            className="motion-press rounded-xl bg-primary px-3 py-2 font-semibold text-primary-foreground hover:bg-primary/90"
+            disabled={isLoading || !question.trim()}
+            className="motion-press flex items-center justify-center gap-2 rounded-xl bg-primary px-3 py-2 font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50 min-w-[110px]"
           >
-            Preguntar
+            {isLoading ? <><Loader2 className="w-4 h-4 animate-spin" /> Pensando</> : "Preguntar"}
           </button>
         </div>
-        <p className="mt-3 rounded-xl bg-white p-3 leading-6 text-muted-foreground">{answer}</p>
+        {answer && (
+          <div className="mt-3 rounded-xl bg-white p-3 leading-6 text-gray-700 whitespace-pre-wrap border border-gray-100 shadow-sm flex items-start gap-3">
+            <ChefHat className="w-5 h-5 text-primary shrink-0 mt-0.5" />
+            <p>{answer}</p>
+          </div>
+        )}
       </form>
 
       <HelpBlock title="Ahora busca" items={[step.visualCue || "Una textura y color coherentes con la instrucción."]} />

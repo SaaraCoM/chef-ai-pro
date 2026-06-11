@@ -1,0 +1,168 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+class HttpError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number,
+    public readonly details = "",
+  ) {
+    super(message);
+  }
+}
+
+class JsonResponse {
+  static ok(body: Record<string, unknown>): Response {
+    return new Response(JSON.stringify(body), {
+      status: 200,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+
+  static error(message: string, status: number, details = ""): Response {
+    return new Response(JSON.stringify({ error: message, details, status }), {
+      status,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+}
+
+class EnvReader {
+  getGeminiApiKey(): string {
+    const value = Deno.env.get("GEMINI_API_KEY")
+      ?? Deno.env.get("GOOGLE_API_KEY")
+      ?? Deno.env.get("GOOGLE_GENERATIVE_AI_API_KEY")
+      ?? "";
+    if (!value) throw new HttpError("Error interno del servidor", 500, "Missing GEMINI_API_KEY");
+    return value;
+  }
+}
+
+interface AgentRequest {
+  recipeTitle: string;
+  stepText: string;
+  question: string;
+  contextTools: string[];
+  contextIngredients: string[];
+}
+
+class RequestReader {
+  async read(req: Request): Promise<AgentRequest> {
+    if (req.method === "OPTIONS") throw new HttpError("ok", 204);
+    if (req.method !== "POST") throw new HttpError("Metodo no permitido", 405, `Method ${req.method}`);
+
+    try {
+      const rawBody = await req.text();
+      if (!rawBody.trim()) throw new HttpError("Body vacio", 400, "Request body is empty");
+
+      const body = JSON.parse(rawBody);
+      if (!body || typeof body !== "object") throw new HttpError("Body invalido", 400, "Expected JSON object");
+      
+      return {
+        recipeTitle: body.recipeTitle ?? "",
+        stepText: body.stepText ?? "",
+        question: body.question ?? "",
+        contextTools: Array.isArray(body.contextTools) ? body.contextTools : [],
+        contextIngredients: Array.isArray(body.contextIngredients) ? body.contextIngredients : [],
+      };
+    } catch (error) {
+      if (error instanceof HttpError) throw error;
+      throw new HttpError("Body invalido", 400, "Request body must be valid JSON");
+    }
+  }
+}
+
+class PromptBuilder {
+  build(request: AgentRequest): string {
+    return `
+Eres un asistente experto de cocina. Estás ayudando a un usuario que está cocinando una receta.
+Receta actual: ${request.recipeTitle}
+Paso actual en el que se encuentra el usuario: "${request.stepText}"
+Ingredientes del paso: ${request.contextIngredients.join(", ") || "Ninguno específico"}
+Utensilios del paso: ${request.contextTools.join(", ") || "Ninguno específico"}
+
+El usuario te pregunta: "${request.question}"
+
+Responde de forma concisa, directa y amigable en español. No añadas introducciones largas ni conclusiones innecesarias. Céntrate en resolver la duda del usuario basándote en el contexto del paso actual. Si la pregunta no está relacionada con la receta o la cocina, indícale amablemente que estás aquí para ayudarle con la cocina.
+`;
+  }
+}
+
+class GeminiProvider {
+  private readonly maxAttempts = 2;
+
+  constructor(
+    private readonly env: EnvReader,
+    private readonly promptBuilder: PromptBuilder
+  ) {}
+
+  async ask(request: AgentRequest): Promise<string> {
+    const apiKey = this.env.getGeminiApiKey();
+    const model = Deno.env.get("GEMINI_AGENT_MODEL") ?? "gemini-2.5-flash";
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const prompt = this.promptBuilder.build(request);
+
+    const payload = {
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      generationConfig: {
+        temperature: 0.7,
+      }
+    };
+
+    let lastError: Error | null = null;
+
+    for (let attempt = 1; attempt <= this.maxAttempts; attempt++) {
+      try {
+        const response = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+
+        if (!response.ok) {
+          const text = await response.text();
+          throw new Error(`Gemini API error ${response.status}: ${text}`);
+        }
+
+        const data = await response.json();
+        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (typeof text === "string") return text.trim();
+        throw new Error("Invalid response format from Gemini");
+      } catch (err) {
+        lastError = err as Error;
+        await new Promise(r => setTimeout(r, 1000));
+      }
+    }
+
+    console.error("Gemini request failed after retries", lastError);
+    throw new HttpError("Error al consultar a la IA", 502, lastError?.message);
+  }
+}
+
+Deno.serve(async (req) => {
+  try {
+    const reader = new RequestReader();
+    const env = new EnvReader();
+    const promptBuilder = new PromptBuilder();
+    const provider = new GeminiProvider(env, promptBuilder);
+
+    const request = await reader.read(req);
+    const answer = await provider.ask(request);
+
+    return JsonResponse.ok({ answer });
+  } catch (error) {
+    if (error instanceof HttpError) {
+      if (error.status === 204) {
+        return new Response(null, { status: 204, headers: corsHeaders });
+      }
+      return JsonResponse.error(error.message, error.status, error.details);
+    }
+    console.error("Unexpected error", error);
+    return JsonResponse.error("Error interno del servidor", 500);
+  }
+});

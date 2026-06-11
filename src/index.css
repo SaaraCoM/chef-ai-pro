@@ -75,12 +75,13 @@
 
   body {
     @apply bg-background text-foreground antialiased;
-    font-family: 'Iosevka Charon', 'Iosevka', 'Cascadia Code', 'SFMono-Regular', Consolas, monospace;
+    font-family: 'Nunito Sans', system-ui, sans-serif;
     font-kerning: normal;
   }
 
   h1, h2, h3, h4 {
     font-family: 'Nunito', ui-rounded, system-ui, sans-serif;
+    font-weight: 600;
     letter-spacing: 0;
   }
 
@@ -90,10 +91,12 @@
   input[type="submit"],
   input[type="reset"] {
     font-family: 'Nunito', ui-rounded, system-ui, sans-serif;
+    font-weight: 600;
   }
 
   :where(button, a, [role="button"]):where(.bg-primary, .gradient-primary) {
     font-family: 'Nunito', ui-rounded, system-ui, sans-serif;
+    font-weight: 600;
   }
 }
 

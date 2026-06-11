@@ -65,7 +65,7 @@ export default {
         sm: "calc(var(--radius) - 4px)",
       },
       fontFamily: {
-        sans: ["Iosevka Charon", "Iosevka", "Cascadia Code", "SFMono-Regular", "Consolas", "monospace"],
+        sans: ["Nunito Sans", "system-ui", "sans-serif"],
         rounded: ["Nunito", "ui-rounded", "system-ui", "sans-serif"],
         heading: ["Nunito", "ui-rounded", "system-ui", "sans-serif"],
       },

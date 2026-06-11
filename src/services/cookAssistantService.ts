@@ -15,10 +15,12 @@ export class CookAssistantService {
     });
     
     if (error) {
+      console.error("Supabase invoke error:", error);
       throw new Error(error.message || "Error al consultar al asistente.");
     }
     
     if (data?.error) {
+      console.error("Agent error data:", data);
       throw new Error(data.error);
     }
     

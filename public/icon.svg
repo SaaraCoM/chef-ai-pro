@@ -1,7 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#ff6b1a"/>
-  <circle cx="256" cy="270" r="128" fill="#fff7ed"/>
-  <path d="M190 254h132a46 46 0 0 1 46 46v44a24 24 0 0 1-24 24H168a24 24 0 0 1-24-24v-44a46 46 0 0 1 46-46Z" fill="#2b211c"/>
-  <path d="M208 218a54 54 0 0 1 108-3 42 42 0 1 1 18 80H184a42 42 0 1 1 24-77Z" fill="#fff"/>
-  <path d="M196 318h112" stroke="#ff6b1a" stroke-width="24" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">NotCooked icon</title>
+  <desc id="desc">A friendly orange cooking pot with a smile.</desc>
+  <rect width="512" height="512" rx="112" fill="#FFF7EF"/>
+  <path d="M172 167c8-44 54-78 111-78s103 34 111 78H172Z" fill="#FF8A3D"/>
+  <path d="M220 93c0-17 16-30 36-30s36 13 36 30c0 13-10 24-24 28v25h-24v-25c-14-4-24-15-24-28Z" fill="#FF8A3D"/>
+  <path d="M142 188h228c25 0 45 20 45 45v89c0 61-50 111-111 111h-96c-61 0-111-50-111-111v-89c0-25 20-45 45-45Z" fill="#FF8A3D"/>
+  <path d="M95 218c-25-18-60-6-60 20 0 20 21 33 49 29l26-4-15-45Z" fill="#FF8A3D"/>
+  <path d="M417 218c25-18 60-6 60 20 0 20-21 33-49 29l-26-4 15-45Z" fill="#FF8A3D"/>
+  <path d="M112 184h288" fill="none" stroke="#FFF7EF" stroke-width="22" stroke-linecap="round"/>
+  <path d="M188 302c16 42 52 66 68 66s52-24 68-66" fill="none" stroke="#FFF7EF" stroke-width="24" stroke-linecap="round"/>
 </svg>

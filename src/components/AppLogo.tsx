@@ -7,11 +7,11 @@ type AppLogoProps = {
 
 export function AppLogo({ className, imageClassName }: AppLogoProps) {
   return (
-    <span className={cn("inline-flex items-center justify-center rounded-2xl bg-white shadow-elegant", className)}>
+    <span className={cn("inline-flex items-center justify-center rounded-2xl bg-[#FFF7EF] shadow-elegant", className)}>
       <img
-        src="/logo.png"
+        src="/icon.svg"
         alt="NotCooked"
-        className={cn("h-full w-full rounded-[inherit] object-cover", imageClassName)}
+        className={cn("h-full w-full rounded-[inherit] object-contain", imageClassName)}
         draggable={false}
       />
     </span>

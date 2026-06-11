@@ -146,7 +146,7 @@ export default function CookModePage() {
               {recipe.title} <span className="text-2xl">🌿</span>
             </h1>
             <div className="flex flex-wrap items-center gap-3 mt-4">
-              <span className="bg-[#ff5a1f] text-white px-3 py-1.5 rounded-xl text-sm font-bold flex items-center gap-1.5 shadow-sm">
+              <span className="bg-primary text-primary-foreground px-3 py-1.5 rounded-xl text-sm font-bold flex items-center gap-1.5 shadow-sm">
                 <ChefHat className="w-4 h-4" /> Modo Cocina
               </span>
               <span className="flex items-center gap-1.5 text-sm font-medium text-gray-500 bg-white px-3 py-1.5 rounded-xl border border-gray-100 shadow-sm">
@@ -218,7 +218,7 @@ export default function CookModePage() {
             <button 
               onClick={goNext}
               disabled={idx >= total - 1}
-              className="motion-press flex items-center gap-2 px-6 py-3 rounded-xl bg-[#ff5a1f] text-white font-bold hover:bg-[#ff4500] shadow-sm disabled:opacity-50"
+              className="motion-press flex items-center gap-2 px-6 py-3 rounded-xl bg-primary text-primary-foreground font-bold hover:bg-primary/90 shadow-sm disabled:opacity-50"
             >
               Siguiente <ArrowRight className="w-4 h-4" />
             </button>
@@ -232,13 +232,13 @@ export default function CookModePage() {
 function GameHud({ score, completionPercent, paused }: { score: number; completionPercent: number; paused: boolean }) {
   return (
     <div className="flex items-center gap-4 bg-white rounded-2xl p-2 pr-4 border border-gray-100 shadow-sm">
-      <div className="bg-[#fff9f0] text-[#ff5a1f] px-4 py-2 rounded-xl flex flex-col items-center justify-center">
+      <div className="bg-secondary text-primary px-4 py-2 rounded-xl flex flex-col items-center justify-center">
         <div className="flex items-center gap-1.5 font-bold text-lg">
           <Trophy className="h-4 w-4" />
           <span>{score} pts</span>
         </div>
         <div className="text-xs font-semibold text-gray-500 flex items-center gap-1">
-          Racha <Flame className="h-3 w-3 text-[#ff5a1f]" /> 3
+          Racha <Flame className="h-3 w-3 text-primary" /> 3
         </div>
       </div>
       <div className="flex items-center gap-3 border-l border-gray-100 pl-4">
@@ -248,7 +248,7 @@ function GameHud({ score, completionPercent, paused }: { score: number; completi
         <div className="flex flex-col">
           <span className="text-sm font-bold text-gray-700">Nivel 2</span>
           <div className="w-12 h-1.5 bg-gray-200 rounded-full mt-1 overflow-hidden">
-            <div className="h-full bg-[#ff5a1f] w-1/3 rounded-full" />
+            <div className="h-full bg-primary w-1/3 rounded-full" />
           </div>
         </div>
       </div>
@@ -276,12 +276,12 @@ function IntroSlide({ recipe, onStart }: { recipe: Recipe; onStart: () => void }
   return (
     <div className="bg-white rounded-[2rem] p-8 shadow-sm border border-gray-100">
       <div className="text-center max-w-2xl mx-auto space-y-6">
-        <div className="inline-flex items-center gap-2 bg-orange-50 text-[#ff5a1f] px-4 py-2 rounded-full font-bold">
+        <div className="inline-flex items-center gap-2 bg-secondary text-primary px-4 py-2 rounded-full font-bold">
           <Gamepad2 className="h-5 w-5" /> Misión de cocina lista
         </div>
         <h2 className="text-4xl font-serif font-bold text-[#333]">¿Todo preparado para empezar?</h2>
         <p className="text-gray-500 text-lg">Tienes {recipe.steps.length} retos por delante. Recuerda seguir los pasos, llenar el bol y usar el temporizador.</p>
-        <Button onClick={onStart} className="motion-press mt-8 px-8 py-6 text-lg rounded-full bg-[#ff5a1f] text-white hover:bg-[#ff4500] shadow-sm font-bold">
+        <Button onClick={onStart} className="motion-press mt-8 px-8 py-6 text-lg rounded-full bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm font-bold">
           <ChefHat className="mr-2 h-6 w-6" /> Empezar a cocinar
         </Button>
       </div>
@@ -297,14 +297,14 @@ function MissionRail({ recipe, currentIndex, completed }: { recipe: Recipe; curr
         const active = index === currentIndex;
         return (
           <React.Fragment key={`${index}-${step.text}`}>
-            <div className={cn("flex items-center gap-2 shrink-0 transition-[color,transform] duration-150 ease-out", active ? "text-[#ff5a1f]" : done ? "text-green-600" : "text-gray-400")}>
+            <div className={cn("flex items-center gap-2 shrink-0 transition-[color,transform] duration-150 ease-out", active ? "text-primary" : done ? "text-green-600" : "text-gray-400")}>
               {active ? (
                 <div className="motion-enter-soft flex items-center gap-2 bg-white px-3 py-1.5 rounded-full border border-gray-100 shadow-sm">
-                  <div className="w-8 h-8 rounded-full border-[3px] border-[#ff5a1f] flex items-center justify-center font-bold text-[#ff5a1f] bg-white">
+                  <div className="w-8 h-8 rounded-full border-[3px] border-primary flex items-center justify-center font-bold text-primary bg-white">
                     {index + 1}
                   </div>
                   <div className="flex flex-col pr-1">
-                    <span className="text-[10px] uppercase font-bold tracking-wider text-[#ff5a1f] leading-none">Reto {index + 1}</span>
+                    <span className="text-[10px] uppercase font-bold tracking-wider text-primary leading-none">Reto {index + 1}</span>
                     <span className="text-sm font-bold text-gray-800 truncate max-w-[120px]">{buildStepTitle(step.text, index)}</span>
                   </div>
                 </div>
@@ -400,7 +400,7 @@ function StepGameSlide(props: {
         {/* Left Column */}
         <div className="space-y-6 flex flex-col justify-center">
           <div>
-            <div className="flex items-center gap-2 text-[#ff5a1f] font-bold text-sm tracking-wider uppercase mb-3">
+            <div className="flex items-center gap-2 text-primary font-bold text-sm tracking-wider uppercase mb-3">
               <Target className="w-4 h-4" /> Reto {stepIndex + 1} de {recipe.steps.length}
             </div>
             <h2 className="text-4xl font-serif text-[#333] font-bold mb-4 leading-tight">{buildStepTitle(step.text, stepIndex)}</h2>
@@ -409,14 +409,14 @@ function StepGameSlide(props: {
           
           <div className="flex gap-4">
             <div className="bg-[#fcfcfb] rounded-2xl p-4 flex-1 border border-gray-100">
-              <div className="flex items-center gap-2 text-[#ff5a1f] mb-1">
+              <div className="flex items-center gap-2 text-primary mb-1">
                 <Flame className="w-4 h-4" />
                 <span className="font-bold text-sm text-gray-700">Calor</span>
               </div>
               <span className="font-bold text-[#333]">Medio</span>
               <div className="flex gap-1 mt-2">
-                <div className="w-2.5 h-2.5 rounded-full bg-[#ff5a1f]"></div>
-                <div className="w-2.5 h-2.5 rounded-full bg-[#ff5a1f]"></div>
+                <div className="w-2.5 h-2.5 rounded-full bg-primary"></div>
+                <div className="w-2.5 h-2.5 rounded-full bg-primary"></div>
                 <div className="w-2.5 h-2.5 rounded-full bg-gray-200"></div>
               </div>
             </div>
@@ -441,28 +441,28 @@ function StepGameSlide(props: {
         <div className="flex flex-col items-center justify-center py-4 lg:py-0 border-y lg:border-y-0 lg:border-x border-gray-100 relative">
           <div className="relative w-[280px] h-[280px] flex items-center justify-center">
             {/* The orange ring */}
-            <svg className="absolute inset-0 w-full h-full transform -rotate-90">
+            <svg className="absolute inset-0 w-full h-full transform -rotate-90 text-primary">
               <circle 
                 cx="140" cy="140" r="130" 
-                stroke="#ff5a1f" strokeWidth="12" fill="none" 
+                stroke="currentColor" strokeWidth="12" fill="none" 
                 strokeDasharray="816" 
                 strokeDashoffset={step.timerSeconds > 0 ? (816 - (timer.seconds / step.timerSeconds) * 816) : 816} 
                 strokeLinecap="round" 
                 className="transition-[stroke-dashoffset] duration-300 [transition-timing-function:cubic-bezier(0.23,1,0.32,1)]" 
               />
             </svg>
-            <div className="absolute inset-0 rounded-full border-[12px] border-orange-50 -z-10"></div>
+            <div className="absolute inset-0 rounded-full border-[12px] border-secondary -z-10"></div>
             
             {/* Inner content */}
             <div className="absolute inset-[16px] rounded-full bg-white shadow-inner flex items-center justify-center overflow-hidden border border-gray-50">
-              <Soup className="w-32 h-32 text-[#ff5a1f]/80 drop-shadow-sm" />
+              <Soup className="w-32 h-32 text-primary/80 drop-shadow-sm" />
             </div>
             <Sparkles className="kitchen-loader-steam absolute top-12 left-10 text-[#e69b00] w-6 h-6" />
-            <Sparkles className="absolute bottom-16 right-10 text-[#ff5a1f] w-4 h-4 opacity-50" />
+            <Sparkles className="absolute bottom-16 right-10 text-primary w-4 h-4 opacity-50" />
           </div>
           
           <div className="mt-8 text-center bg-white rounded-full px-8 py-2.5 shadow-sm border border-gray-100 min-w-[200px] flex flex-col items-center">
-            <div className="text-[40px] font-bold text-[#ff5a1f] leading-none tracking-tight">
+            <div className="text-[40px] font-bold text-primary leading-none tracking-tight">
               {step.timerSeconds > 0 ? `${Math.floor(timer.seconds / 60).toString().padStart(2, '0')}:${(timer.seconds % 60).toString().padStart(2, '0')}` : "00:00"}
             </div>
             <div className="text-[10px] text-gray-400 font-bold uppercase tracking-widest mt-1">Tiempo restante</div>
@@ -519,7 +519,7 @@ function StepGameSlide(props: {
       <div className="mt-8 pt-6 border-t border-gray-100 grid grid-cols-1 md:grid-cols-[auto_1fr] gap-6">
         <div className="bg-[#fcfcfb] rounded-2xl p-4 border border-gray-100 md:min-w-[250px]">
            <div className="flex justify-between items-center cursor-pointer" onClick={onToggleHelp}>
-             <div className="flex items-center gap-2 text-[#ff5a1f] font-bold text-sm">
+             <div className="flex items-center gap-2 text-primary font-bold text-sm">
                <HelpCircle className="w-5 h-5" /> ¿Necesitas ayuda?
              </div>
              <div className="motion-press text-gray-400 font-bold text-xs bg-white px-2 py-1 rounded-md border border-gray-200 hover:bg-gray-50">{helpOpen ? "Ocultar" : "Ver"}</div>
@@ -561,7 +561,7 @@ function BowlChallenge({ ingredients, selected, onToggle, onAddAll }: {
       </div>
       <div className="flex justify-center mb-5">
         <div className="relative w-32 h-16 bg-white rounded-b-full shadow-sm border border-gray-100 flex items-center justify-center overflow-hidden border-t-0">
-           <Heart className="absolute bottom-2 text-[#ff5a1f] w-5 h-5 fill-current" />
+           <Heart className="absolute bottom-2 text-primary w-5 h-5 fill-current" />
         </div>
       </div>
       {ingredients.length === 0 ? (

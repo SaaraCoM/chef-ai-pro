@@ -1,5 +1,5 @@
 export const APP_NAME = "NotCooked";
-export const APP_TAGLINE = "Recetas inteligentes con IA";
+export const APP_TAGLINE = "Easy cooking for everyone.";
 
 /** Freemium limits applied to users on the "free" plan. */
 export const FREE_LIMITS = {

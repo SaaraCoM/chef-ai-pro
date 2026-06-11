@@ -8,16 +8,16 @@ export function AppShell() {
   const shouldReduceMotion = useReducedMotion();
 
   return (
-    <div className="flex min-h-screen bg-[#fcfcfb] text-[#333]">
+    <div className="flex min-h-screen bg-background text-foreground">
       {/* Sidebar on desktop */}
-      <aside className="hidden lg:flex w-[260px] flex-col fixed inset-y-0 left-0 border-r border-gray-100 bg-white z-40 shadow-[4px_0_24px_rgba(0,0,0,0.02)]">
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[260px] flex-col border-r border-border bg-card lg:flex">
         <Navbar isSidebar />
       </aside>
 
       {/* Main content wrapper */}
       <div className="flex-1 flex flex-col lg:pl-[260px] min-w-0 relative">
         {/* Top Navbar for mobile */}
-        <div className="lg:hidden sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-gray-100">
+        <div className="sticky top-0 z-40 border-b border-border bg-background/92 backdrop-blur-md lg:hidden">
            <Navbar />
         </div>
 

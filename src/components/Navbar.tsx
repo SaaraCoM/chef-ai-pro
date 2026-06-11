@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { AppLogo } from "@/components/AppLogo";
 import { useAuthStore } from "@/features/auth/authStore";
 import { authRepository } from "@/repositories/authRepository";
-import { APP_NAME } from "@/core/constants";
+import { APP_NAME, APP_TAGLINE } from "@/core/constants";
 import { cn } from "@/lib/utils";
 
 const items = [
@@ -33,9 +33,12 @@ export function Navbar({ isSidebar }: { isSidebar?: boolean }) {
   if (isSidebar) {
     return (
       <div className="flex h-full flex-col p-6">
-        <Link to="/" className="flex items-center gap-3 font-serif font-bold text-2xl text-[#333] mb-10">
-          <AppLogo className="h-10 w-10 rounded-2xl shadow-sm" />
-          <span>{APP_NAME}</span>
+        <Link to="/" className="mb-10 flex items-center gap-3">
+          <AppLogo className="h-12 w-12 rounded-[1.4rem]" />
+          <span className="leading-none">
+            <span className="block text-2xl font-extrabold text-foreground">{APP_NAME}</span>
+            <span className="mt-1 block text-xs font-bold text-primary">{APP_TAGLINE}</span>
+          </span>
         </Link>
 
         {user && (
@@ -49,8 +52,8 @@ export function Navbar({ isSidebar }: { isSidebar?: boolean }) {
                   cn(
                     "motion-press flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold",
                     isActive
-                      ? "bg-[#fff2ec] text-[#ff5a1f]"
-                      : "text-gray-500 hover:bg-gray-50 hover:text-gray-900"
+                      ? "bg-secondary text-foreground shadow-soft"
+                      : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground"
                   )
                 }
               >
@@ -61,39 +64,39 @@ export function Navbar({ isSidebar }: { isSidebar?: boolean }) {
           </nav>
         )}
 
-        <div className="mt-auto space-y-3 pt-6 border-t border-gray-100">
+        <div className="mt-auto space-y-3 border-t border-border pt-6">
           {user ? (
             <>
               {isPremium ? (
-                <div className="flex items-center gap-2 px-4 py-2 bg-amber-50 text-amber-700 rounded-xl font-bold text-sm">
+                <div className="flex items-center gap-2 rounded-xl bg-secondary px-4 py-2 text-sm font-bold text-foreground">
                   <Crown className="h-4 w-4" /> Premium Activo
                 </div>
               ) : (
-                <Button variant="outline" asChild className="motion-press w-full justify-start rounded-2xl text-amber-600 border-amber-200 hover:bg-amber-50">
+                <Button variant="outline" asChild className="motion-press w-full justify-start rounded-2xl border-primary/35 text-foreground hover:bg-secondary">
                   <Link to="/pricing"><Crown className="mr-2 h-4 w-4" /> Ser Premium</Link>
                 </Button>
               )}
               
-              <Button variant="ghost" asChild className="motion-press w-full justify-start rounded-2xl text-gray-600 hover:bg-gray-50">
+              <Button variant="ghost" asChild className="motion-press w-full justify-start rounded-2xl text-muted-foreground hover:bg-secondary/70 hover:text-foreground">
                 <Link to="/profile"><User className="mr-2 h-4 w-4" /> Perfil</Link>
               </Button>
               
               {isCreator && (
-                <Button variant="ghost" asChild className="motion-press w-full justify-start rounded-2xl text-gray-600 hover:bg-gray-50">
+                <Button variant="ghost" asChild className="motion-press w-full justify-start rounded-2xl text-muted-foreground hover:bg-secondary/70 hover:text-foreground">
                   <Link to="/admin/bizum"><Shield className="mr-2 h-4 w-4" /> Admin</Link>
                 </Button>
               )}
               
-              <Button variant="ghost" onClick={handleLogout} className="motion-press w-full justify-start rounded-2xl text-gray-400 hover:text-red-600 hover:bg-red-50">
+              <Button variant="ghost" onClick={handleLogout} className="motion-press w-full justify-start rounded-2xl text-muted-foreground hover:bg-destructive/10 hover:text-destructive">
                 <LogOut className="mr-2 h-4 w-4" /> Salir
               </Button>
             </>
           ) : (
             <>
-              <Button variant="outline" asChild className="motion-press w-full rounded-2xl border-gray-200 text-gray-600">
+              <Button variant="outline" asChild className="motion-press w-full rounded-2xl border-border text-muted-foreground">
                 <Link to="/login">Entrar</Link>
               </Button>
-              <Button asChild className="motion-press w-full rounded-2xl bg-[#ff5a1f] hover:bg-[#ff4500] text-white shadow-sm font-bold">
+              <Button asChild className="motion-press w-full rounded-2xl bg-primary font-bold text-primary-foreground shadow-soft hover:bg-primary/90">
                 <Link to="/register">Registrarse</Link>
               </Button>
             </>
@@ -107,9 +110,9 @@ export function Navbar({ isSidebar }: { isSidebar?: boolean }) {
   return (
     <header className="px-4 py-3 sm:px-6">
       <div className="flex items-center justify-between gap-4">
-        <Link to="/" className="flex items-center gap-2 font-serif font-bold text-xl text-[#333]">
-          <AppLogo className="h-8 w-8 rounded-xl shadow-sm" />
-          <span>{APP_NAME}</span>
+        <Link to="/" className="flex items-center gap-2">
+          <AppLogo className="h-9 w-9 rounded-2xl" />
+          <span className="text-xl font-extrabold text-foreground">{APP_NAME}</span>
         </Link>
 
         <div className="flex items-center gap-2">
@@ -118,7 +121,7 @@ export function Navbar({ isSidebar }: { isSidebar?: boolean }) {
               <Button variant="ghost" size="sm" asChild className="motion-press rounded-xl font-bold">
                 <Link to="/login">Entrar</Link>
               </Button>
-              <Button size="sm" asChild className="motion-press rounded-xl bg-[#ff5a1f] hover:bg-[#ff4500] text-white font-bold">
+              <Button size="sm" asChild className="motion-press rounded-xl bg-primary font-bold text-primary-foreground hover:bg-primary/90">
                 <Link to="/register">Crear cuenta</Link>
               </Button>
             </>

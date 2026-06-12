@@ -1,6 +1,19 @@
 import { z } from "zod";
 
-export const recipeStepSchema = z.object({
+export const recipeStepSchema = z.preprocess((value) => {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+  const step = value as Record<string, unknown>;
+  const instruction = typeof step.instruction === "string" && step.instruction.trim()
+    ? step.instruction
+    : typeof step.text === "string" && step.text.trim()
+      ? step.text
+      : "";
+  return {
+    ...step,
+    instruction,
+    text: typeof step.text === "string" && step.text.trim() ? step.text : instruction || "Continua con la preparacion.",
+  };
+}, z.object({
   title: z.string().default(""),
   instruction: z.string().default(""),
   text: z.string().min(1),
@@ -9,6 +22,6 @@ export const recipeStepSchema = z.object({
   timerSeconds: z.number().nonnegative().default(0),
   stepIngredients: z.array(z.string()).default([]),
   imageUrl: z.string().optional(),
-});
+}));
 
 export type RecipeStep = z.infer<typeof recipeStepSchema>;

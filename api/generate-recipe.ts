@@ -636,7 +636,6 @@ class SupabaseRecipeGuard {
 
 class GeminiRecipeProvider {
   private readonly canonicalizer = new RecipeJsonCanonicalizer();
-  private readonly responseSchema = new RecipeResponseSchema();
   private readonly maxAttempts = 3;
   private readonly retryDelaysMs = [700, 1600];
 
@@ -723,7 +722,6 @@ class GeminiRecipeProvider {
       contents: [{ role: "user", parts: [{ text: `${this.promptBuilder.buildUserPrompt(req)}${strictInstruction}` }] }],
       generationConfig: {
         responseMimeType: "application/json",
-        responseSchema: this.responseSchema.get(),
         temperature: strictJson ? 0.15 : 0.35,
         maxOutputTokens: 8192,
       },

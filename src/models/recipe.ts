@@ -31,8 +31,8 @@ export const nutritionStepInsightSchema = z.object({
 });
 
 export const nutritionAnalysisSchema = z.object({
-  perServing: nutritionValuesSchema,
-  total: nutritionValuesSchema,
+  perServing: nutritionValuesSchema.default({}),
+  total: nutritionValuesSchema.default({}),
   healthScore: z.number().min(0).max(100).default(0),
   macroBalance: z.string().default(""),
   highlights: z.array(z.string()).default([]),

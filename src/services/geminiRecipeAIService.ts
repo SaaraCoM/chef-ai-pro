@@ -96,9 +96,9 @@ class RecipeTimingNormalizer {
 const recipeTimingNormalizer = new RecipeTimingNormalizer();
 
 function normalizeRecipe(candidate: Recipe, req: RecipeRequest): Recipe {
-  if (!candidate.servings || candidate.servings <= 0) candidate.servings = req.servings;
+  const adaptedCandidate = adaptRecipeCandidate(candidate, req);
 
-  const validation = recipeSchema.safeParse(candidate);
+  const validation = recipeSchema.safeParse(adaptedCandidate);
   if (!validation.success) {
     throw new AppError("La receta generada no cumple el esquema esperado.", "ai/schema", validation.error);
   }
@@ -110,6 +110,34 @@ function normalizeRecipe(candidate: Recipe, req: RecipeRequest): Recipe {
     baseQuantity: ingredient.quantity,
   }));
   return recipe;
+}
+
+function adaptRecipeCandidate(candidate: Recipe, req: RecipeRequest): Recipe {
+  const source = candidate as Recipe & Record<string, unknown>;
+  const servings = Number(source.servings) > 0 ? Number(source.servings) : req.servings;
+  const steps = Array.isArray(source.steps)
+    ? source.steps.map((step, index) => {
+      const row = step as Record<string, unknown>;
+      const instruction = typeof row.instruction === "string" && row.instruction.trim()
+        ? row.instruction
+        : typeof row.text === "string" && row.text.trim()
+          ? row.text
+          : "Continua con la preparacion siguiendo las cantidades indicadas.";
+      return {
+        ...row,
+        title: typeof row.title === "string" && row.title.trim() ? row.title : `Paso ${index + 1}`,
+        instruction,
+        text: typeof row.text === "string" && row.text.trim() ? row.text : instruction,
+      };
+    })
+    : [];
+
+  return {
+    ...source,
+    servings,
+    steps,
+    kcal: Number(source.kcal) >= 0 ? Number(source.kcal) : 0,
+  } as Recipe;
 }
 
 class GeminiRecipeAIService {

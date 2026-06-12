@@ -1,6 +1,7 @@
 import { corsHeaders } from "../_shared/cors.ts";
 import { rateLimitResponse } from "../_shared/rateLimit.ts";
 import { sanitizeText } from "../_shared/inputSanitizer.ts";
+import { RequestBodyError, readJsonObjectBody } from "../_shared/requestBody.ts";
 
 function getSupabaseAuthKey(): string {
   return Deno.env.get("SUPABASE_ANON_KEY")
@@ -62,7 +63,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    const body = await req.json().catch(() => ({}));
+    const body = await readJsonObjectBody(req);
     const prompt = sanitizeText(body?.prompt, 1200);
     if (!prompt) {
       return new Response(JSON.stringify({ error: "Prompt inválido" }), {
@@ -127,6 +128,12 @@ Deno.serve(async (req) => {
       status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (e) {
+    if (e instanceof RequestBodyError) {
+      return new Response(JSON.stringify({ error: e.message, details: e.details }), {
+        status: e.status,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
     console.error("generate-recipe-image error", e);
     return new Response(JSON.stringify({ error: "Error interno" }), {
       status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },

@@ -3,6 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 import { rateLimitResponse } from "../_shared/rateLimit.ts";
 import { sanitizeText, sanitizeTextArray } from "../_shared/inputSanitizer.ts";
+import { RequestBodyError, readJsonObjectBody } from "../_shared/requestBody.ts";
 
 class HttpError extends Error {
   constructor(
@@ -95,11 +96,7 @@ class RequestReader {
     if (req.method !== "POST") throw new HttpError("Metodo no permitido", 405, `Method ${req.method}`);
 
     try {
-      const rawBody = await req.text();
-      if (!rawBody.trim()) throw new HttpError("Body vacio", 400, "Request body is empty");
-
-      const body = JSON.parse(rawBody);
-      if (!body || typeof body !== "object") throw new HttpError("Body invalido", 400, "Expected JSON object");
+      const body = await readJsonObjectBody(req);
       
       return {
         recipeTitle: sanitizeText(body.recipeTitle, 160),
@@ -109,6 +106,7 @@ class RequestReader {
         contextIngredients: sanitizeTextArray(body.contextIngredients, 40, 80),
       };
     } catch (error) {
+      if (error instanceof RequestBodyError) throw new HttpError(error.message, error.status, error.details);
       if (error instanceof HttpError) throw error;
       throw new HttpError("Body invalido", 400, "Request body must be valid JSON");
     }

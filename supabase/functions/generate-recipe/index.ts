@@ -3,6 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 import { rateLimitResponse } from "../_shared/rateLimit.ts";
 import { sanitizePositiveInteger, sanitizeText, sanitizeTextArray } from "../_shared/inputSanitizer.ts";
+import { RequestBodyError, readJsonObjectBody } from "../_shared/requestBody.ts";
 
 type RecipeMode = "classic" | "fridge";
 type JsonRecord = Record<string, unknown>;
@@ -238,33 +239,11 @@ class RequestReader {
     if (req.method !== "POST") throw new HttpError("Metodo no permitido", 405, `Method ${req.method}`);
 
     try {
-      const rawBody = await req.text();
-      if (!rawBody.trim()) {
-        throw new HttpError("Body vacio", 400, "Request body is empty");
-      }
-
-      const body = this.parseBody(rawBody);
-      if (!body || typeof body !== "object" || Array.isArray(body)) {
-        throw new HttpError("Body invalido", 400, "Expected JSON object");
-      }
-      return body as RecipeRequestBody;
+      return await readJsonObjectBody(req) as RecipeRequestBody;
     } catch (error) {
+      if (error instanceof RequestBodyError) throw new HttpError(error.message, error.status, error.details);
       if (error instanceof HttpError) throw error;
       throw new HttpError("Body invalido", 400, "Request body must be valid JSON");
-    }
-  }
-
-  private parseBody(rawBody: string): unknown {
-    const parsed = JSON.parse(rawBody);
-    if (typeof parsed !== "string") return parsed;
-
-    const trimmed = parsed.trim();
-    if (!trimmed) throw new HttpError("Body invalido", 400, "Expected JSON object, got empty string");
-
-    try {
-      return JSON.parse(trimmed);
-    } catch {
-      return parsed;
     }
   }
 }

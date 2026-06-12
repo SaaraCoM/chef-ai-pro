@@ -1,6 +1,7 @@
 import { corsHeaders } from "../_shared/cors.ts";
 import { rateLimitResponse } from "../_shared/rateLimit.ts";
 import { sanitizePositiveInteger, sanitizeText, sanitizeTextArray } from "../_shared/inputSanitizer.ts";
+import { RequestBodyError, readJsonObjectBody } from "../_shared/requestBody.ts";
 
 function getSupabaseAuthKey(): string {
   return Deno.env.get("SUPABASE_ANON_KEY")
@@ -97,7 +98,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    const body = await req.json().catch(() => ({}));
+    const body = await readJsonObjectBody(req);
     const mode = body?.mode === "consolidate" ? "consolidate" : "generate";
     const servings = sanitizePositiveInteger(body?.servings, 2, 1, 20);
     const meals = sanitizePositiveInteger(body?.meals, 8, 1, 30);
@@ -156,6 +157,12 @@ ${SCHEMA}`;
       });
     }
   } catch (e) {
+    if (e instanceof RequestBodyError) {
+      return new Response(JSON.stringify({ error: e.message, details: e.details }), {
+        status: e.status,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
     console.error("generate-batch-cooking error", e);
     return new Response(JSON.stringify({ error: "Error interno" }), {
       status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },

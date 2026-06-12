@@ -519,6 +519,23 @@ async function requireUser(req: any): Promise<string> {
   return data.user.id;
 }
 
+function readBody(req: any): Record<string, unknown> {
+  if (!req.body) return {};
+  if (typeof req.body === "string") {
+    try {
+      const parsed = JSON.parse(req.body);
+      if (typeof parsed === "string") {
+        const nested = JSON.parse(parsed);
+        return nested && typeof nested === "object" && !Array.isArray(nested) ? nested : {};
+      }
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+  return typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
+}
+
 export default async function handler(req: any, res: any) {
   if (!guardCors(req, res)) return;
   if (req.method !== "POST") {
@@ -534,9 +551,10 @@ export default async function handler(req: any, res: any) {
     const userId = await requireUser(req);
     await assertUserRateLimit(userId, "api:import-recipe");
 
-    const rawUrl = typeof req.body?.url === "string" ? req.body.url : "";
+    const body = readBody(req);
+    const rawUrl = typeof body.url === "string" ? body.url : "";
     const sourceUrl = sanitizeHttpUrl(rawUrl);
-    let sourceText = sanitizeText(req.body?.text, 22000);
+    let sourceText = sanitizeText(body.text, 22000);
 
     if (rawUrl && !sourceUrl) {
       res.status(400).json({ error: "URL no permitida. Usa una URL publica http/https valida." });

@@ -106,6 +106,8 @@ function shouldUseSecondaryFallback(message: string): boolean {
     || normalized.includes("502")
     || normalized.includes("500")
     || normalized.includes("edge function returned")
+    || normalized.includes("body inval")
+    || normalized.includes("body vac")
     || normalized.includes("proveedor de ia")
     || normalized.includes("json invalido")
     || normalized.includes("json inv");

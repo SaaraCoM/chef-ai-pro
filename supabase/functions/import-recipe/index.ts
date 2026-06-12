@@ -1,6 +1,7 @@
 import { corsHeaders } from "../_shared/cors.ts";
 import { rateLimitResponse } from "../_shared/rateLimit.ts";
 import { sanitizeHttpUrl, sanitizeText } from "../_shared/inputSanitizer.ts";
+import { RequestBodyError, readJsonObjectBody } from "../_shared/requestBody.ts";
 
 function getSupabaseAuthKey(): string {
   return Deno.env.get("SUPABASE_ANON_KEY")
@@ -447,7 +448,7 @@ Deno.serve(async (req) => {
     const limited = await rateLimitResponse(admin, u.user.id, "edge:import-recipe", corsHeaders);
     if (limited) return limited;
 
-    const body = await req.json().catch(() => ({}));
+    const body = await readJsonObjectBody(req);
     const rawUrl = typeof body?.url === "string" ? body.url : "";
     const sourceUrl = sanitizeHttpUrl(rawUrl);
     let sourceText = sanitizeText(body?.text, 22000);
@@ -563,6 +564,12 @@ ${SCHEMA}`;
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (error) {
+    if (error instanceof RequestBodyError) {
+      return new Response(JSON.stringify({ error: error.message, details: error.details }), {
+        status: error.status,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
     console.error("import-recipe error", error);
     return new Response(JSON.stringify({ error: "Fallo al importar receta" }), {
       status: 500,

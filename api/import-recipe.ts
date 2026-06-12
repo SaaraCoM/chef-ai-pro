@@ -1,5 +1,8 @@
 import { guardCors } from "../server/cors.js";
 import { generateText } from "ai";
+import { createClient } from "@supabase/supabase-js";
+import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "../server/supabaseEnv.js";
+import { assertUserRateLimit, statusForRateLimit } from "../server/rateLimit.js";
 
 const SYSTEM_PROMPT = "Convierte recetas externas en JSON valido para NotCooked. No inventes datos si faltan: usa valores razonables y marca cantidades ambiguas con quantity=0 y unit=\"\". Devuelve solo JSON.";
 
@@ -501,6 +504,20 @@ async function parseWithProviderFallback(sourceUrl: string, sourceText: string) 
   }
 }
 
+async function requireUser(req: any): Promise<string> {
+  const authHeader = req.headers.authorization || req.headers.Authorization || "";
+  if (!authHeader || !getSupabaseUrl() || !getSupabasePublicKey()) throw new Error("Unauthorized");
+
+  const client = createClient(
+    getSupabaseUrl(),
+    getSupabasePublicKey(),
+    { global: { headers: { Authorization: authHeader } } },
+  );
+  const { data, error } = await client.auth.getUser();
+  if (error || !data.user) throw new Error("Unauthorized");
+  return data.user.id;
+}
+
 export default async function handler(req: any, res: any) {
   if (!guardCors(req, res)) return;
   if (req.method !== "POST") {
@@ -509,6 +526,13 @@ export default async function handler(req: any, res: any) {
   }
 
   try {
+    if (!getSupabaseServiceRoleKey()) {
+      res.status(500).json({ error: "Faltan variables de entorno de Supabase." });
+      return;
+    }
+    const userId = await requireUser(req);
+    await assertUserRateLimit(userId, "api:import-recipe");
+
     const sourceUrl = typeof req.body?.url === "string" ? req.body.url.trim() : "";
     let sourceText = typeof req.body?.text === "string" ? req.body.text.trim() : "";
 
@@ -542,6 +566,15 @@ export default async function handler(req: any, res: any) {
 
     res.status(200).json({ recipe: await parseWithProviderFallback(sourceUrl, sourceText) });
   } catch (error) {
+    const rateLimitStatus = statusForRateLimit(error);
+    if (rateLimitStatus) {
+      res.status(rateLimitStatus).json({ error: error instanceof Error ? error.message : "Demasiadas peticiones." });
+      return;
+    }
+    if (error instanceof Error && error.message.toLowerCase().includes("unauthorized")) {
+      res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
     res.status(500).json({ error: error instanceof Error ? error.message : "Fallo al importar receta" });
   }
 }

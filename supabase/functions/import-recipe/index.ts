@@ -1,4 +1,11 @@
 import { corsHeaders } from "../_shared/cors.ts";
+import { rateLimitResponse } from "../_shared/rateLimit.ts";
+
+function getSupabaseAuthKey(): string {
+  return Deno.env.get("SUPABASE_ANON_KEY")
+    ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY")
+    ?? "";
+}
 
 const SYSTEM_PROMPT = `Convierte recetas externas en JSON valido para NotCooked. No inventes datos si faltan: usa valores razonables y marca cantidades ambiguas con quantity=0 y unit="". Devuelve solo JSON.`;
 
@@ -417,6 +424,27 @@ Deno.serve(async (req) => {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+
+    const { createClient } = await import("npm:@supabase/supabase-js@2");
+    const sb = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      getSupabaseAuthKey(),
+      { global: { headers: { Authorization: authHeader } } },
+    );
+    const { data: u, error: ue } = await sb.auth.getUser();
+    if (ue || !u?.user) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const admin = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    );
+    const limited = await rateLimitResponse(admin, u.user.id, "edge:import-recipe", corsHeaders);
+    if (limited) return limited;
 
     const body = await req.json();
     const sourceUrl = typeof body?.url === "string" ? body.url.trim() : "";

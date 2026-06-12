@@ -2,6 +2,7 @@ import { guardCors } from "../server/cors.js";
 import { generateText } from "ai";
 import { createClient } from "@supabase/supabase-js";
 import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "../server/supabaseEnv.js";
+import { assertUserRateLimit, statusForRateLimit } from "../server/rateLimit.js";
 
 type RecipeMode = "classic" | "fridge";
 type JsonRecord = Record<string, unknown>;
@@ -1063,6 +1064,7 @@ class GenerateRecipeHandler {
 
       const mode = body.mode === "fridge" ? "fridge" : "classic";
       const user = await this.guard.getUser(this.guard.getAuthHeader(req));
+      await assertUserRateLimit(user.id, "api:generate-recipe");
       const [access, cached] = await Promise.all([
         this.guard.assertCanGenerate(user.id, mode),
         this.cache.get(user.id, body),
@@ -1151,6 +1153,8 @@ class GenerateRecipeHandler {
   }
 
   private statusFor(error: unknown): number {
+    const rateLimitStatus = statusForRateLimit(error);
+    if (rateLimitStatus) return rateLimitStatus;
     const message = error instanceof Error ? error.message.toLowerCase() : "";
     if (message.includes("unauthorized")) return 401;
     if (message.includes("limite diario")) return 429;

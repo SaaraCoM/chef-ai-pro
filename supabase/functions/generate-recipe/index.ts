@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 import { corsHeaders } from "../_shared/cors.ts";
+import { rateLimitResponse } from "../_shared/rateLimit.ts";
 
 type RecipeMode = "classic" | "fridge";
 type JsonRecord = Record<string, unknown>;
@@ -1229,6 +1230,8 @@ class GenerateRecipeHandler {
       });
 
       const { userId, userClient, adminClient } = await this.authService.requireUser(req);
+      const limited = await rateLimitResponse(adminClient, userId, "edge:generate-recipe", corsHeaders);
+      if (limited) return limited;
       const [access, cached] = await Promise.all([
         this.usagePolicy.assertCanGenerate(adminClient, userId, body.mode ?? "classic"),
         this.cache.get(userClient, userId, body),

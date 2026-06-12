@@ -136,9 +136,14 @@ function parseRecipeJsonText(text: string | undefined): Recipe | null {
 }
 
 async function parseWithVercelApi(input: RecipeImportInput): Promise<Recipe> {
+  const { data: sessionData } = await supabase.auth.getSession();
+  const accessToken = sessionData.session?.access_token;
   const response = await fetch("/api/import-recipe", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+    },
     body: JSON.stringify(input),
   });
   const data = await response.json().catch(() => null);

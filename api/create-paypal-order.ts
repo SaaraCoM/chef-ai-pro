@@ -1,4 +1,5 @@
 import { guardCors } from "../server/cors.js";
+import { assertUserRateLimit, statusForRateLimit } from "../server/rateLimit.js";
 import {
   PAYPAL_PLAN_ID_BY_PLAN,
   getBaseUrl,
@@ -30,6 +31,7 @@ export default async function handler(req: any, res: any) {
       res.status(400).json({ error: "Falta el usuario para crear el pago." });
       return;
     }
+    await assertUserRateLimit(userId, "api:create-paypal-order");
     const planId = PAYPAL_PLAN_ID_BY_PLAN[plan];
     if (!planId) {
       res.status(500).json({ error: `Falta PAYPAL_${plan.toUpperCase()}_PLAN_ID en Vercel.` });
@@ -73,6 +75,11 @@ export default async function handler(req: any, res: any) {
 
     res.status(200).json({ id: data.id, url: approveLink.href, email });
   } catch (error) {
+    const rateLimitStatus = statusForRateLimit(error);
+    if (rateLimitStatus) {
+      res.status(rateLimitStatus).json({ error: error instanceof Error ? error.message : "Demasiadas peticiones." });
+      return;
+    }
     res.status(500).json({ error: error instanceof Error ? error.message : "Error de PayPal." });
   }
 }

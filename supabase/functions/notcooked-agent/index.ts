@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 import { corsHeaders } from "../_shared/cors.ts";
+import { rateLimitResponse } from "../_shared/rateLimit.ts";
 
 class HttpError extends Error {
   constructor(
@@ -29,6 +30,26 @@ class JsonResponse {
 }
 
 class EnvReader {
+  getSupabaseUrl(): string {
+    const value = Deno.env.get("SUPABASE_URL") ?? "";
+    if (!value) throw new HttpError("Error interno del servidor", 500, "Missing SUPABASE_URL");
+    return value;
+  }
+
+  getSupabaseAuthKey(): string {
+    const value = Deno.env.get("SUPABASE_ANON_KEY")
+      ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY")
+      ?? "";
+    if (!value) throw new HttpError("Error interno del servidor", 500, "Missing SUPABASE_ANON_KEY");
+    return value;
+  }
+
+  getServiceRoleKey(): string {
+    const value = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+    if (!value) throw new HttpError("Error interno del servidor", 500, "Missing SUPABASE_SERVICE_ROLE_KEY");
+    return value;
+  }
+
   getGeminiApiKey(): string {
     const value = Deno.env.get("GEMINI_API_KEY")
       ?? Deno.env.get("GOOGLE_API_KEY")
@@ -36,6 +57,26 @@ class EnvReader {
       ?? "";
     if (!value) throw new HttpError("Error interno del servidor", 500, "Missing GEMINI_API_KEY");
     return value;
+  }
+}
+
+class AuthService {
+  constructor(private readonly env: EnvReader) {}
+
+  async requireUser(req: Request): Promise<{ userId: string; adminClient: any }> {
+    const authHeader = req.headers.get("Authorization") ?? "";
+    if (!authHeader) throw new HttpError("Unauthorized", 401, "Missing Authorization header");
+
+    const userClient = createClient(
+      this.env.getSupabaseUrl(),
+      this.env.getSupabaseAuthKey(),
+      { global: { headers: { Authorization: authHeader } } },
+    );
+    const { data, error } = await userClient.auth.getUser();
+    if (error || !data?.user) throw new HttpError("Unauthorized", 401, "Invalid Supabase session");
+
+    const adminClient = createClient(this.env.getSupabaseUrl(), this.env.getServiceRoleKey());
+    return { userId: data.user.id, adminClient };
   }
 }
 
@@ -144,8 +185,13 @@ Deno.serve(async (req) => {
   try {
     const reader = new RequestReader();
     const env = new EnvReader();
+    const auth = new AuthService(env);
     const promptBuilder = new PromptBuilder();
     const provider = new GeminiProvider(env, promptBuilder);
+
+    const { userId, adminClient } = await auth.requireUser(req);
+    const limited = await rateLimitResponse(adminClient, userId, "edge:notcooked-agent", corsHeaders);
+    if (limited) return limited;
 
     const request = await reader.read(req);
     const answer = await provider.ask(request);

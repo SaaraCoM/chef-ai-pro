@@ -2,6 +2,7 @@ import { guardCors } from "../server/cors.js";
 import { generateText } from "ai";
 import { createClient } from "@supabase/supabase-js";
 import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "../server/supabaseEnv.js";
+import { assertUserRateLimit, statusForRateLimit } from "../server/rateLimit.js";
 
 type BatchCookingMode = "generate" | "consolidate";
 
@@ -328,6 +329,7 @@ class GenerateBatchCookingHandler {
       this.assertConfigured();
       const body = this.reader.read(req);
       const userId = await this.guard.getUserId(this.guard.getAuthHeader(req));
+      await assertUserRateLimit(userId, "api:generate-batch-cooking");
       await this.guard.assertPremium(userId);
       const plan = this.normalizer.normalize(await this.generatePlan(body));
       res.status(200).json({ plan });
@@ -356,6 +358,8 @@ class GenerateBatchCookingHandler {
   }
 
   private statusFor(error: unknown): number {
+    const rateLimitStatus = statusForRateLimit(error);
+    if (rateLimitStatus) return rateLimitStatus;
     const message = error instanceof Error ? error.message.toLowerCase() : "";
     if (message.includes("unauthorized")) return 401;
     if (message.includes("premium")) return 403;

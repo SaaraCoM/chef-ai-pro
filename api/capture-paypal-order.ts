@@ -1,4 +1,5 @@
 import { guardCors } from "../server/cors.js";
+import { assertUserRateLimit, statusForRateLimit } from "../server/rateLimit.js";
 import {
   PAYPAL_PLAN_ID_BY_PLAN,
   activatePremium,
@@ -33,6 +34,7 @@ export default async function handler(req: any, res: any) {
       res.status(400).json({ error: "Falta subscriptionId, userId o plan." });
       return;
     }
+    await assertUserRateLimit(userId, "api:capture-paypal-order");
 
     const accessToken = await getPayPalAccessToken();
     const response = await fetch(`${getPayPalBaseUrl()}/v1/billing/subscriptions/${encodeURIComponent(subscriptionId)}`, {
@@ -58,6 +60,11 @@ export default async function handler(req: any, res: any) {
     await activatePremium({ uid: userId, email, plan, paypalSubscriptionId: subscriptionId });
     res.status(200).json({ captured: true });
   } catch (error) {
+    const rateLimitStatus = statusForRateLimit(error);
+    if (rateLimitStatus) {
+      res.status(rateLimitStatus).json({ error: error instanceof Error ? error.message : "Demasiadas peticiones." });
+      return;
+    }
     res.status(500).json({ error: error instanceof Error ? error.message : "Error de PayPal." });
   }
 }

@@ -1,6 +1,7 @@
 import { guardCors } from "../server/cors.js";
 import { SubscriptionActivator } from "../server/subscriptionActivation.js";
 import { hasSupabaseAdminEnv } from "../server/supabaseEnv.js";
+import { assertUserRateLimit, statusForRateLimit } from "../server/rateLimit.js";
 
 function readBody(req: any): Record<string, unknown> {
   if (!req.body) return {};
@@ -78,6 +79,7 @@ export default async function handler(req: any, res: any) {
       res.status(400).json({ error: "Falta sessionId o userId." });
       return;
     }
+    await assertUserRateLimit(userId, "api:verify-checkout-session");
 
     const session = await retrieveCheckoutSession(sessionId);
     const sessionUserId = session.metadata?.user_id || session.client_reference_id || "";
@@ -112,6 +114,11 @@ export default async function handler(req: any, res: any) {
 
     res.status(200).json({ verified: true });
   } catch (error) {
+    const rateLimitStatus = statusForRateLimit(error);
+    if (rateLimitStatus) {
+      res.status(rateLimitStatus).json({ error: error instanceof Error ? error.message : "Demasiadas peticiones." });
+      return;
+    }
     res.status(500).json({ error: error instanceof Error ? error.message : "No se pudo verificar el pago." });
   }
 }

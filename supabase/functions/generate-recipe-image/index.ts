@@ -1,4 +1,5 @@
 import { corsHeaders } from "../_shared/cors.ts";
+import { rateLimitResponse } from "../_shared/rateLimit.ts";
 
 function getSupabaseAuthKey(): string {
   return Deno.env.get("SUPABASE_ANON_KEY")
@@ -47,6 +48,8 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
+    const limited = await rateLimitResponse(admin, u.user.id, "edge:generate-recipe-image", corsHeaders);
+    if (limited) return limited;
     const { data: profileRow } = await admin
       .from("profiles")
       .select("plan, is_creator")

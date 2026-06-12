@@ -1,4 +1,5 @@
 import { guardCors } from "../server/cors.js";
+import { assertUserRateLimit, statusForRateLimit } from "../server/rateLimit.js";
 const PRICE_BY_PLAN: Record<string, string | undefined> = {
   monthly: process.env.STRIPE_MONTHLY_PRICE_ID,
   yearly: process.env.STRIPE_YEARLY_PRICE_ID,
@@ -111,6 +112,7 @@ export default async function handler(req: any, res: any) {
       res.status(400).json({ error: "Falta el usuario para crear el pago." });
       return;
     }
+    await assertUserRateLimit(userId, "api:create-checkout-session");
     if (!priceId) {
       res.status(500).json({ error: `Falta el price id de Stripe para el plan ${plan}.` });
       return;
@@ -145,6 +147,11 @@ export default async function handler(req: any, res: any) {
     const session = await createCheckoutSession(params);
     res.status(200).json({ url: session.url });
   } catch (error) {
+    const rateLimitStatus = statusForRateLimit(error);
+    if (rateLimitStatus) {
+      res.status(rateLimitStatus).json({ error: error instanceof Error ? error.message : "Demasiadas peticiones." });
+      return;
+    }
     res.status(500).json({ error: error instanceof Error ? error.message : "Error de Stripe." });
   }
 }

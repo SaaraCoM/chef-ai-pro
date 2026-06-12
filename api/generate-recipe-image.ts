@@ -2,6 +2,7 @@ import { guardCors } from "../server/cors.js";
 import { generateImage } from "ai";
 import { createClient } from "@supabase/supabase-js";
 import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "../server/supabaseEnv.js";
+import { assertUserRateLimit, statusForRateLimit } from "../server/rateLimit.js";
 
 interface ImageRequestBody {
   prompt?: string;
@@ -37,7 +38,7 @@ class SupabaseImageGuard {
     return typeof header === "string" ? header : "";
   }
 
-  async assertPremiumUser(authHeader: string): Promise<void> {
+  async assertPremiumUser(authHeader: string): Promise<string> {
     if (!authHeader) throw new Error("Unauthorized");
 
     const userClient = createClient(
@@ -61,6 +62,7 @@ class SupabaseImageGuard {
     if (!(profile?.is_creator === true || profile?.plan === "premium")) {
       throw new Error("La generacion de imagenes es Premium.");
     }
+    return data.user.id;
   }
 }
 
@@ -169,7 +171,8 @@ class GenerateRecipeImageHandler {
 
     try {
       const prompt = this.validator.validate(this.reader.read(req));
-      await this.guard.assertPremiumUser(this.guard.getAuthHeader(req));
+      const userId = await this.guard.assertPremiumUser(this.guard.getAuthHeader(req));
+      await assertUserRateLimit(userId, "api:generate-recipe-image");
       const imageUrl = await this.generateImage(prompt);
       res.status(200).json({ imageUrl });
     } catch (error) {
@@ -196,6 +199,8 @@ class GenerateRecipeImageHandler {
   }
 
   private statusFor(error: unknown): number {
+    const rateLimitStatus = statusForRateLimit(error);
+    if (rateLimitStatus) return rateLimitStatus;
     const message = error instanceof Error ? error.message.toLowerCase() : "";
     if (message.includes("unauthorized")) return 401;
     if (message.includes("premium")) return 403;

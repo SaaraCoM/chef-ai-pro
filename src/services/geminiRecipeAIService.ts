@@ -6,18 +6,21 @@ import type { RecipeRequest } from "@/models/recipeRequest";
 
 const GENERATION_TIMEOUT_MS = 75000;
 
-async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
-  let timeoutId: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_resolve, reject) => {
-    timeoutId = setTimeout(() => {
-      reject(new AppError("La IA esta tardando mas de lo normal. Intentalo de nuevo en unos segundos; no se ha guardado ninguna receta duplicada.", "ai/timeout"));
-    }, timeoutMs);
-  });
-
+async function fetchWithTimeout(input: RequestInfo | URL, init: RequestInit, timeoutMs: number): Promise<Response> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await Promise.race([promise, timeout]);
+    return await fetch(input, {
+      ...init,
+      signal: controller.signal,
+    });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") {
+      throw new AppError("La IA esta tardando mas de lo normal. Intentalo de nuevo en unos segundos; no se ha guardado ninguna receta duplicada.", "ai/timeout", error);
+    }
+    throw error;
   } finally {
-    if (timeoutId) clearTimeout(timeoutId);
+    clearTimeout(timeoutId);
   }
 }
 
@@ -238,8 +241,9 @@ class GeminiRecipeAIService {
   }
 
   private async generateWithEdgeFunction(req: RecipeRequest, accessToken: string): Promise<Recipe> {
-    const response = await withTimeout(
-      fetch(`${env.supabaseUrl.replace(/\/$/, "")}/functions/v1/generate-recipe`, {
+    const response = await fetchWithTimeout(
+      `${env.supabaseUrl.replace(/\/$/, "")}/functions/v1/generate-recipe`,
+      {
         method: "POST",
         headers: {
           "Authorization": `Bearer ${accessToken}`,
@@ -247,13 +251,18 @@ class GeminiRecipeAIService {
           "Content-Type": "application/json",
         },
         body: JSON.stringify(this.edgeRequestPayload(req)),
-      }),
+      },
       GENERATION_TIMEOUT_MS,
     );
 
-    const data = await response.json().catch(() => null);
+    const rawBody = await response.text().catch(() => "");
+    const data = this.parseJsonBody(rawBody);
     if (!response.ok) {
-      throw this.toGenerationError(new Error(`Edge Function returned status ${response.status}`), data, response.status);
+      throw this.toGenerationError(
+        new Error(rawBody || `Edge Function returned status ${response.status}`),
+        data ?? rawBody,
+        response.status,
+      );
     }
     if (data?.error) {
       throw new AppError(this.friendlyGenerationMessage(data.error, data), "ai/backend", data);
@@ -278,8 +287,9 @@ class GeminiRecipeAIService {
   }
 
   private async generateWithVercelApi(req: RecipeRequest, accessToken: string, forceAiGateway = false): Promise<Recipe> {
-    const response = await withTimeout(
-      fetch("/api/generate-recipe", {
+    const response = await fetchWithTimeout(
+      "/api/generate-recipe",
+      {
         method: "POST",
         headers: {
           "Authorization": `Bearer ${accessToken}`,
@@ -289,7 +299,7 @@ class GeminiRecipeAIService {
           ...req,
           aiProvider: forceAiGateway ? "ai_gateway" : "auto",
         }),
-      }),
+      },
       GENERATION_TIMEOUT_MS,
     );
 
@@ -336,28 +346,6 @@ class GeminiRecipeAIService {
       || code === "ai/model-json"
       || message.includes("failed to send a request to the edge function")
       || message.includes("function not found");
-  }
-
-  private shouldUseEdgeFallback(error: unknown): boolean {
-    const code = error instanceof AppError ? error.code ?? "" : "";
-    const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
-    return code === "ai/vercel-unreachable"
-      || message.includes("failed to fetch")
-      || message.includes("load failed")
-      || message.includes("no se pudo contactar con la api de vercel");
-  }
-
-  private async readResponseBody(response: Response | undefined): Promise<unknown> {
-    if (!response) return null;
-    try {
-      return await response.clone().json();
-    } catch {
-      try {
-        return await response.clone().text();
-      } catch {
-        return null;
-      }
-    }
   }
 
   private toGenerationError(error: unknown, body?: unknown, status?: number): AppError {

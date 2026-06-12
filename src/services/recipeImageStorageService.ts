@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 
 const RECIPE_IMAGE_BUCKET = "recipe-images";
+const SIGNED_IMAGE_TTL_SECONDS = 60 * 60 * 24 * 30;
 
 interface ParsedDataUrl {
   blob: Blob;
@@ -32,8 +33,16 @@ class RecipeImageStorageService {
       return imageUrl;
     }
 
-    const { data } = supabase.storage.from(RECIPE_IMAGE_BUCKET).getPublicUrl(path);
-    return data.publicUrl || imageUrl;
+    const { data, error: signedUrlError } = await supabase.storage
+      .from(RECIPE_IMAGE_BUCKET)
+      .createSignedUrl(path, SIGNED_IMAGE_TTL_SECONDS);
+
+    if (signedUrlError) {
+      console.warn("No se pudo firmar la imagen privada de la receta", signedUrlError.message);
+      return imageUrl;
+    }
+
+    return data.signedUrl || imageUrl;
   }
 
   private parseDataUrl(value: string): ParsedDataUrl | null {

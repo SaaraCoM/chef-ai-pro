@@ -409,6 +409,12 @@ class GeminiRecipeAIService {
     if (text.includes("json invalido") || text.includes("json incompleto")) {
       return "La IA devolvio una receta incompleta. He reforzado el reintento automatico; prueba de nuevo con una peticion un poco mas concreta.";
     }
+    if (text.includes("faltan variables de supabase")) {
+      return "Faltan variables de Supabase en Vercel. Revisa SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY y la clave publica.";
+    }
+    if (text.includes("missing gemini_api_key") || text.includes("falta gemini_api_key")) {
+      return "Falta GEMINI_API_KEY en el backend. Configurala en Supabase y Vercel si usas el fallback.";
+    }
     if (typeof message === "string" && message.trim()) return message.trim();
     return "No se pudo generar la receta.";
   }

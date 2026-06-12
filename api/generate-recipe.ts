@@ -1073,7 +1073,11 @@ class GenerateRecipeHandler {
       res.status(200).json({ recipe, cached: false });
     } catch (error) {
       const status = this.statusFor(error);
-      res.status(status).json({ error: error instanceof Error ? error.message : "Error interno del servidor" });
+      res.status(status).json({
+        error: error instanceof Error ? error.message : "Error interno del servidor",
+        code: status,
+        details: this.errorDetails(error),
+      });
     }
   }
 
@@ -1148,6 +1152,18 @@ class GenerateRecipeHandler {
     if (message.includes("premium")) return 403;
     if (message.includes("indica al menos")) return 400;
     return 500;
+  }
+
+  private errorDetails(error: unknown): string {
+    if (!(error instanceof Error)) return "";
+    const message = error.message.toLowerCase();
+    if (message.includes("faltan variables de supabase")) {
+      return "Configura SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY y SUPABASE_PUBLISHABLE_KEY/SUPABASE_ANON_KEY en Vercel.";
+    }
+    if (message.includes("falta gemini_api_key")) {
+      return "Configura GEMINI_API_KEY como secreto del backend.";
+    }
+    return error.stack?.split("\n").slice(0, 2).join("\n") ?? "";
   }
 }
 

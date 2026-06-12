@@ -1,7 +1,6 @@
-const CACHE_NAME = "notcooked-shell-v1";
+const CACHE_NAME = "notcooked-shell-v2";
 const APP_SHELL = [
   "/",
-  "/manifest.webmanifest",
   "/icon.svg",
   "/logo.svg",
   "/favicon.ico"

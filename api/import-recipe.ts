@@ -3,6 +3,7 @@ import { generateText } from "ai";
 import { createClient } from "@supabase/supabase-js";
 import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "../server/supabaseEnv.js";
 import { assertUserRateLimit, statusForRateLimit } from "../server/rateLimit.js";
+import { sanitizeHttpUrl, sanitizeText } from "../server/inputSanitizer.js";
 
 const SYSTEM_PROMPT = "Convierte recetas externas en JSON valido para NotCooked. No inventes datos si faltan: usa valores razonables y marca cantidades ambiguas con quantity=0 y unit=\"\". Devuelve solo JSON.";
 
@@ -533,8 +534,14 @@ export default async function handler(req: any, res: any) {
     const userId = await requireUser(req);
     await assertUserRateLimit(userId, "api:import-recipe");
 
-    const sourceUrl = typeof req.body?.url === "string" ? req.body.url.trim() : "";
-    let sourceText = typeof req.body?.text === "string" ? req.body.text.trim() : "";
+    const rawUrl = typeof req.body?.url === "string" ? req.body.url : "";
+    const sourceUrl = sanitizeHttpUrl(rawUrl);
+    let sourceText = sanitizeText(req.body?.text, 22000);
+
+    if (rawUrl && !sourceUrl) {
+      res.status(400).json({ error: "URL no permitida. Usa una URL publica http/https valida." });
+      return;
+    }
 
     if (sourceUrl) {
       if (isLikelyVideoUrl(sourceUrl)) {

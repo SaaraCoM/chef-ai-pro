@@ -1,5 +1,6 @@
 import { guardCors } from "../server/cors.js";
 import { assertUserRateLimit, statusForRateLimit } from "../server/rateLimit.js";
+import { sanitizeCoupon, sanitizeEmail, sanitizeUuid } from "../server/inputSanitizer.js";
 const PRICE_BY_PLAN: Record<string, string | undefined> = {
   monthly: process.env.STRIPE_MONTHLY_PRICE_ID,
   yearly: process.env.STRIPE_YEARLY_PRICE_ID,
@@ -42,7 +43,7 @@ function readBody(req: any): Record<string, unknown> {
 }
 
 function normalizeCouponCode(value: unknown): string {
-  return typeof value === "string" ? value.trim().toUpperCase() : "";
+  return sanitizeCoupon(value);
 }
 
 async function retrievePromotionCodeId(code: string): Promise<string> {
@@ -102,9 +103,9 @@ export default async function handler(req: any, res: any) {
     }
 
     const body = readBody(req);
-    const plan = typeof body.plan === "string" ? body.plan : "";
-    const userId = typeof body.userId === "string" ? body.userId : "";
-    const email = typeof body.email === "string" ? body.email : "";
+    const plan = body.plan === "monthly" || body.plan === "yearly" ? body.plan : "";
+    const userId = sanitizeUuid(body.userId);
+    const email = sanitizeEmail(body.email);
     const couponCode = normalizeCouponCode(body.couponCode);
     const priceId = PRICE_BY_PLAN[plan];
 

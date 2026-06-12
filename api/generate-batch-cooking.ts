@@ -3,6 +3,7 @@ import { generateText } from "ai";
 import { createClient } from "@supabase/supabase-js";
 import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "../server/supabaseEnv.js";
 import { assertUserRateLimit, statusForRateLimit } from "../server/rateLimit.js";
+import { sanitizePositiveInteger, sanitizeText, sanitizeTextArray } from "../server/inputSanitizer.js";
 
 type BatchCookingMode = "generate" | "consolidate";
 
@@ -18,6 +19,19 @@ interface BatchCookingRequestBody {
 
 class BatchCookingRequestReader {
   read(req: any): BatchCookingRequestBody {
+    const body = this.raw(req);
+    return {
+      mode: body.mode === "consolidate" ? "consolidate" : "generate",
+      servings: sanitizePositiveInteger(body.servings, 2, 1, 20),
+      meals: sanitizePositiveInteger(body.meals, 8, 1, 30),
+      restrictions: sanitizeTextArray(body.restrictions, 20, 80),
+      tools: sanitizeTextArray(body.tools, 20, 80),
+      preferences: sanitizeText(body.preferences, 500),
+      existingRecipes: sanitizeTextArray(body.existingRecipes, 40, 300),
+    };
+  }
+
+  private raw(req: any): BatchCookingRequestBody {
     if (!req.body) return {};
     if (typeof req.body === "string") {
       try {

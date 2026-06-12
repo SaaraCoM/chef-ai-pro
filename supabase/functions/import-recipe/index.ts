@@ -1,5 +1,6 @@
 import { corsHeaders } from "../_shared/cors.ts";
 import { rateLimitResponse } from "../_shared/rateLimit.ts";
+import { sanitizeHttpUrl, sanitizeText } from "../_shared/inputSanitizer.ts";
 
 function getSupabaseAuthKey(): string {
   return Deno.env.get("SUPABASE_ANON_KEY")
@@ -446,9 +447,17 @@ Deno.serve(async (req) => {
     const limited = await rateLimitResponse(admin, u.user.id, "edge:import-recipe", corsHeaders);
     if (limited) return limited;
 
-    const body = await req.json();
-    const sourceUrl = typeof body?.url === "string" ? body.url.trim() : "";
-    let sourceText = typeof body?.text === "string" ? body.text.trim() : "";
+    const body = await req.json().catch(() => ({}));
+    const rawUrl = typeof body?.url === "string" ? body.url : "";
+    const sourceUrl = sanitizeHttpUrl(rawUrl);
+    let sourceText = sanitizeText(body?.text, 22000);
+
+    if (rawUrl && !sourceUrl) {
+      return new Response(JSON.stringify({ error: "URL no permitida. Usa una URL publica http/https valida." }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     if (sourceUrl) {
       try {

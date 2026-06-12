@@ -3,6 +3,7 @@ import { generateImage } from "ai";
 import { createClient } from "@supabase/supabase-js";
 import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "../server/supabaseEnv.js";
 import { assertUserRateLimit, statusForRateLimit } from "../server/rateLimit.js";
+import { sanitizeText } from "../server/inputSanitizer.js";
 
 interface ImageRequestBody {
   prompt?: string;
@@ -24,7 +25,7 @@ class ImageRequestReader {
 
 class ImagePromptValidator {
   validate(body: ImageRequestBody): string {
-    const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
+    const prompt = sanitizeText(body.prompt, 1200);
     if (!prompt || prompt.length > 2000) {
       throw new Error("Prompt invalido");
     }

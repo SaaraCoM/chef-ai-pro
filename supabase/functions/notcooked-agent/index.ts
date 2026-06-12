@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 import { corsHeaders } from "../_shared/cors.ts";
 import { rateLimitResponse } from "../_shared/rateLimit.ts";
+import { sanitizeText, sanitizeTextArray } from "../_shared/inputSanitizer.ts";
 
 class HttpError extends Error {
   constructor(
@@ -101,11 +102,11 @@ class RequestReader {
       if (!body || typeof body !== "object") throw new HttpError("Body invalido", 400, "Expected JSON object");
       
       return {
-        recipeTitle: body.recipeTitle ?? "",
-        stepText: body.stepText ?? "",
-        question: body.question ?? "",
-        contextTools: Array.isArray(body.contextTools) ? body.contextTools : [],
-        contextIngredients: Array.isArray(body.contextIngredients) ? body.contextIngredients : [],
+        recipeTitle: sanitizeText(body.recipeTitle, 160),
+        stepText: sanitizeText(body.stepText, 800),
+        question: sanitizeText(body.question, 600),
+        contextTools: sanitizeTextArray(body.contextTools, 20, 80),
+        contextIngredients: sanitizeTextArray(body.contextIngredients, 40, 80),
       };
     } catch (error) {
       if (error instanceof HttpError) throw error;

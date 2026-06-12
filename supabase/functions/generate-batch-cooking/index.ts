@@ -1,5 +1,6 @@
 import { corsHeaders } from "../_shared/cors.ts";
 import { rateLimitResponse } from "../_shared/rateLimit.ts";
+import { sanitizePositiveInteger, sanitizeText, sanitizeTextArray } from "../_shared/inputSanitizer.ts";
 
 function getSupabaseAuthKey(): string {
   return Deno.env.get("SUPABASE_ANON_KEY")
@@ -96,14 +97,14 @@ Deno.serve(async (req) => {
       });
     }
 
-    const body = await req.json();
+    const body = await req.json().catch(() => ({}));
     const mode = body?.mode === "consolidate" ? "consolidate" : "generate";
-    const servings = Number(body?.servings ?? 2);
-    const meals = Number(body?.meals ?? 8);
-    const restrictions = Array.isArray(body?.restrictions) ? body.restrictions.join(", ") : "";
-    const tools = Array.isArray(body?.tools) ? body.tools.join(", ") : "";
-    const preferences = body?.preferences || "";
-    const existingRecipes: string[] = Array.isArray(body?.existingRecipes) ? body.existingRecipes : [];
+    const servings = sanitizePositiveInteger(body?.servings, 2, 1, 20);
+    const meals = sanitizePositiveInteger(body?.meals, 8, 1, 30);
+    const restrictions = sanitizeTextArray(body?.restrictions, 20, 80).join(", ");
+    const tools = sanitizeTextArray(body?.tools, 20, 80).join(", ");
+    const preferences = sanitizeText(body?.preferences, 500);
+    const existingRecipes = sanitizeTextArray(body?.existingRecipes, 40, 300);
 
     const userPrompt = mode === "consolidate"
       ? `MODO CONSOLIDAR: tengo este conjunto de recetas planificadas para la semana:

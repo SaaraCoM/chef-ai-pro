@@ -1,5 +1,6 @@
 import { guardCors } from "../server/cors.js";
 import { assertUserRateLimit, statusForRateLimit } from "../server/rateLimit.js";
+import { sanitizeEmail, sanitizeUuid } from "../server/inputSanitizer.js";
 import {
   PAYPAL_PLAN_ID_BY_PLAN,
   getBaseUrl,
@@ -20,8 +21,8 @@ export default async function handler(req: any, res: any) {
   try {
     const body = readBody(req);
     const plan = normalizePlan(body.plan);
-    const userId = typeof body.userId === "string" ? body.userId : "";
-    const email = typeof body.email === "string" ? body.email : "";
+    const userId = sanitizeUuid(body.userId);
+    const email = sanitizeEmail(body.email);
 
     if (!plan) {
       res.status(400).json({ error: "Plan PayPal no valido." });

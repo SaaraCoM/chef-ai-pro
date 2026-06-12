@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 import { corsHeaders } from "../_shared/cors.ts";
 import { rateLimitResponse } from "../_shared/rateLimit.ts";
+import { sanitizePositiveInteger, sanitizeText, sanitizeTextArray } from "../_shared/inputSanitizer.ts";
 
 type RecipeMode = "classic" | "fridge";
 type JsonRecord = Record<string, unknown>;
@@ -281,9 +282,9 @@ class RecipeRequestValidator {
       mainIngredient: this.cleanText(body.mainIngredient),
       desiredDish: this.cleanText(body.desiredDish),
       servings: this.servings(body.servings),
-      availableTools: this.cleanArray(body.availableTools),
-      dietaryRestrictions: this.cleanArray(body.dietaryRestrictions),
-      availableIngredients: this.cleanArray(body.availableIngredients),
+      availableTools: this.cleanArray(body.availableTools, 20),
+      dietaryRestrictions: this.cleanArray(body.dietaryRestrictions, 20),
+      availableIngredients: this.cleanArray(body.availableIngredients, 80),
       mode,
       noCache: body.noCache === true,
     };
@@ -294,22 +295,15 @@ class RecipeRequestValidator {
   }
 
   private cleanText(value: unknown): string {
-    return typeof value === "string" ? value.trim() : "";
+    return sanitizeText(value, 160);
   }
 
-  private cleanArray(value: unknown): string[] {
-    if (!Array.isArray(value)) return [];
-    const items: string[] = [];
-    for (const item of value) {
-      if (typeof item === "string" && item.trim()) items.push(item.trim());
-    }
-    return items;
+  private cleanArray(value: unknown, maxItems: number): string[] {
+    return sanitizeTextArray(value, maxItems, 80);
   }
 
   private servings(value: unknown): number {
-    const parsed = Number(value ?? 8);
-    if (!Number.isFinite(parsed)) return 8;
-    return Math.min(20, Math.max(1, Math.round(parsed)));
+    return sanitizePositiveInteger(value, 8, 1, 20);
   }
 }
 

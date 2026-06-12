@@ -1,5 +1,6 @@
 import { guardCors } from "../server/cors.js";
 import { assertUserRateLimit, statusForRateLimit } from "../server/rateLimit.js";
+import { sanitizeEmail, sanitizeToken, sanitizeUuid } from "../server/inputSanitizer.js";
 import {
   PAYPAL_PLAN_ID_BY_PLAN,
   activatePremium,
@@ -25,9 +26,9 @@ export default async function handler(req: any, res: any) {
     }
 
     const body = readBody(req);
-    const subscriptionId = typeof body.orderId === "string" ? body.orderId : "";
-    const userId = typeof body.userId === "string" ? body.userId : "";
-    const email = typeof body.email === "string" ? body.email : null;
+    const subscriptionId = sanitizeToken(body.orderId, 128);
+    const userId = sanitizeUuid(body.userId);
+    const email = sanitizeEmail(body.email) || null;
     const plan = normalizePlan(body.plan);
 
     if (!subscriptionId || !userId || !plan) {

@@ -2,6 +2,7 @@ import { guardCors } from "../server/cors.js";
 import { SubscriptionActivator } from "../server/subscriptionActivation.js";
 import { hasSupabaseAdminEnv } from "../server/supabaseEnv.js";
 import { assertUserRateLimit, statusForRateLimit } from "../server/rateLimit.js";
+import { sanitizeToken, sanitizeUuid } from "../server/inputSanitizer.js";
 
 function readBody(req: any): Record<string, unknown> {
   if (!req.body) return {};
@@ -72,8 +73,8 @@ export default async function handler(req: any, res: any) {
     }
 
     const body = readBody(req);
-    const sessionId = typeof body.sessionId === "string" ? body.sessionId : "";
-    const userId = typeof body.userId === "string" ? body.userId : "";
+    const sessionId = sanitizeToken(body.sessionId, 128);
+    const userId = sanitizeUuid(body.userId);
 
     if (!sessionId || !userId) {
       res.status(400).json({ error: "Falta sessionId o userId." });

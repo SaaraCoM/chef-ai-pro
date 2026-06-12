@@ -3,6 +3,7 @@ import { generateText } from "ai";
 import { createClient } from "@supabase/supabase-js";
 import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "../server/supabaseEnv.js";
 import { assertUserRateLimit, statusForRateLimit } from "../server/rateLimit.js";
+import { sanitizePositiveInteger, sanitizeText, sanitizeTextArray } from "../server/inputSanitizer.js";
 
 type RecipeMode = "classic" | "fridge";
 type JsonRecord = Record<string, unknown>;
@@ -1059,7 +1060,7 @@ class GenerateRecipeHandler {
 
     try {
       this.assertConfigured();
-      const body = this.reader.read(req);
+      const body = this.sanitizeRequest(this.reader.read(req));
       this.validateRequest(body);
 
       const mode = body.mode === "fridge" ? "fridge" : "classic";
@@ -1150,6 +1151,19 @@ class GenerateRecipeHandler {
     if (!hasMain && !hasDish && !(mode === "fridge" && hasFridge)) {
       throw new Error("Indica al menos un ingrediente, un plato deseado, o ingredientes de la nevera.");
     }
+  }
+
+  private sanitizeRequest(body: RecipeRequestBody): RecipeRequestBody {
+    return {
+      mainIngredient: sanitizeText(body.mainIngredient, 140),
+      desiredDish: sanitizeText(body.desiredDish, 160),
+      servings: sanitizePositiveInteger(body.servings, 2, 1, 20),
+      availableTools: sanitizeTextArray(body.availableTools, 20, 80),
+      dietaryRestrictions: sanitizeTextArray(body.dietaryRestrictions, 20, 80),
+      availableIngredients: sanitizeTextArray(body.availableIngredients, 80, 80),
+      mode: body.mode === "fridge" ? "fridge" : "classic",
+      aiProvider: body.aiProvider === "ai_gateway" ? "ai_gateway" : "auto",
+    };
   }
 
   private statusFor(error: unknown): number {

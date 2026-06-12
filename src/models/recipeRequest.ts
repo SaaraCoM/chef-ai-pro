@@ -1,12 +1,38 @@
 import { z } from "zod";
 
+function cleanText(value: unknown, maxLength = 160): string {
+  if (typeof value !== "string") return "";
+  return value
+    .normalize("NFKC")
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maxLength);
+}
+
+function cleanArray(value: unknown, maxItems: number, maxLength = 80): string[] {
+  if (!Array.isArray(value)) return [];
+  const result: string[] = [];
+  const seen = new Set<string>();
+  for (const item of value) {
+    const clean = cleanText(item, maxLength);
+    const key = clean.toLowerCase();
+    if (!clean || seen.has(key)) continue;
+    seen.add(key);
+    result.push(clean);
+    if (result.length >= maxItems) break;
+  }
+  return result;
+}
+
 export const recipeRequestSchema = z.object({
-  mainIngredient: z.string().default(""),
-  desiredDish: z.string().default(""),
+  mainIngredient: z.preprocess((value) => cleanText(value, 140), z.string()).default(""),
+  desiredDish: z.preprocess((value) => cleanText(value, 160), z.string()).default(""),
   servings: z.number().int().min(1).max(20).default(2),
-  availableTools: z.array(z.string()).default([]),
-  dietaryRestrictions: z.array(z.string()).default([]),
-  availableIngredients: z.array(z.string()).default([]),
+  availableTools: z.preprocess((value) => cleanArray(value, 20), z.array(z.string())).default([]),
+  dietaryRestrictions: z.preprocess((value) => cleanArray(value, 20), z.array(z.string())).default([]),
+  availableIngredients: z.preprocess((value) => cleanArray(value, 80), z.array(z.string())).default([]),
   mode: z.enum(["classic", "fridge"]).default("classic"),
 });
 

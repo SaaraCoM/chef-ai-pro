@@ -1,5 +1,6 @@
 import { corsHeaders } from "../_shared/cors.ts";
 import { rateLimitResponse } from "../_shared/rateLimit.ts";
+import { sanitizeCoupon } from "../_shared/inputSanitizer.ts";
 
 function getSupabaseAuthKey(): string {
   return Deno.env.get("SUPABASE_ANON_KEY")
@@ -35,7 +36,7 @@ Deno.serve(async (req) => {
     }
 
     const body = await req.json().catch(() => ({}));
-    const code = typeof body?.code === "string" ? body.code.trim().toUpperCase() : "";
+    const code = sanitizeCoupon(body?.code);
     if (!code || code.length > 64) {
       return new Response(JSON.stringify({ error: "Código inválido" }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },

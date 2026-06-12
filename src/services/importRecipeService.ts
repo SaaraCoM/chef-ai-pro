@@ -72,12 +72,16 @@ function normalizeTool(value: unknown) {
 
 function normalizeStep(value: unknown) {
   if (typeof value === "string") {
-    return { text: value.trim(), timeMinutes: 0, visualCue: "", timerSeconds: 0, stepIngredients: [] };
+    const instruction = value.trim();
+    return { title: "", instruction, text: instruction, timeMinutes: 0, visualCue: "", timerSeconds: 0, stepIngredients: [] };
   }
 
   const row = asRecord(value);
+  const instruction = asString(row.instruction) || asString(row.text) || asString(row.action);
   return {
-    text: asString(row.text) || asString(row.instruction) || asString(row.action),
+    title: asString(row.title),
+    instruction,
+    text: asString(row.text) || instruction,
     timeMinutes: asNumber(row.timeMinutes, asNumber(row.minutes, 0)),
     visualCue: asString(row.visualCue),
     timerSeconds: asNumber(row.timerSeconds, 0),

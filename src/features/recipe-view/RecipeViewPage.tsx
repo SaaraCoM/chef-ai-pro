@@ -16,6 +16,7 @@ import { RecipeDetails } from "./RecipeDetails";
 import { ServingAdjuster } from "./ServingAdjuster";
 import { IngredientEditor } from "./IngredientEditor";
 import { ToolEditor } from "./ToolEditor";
+import { NutritionAnalysis } from "./NutritionAnalysis";
 import { PdfExportButton } from "@/features/pdf-export/PdfExportButton";
 import { PremiumModal } from "@/features/freemium/PremiumModal";
 import { useUsageLimits, useInvalidateUsage } from "@/features/freemium/useUsageLimits";
@@ -182,7 +183,7 @@ export default function RecipeViewPage() {
           image: recipe.imageUrl ? [recipe.imageUrl] : undefined,
           recipeYield: `${recipe.servings} raciones`,
           recipeIngredient: recipe.ingredients.map((i) => `${i.quantity ?? ""} ${i.unit ?? ""} ${i.name}`.trim()),
-          recipeInstructions: recipe.steps.map((s, i) => ({ "@type": "HowToStep", position: i + 1, text: s.text })),
+          recipeInstructions: recipe.steps.map((s, i) => ({ "@type": "HowToStep", position: i + 1, name: s.title, text: s.instruction || s.text })),
         }}
       />
       <header className="surface-panel flex flex-col gap-5 rounded-[2rem] p-5 sm:flex-row sm:items-end sm:justify-between sm:p-6">
@@ -232,6 +233,12 @@ export default function RecipeViewPage() {
 
       <SectionCard><RecipeDetails /></SectionCard>
 
+      {recipe.nutritionAnalysis ? (
+        <SectionCard title="Analisis nutricional" icon={<Sparkles className="h-5 w-5" />}>
+          <NutritionAnalysis />
+        </SectionCard>
+      ) : null}
+
       {/* Big prominent Cook button */}
       <div className="flex justify-center">
         <PremiumButton
@@ -269,7 +276,8 @@ export default function RecipeViewPage() {
             <li key={i} className="flex gap-4 rounded-2xl border border-border bg-background p-4">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl gradient-primary text-sm font-extrabold text-primary-foreground shadow-elegant">{i + 1}</span>
               <div className="flex-1">
-                <p className="leading-7">{s.text}</p>
+                {s.title ? <h4 className="mb-1 font-semibold">{s.title}</h4> : null}
+                <p className="leading-7">{s.instruction || s.text}</p>
                 {s.visualCue && <p className="mt-1 text-sm text-muted-foreground">👁 {s.visualCue}</p>}
                 {s.timerSeconds > 0 && <p className="mt-1 text-sm text-primary">⏱ {Math.round(s.timerSeconds / 60)} min</p>}
               </div>

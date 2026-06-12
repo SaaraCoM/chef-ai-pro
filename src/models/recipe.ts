@@ -15,6 +15,32 @@ export const recipeKeyPointsSchema = z.object({
   howToKnowItIsDone: z.array(z.string()).default([]),
 });
 
+export const nutritionValuesSchema = z.object({
+  kcal: z.number().nonnegative().default(0),
+  proteinGrams: z.number().nonnegative().default(0),
+  carbsGrams: z.number().nonnegative().default(0),
+  fatGrams: z.number().nonnegative().default(0),
+  fiberGrams: z.number().nonnegative().default(0),
+  sugarGrams: z.number().nonnegative().default(0),
+  sodiumMilligrams: z.number().nonnegative().default(0),
+});
+
+export const nutritionStepInsightSchema = z.object({
+  title: z.string().default(""),
+  instruction: z.string().default(""),
+});
+
+export const nutritionAnalysisSchema = z.object({
+  perServing: nutritionValuesSchema,
+  total: nutritionValuesSchema,
+  healthScore: z.number().min(0).max(100).default(0),
+  macroBalance: z.string().default(""),
+  highlights: z.array(z.string()).default([]),
+  cautions: z.array(z.string()).default([]),
+  stepInsights: z.array(nutritionStepInsightSchema).default([]),
+  disclaimer: z.string().default("Valores estimados por IA; pueden variar segun marcas, cantidades exactas y metodos de coccion."),
+});
+
 export const recipeSchema = z.object({
   id: z.string().optional(),
   title: z.string().min(1),
@@ -27,6 +53,7 @@ export const recipeSchema = z.object({
   tools: z.array(kitchenToolSchema).default([]),
   steps: z.array(recipeStepSchema).default([]),
   keyPoints: recipeKeyPointsSchema,
+  nutritionAnalysis: nutritionAnalysisSchema.optional(),
   variations: z.array(z.string()).default([]),
   imageUrl: z.string().optional(),
   description: z.string().optional(),
@@ -41,4 +68,6 @@ export const recipeSchema = z.object({
 
 export type RecipeSummary = z.infer<typeof recipeSummarySchema>;
 export type RecipeKeyPoints = z.infer<typeof recipeKeyPointsSchema>;
+export type NutritionValues = z.infer<typeof nutritionValuesSchema>;
+export type NutritionAnalysis = z.infer<typeof nutritionAnalysisSchema>;
 export type Recipe = z.infer<typeof recipeSchema>;

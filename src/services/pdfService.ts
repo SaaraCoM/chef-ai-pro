@@ -67,7 +67,7 @@ export const pdfService = {
     doc.setFontSize(12);
     doc.setTextColor(120, 100, 90);
     doc.text(
-      `${recipe.summary.difficulty}  •  ${recipe.summary.estimatedTimeMinutes} min  •  ${recipe.servings} raciones  •  ${recipe.kcal} kcal`,
+      `${recipe.summary.difficulty}  •  ${recipe.summary.estimatedTimeMinutes} min  •  ${recipe.servings} raciones  •  ${recipe.nutritionAnalysis?.perServing.kcal ?? recipe.kcal} kcal`,
       MARGIN,
       y
     );
@@ -100,10 +100,10 @@ export const pdfService = {
     recipe.steps.forEach((s, i) => {
       y = ensureSpace(doc, y, 40);
       doc.setFont("helvetica", "bold");
-      doc.text(`Paso ${i + 1}`, MARGIN, y);
+      doc.text(`${i + 1}. ${s.title || "Paso"}`, MARGIN, y);
       doc.setFont("helvetica", "normal");
       y += LINE;
-      y = writeLines(doc, s.text, y, contentWidth);
+      y = writeLines(doc, s.instruction || s.text, y, contentWidth);
       if (s.visualCue) {
         doc.setTextColor(120, 100, 90);
         y = writeLines(doc, `Señal visual: ${s.visualCue}`, y, contentWidth, 14);
@@ -135,6 +135,36 @@ export const pdfService = {
         arr.forEach((it) => (y = writeLines(doc, `• ${it}`, y, contentWidth)));
         y += 6;
       });
+    }
+
+    if (advanced && recipe.nutritionAnalysis) {
+      const nutrition = recipe.nutritionAnalysis;
+      const perServing = nutrition.perServing;
+      y = ensureSpace(doc, y, 100);
+      y = addHeading(doc, "Analisis nutricional", y, 18);
+      y = writeLines(
+        doc,
+        `Por racion: ${perServing.kcal} kcal, ${perServing.proteinGrams} g proteina, ${perServing.carbsGrams} g hidratos, ${perServing.fatGrams} g grasa, ${perServing.fiberGrams} g fibra, ${perServing.sugarGrams} g azucar y ${perServing.sodiumMilligrams} mg sodio.`,
+        y,
+        contentWidth,
+      );
+      if (nutrition.macroBalance) y = writeLines(doc, nutrition.macroBalance, y + 4, contentWidth, 14);
+      if (nutrition.highlights.length) {
+        doc.setFont("helvetica", "bold");
+        y = ensureSpace(doc, y + 6);
+        doc.text("Puntos positivos", MARGIN, y);
+        doc.setFont("helvetica", "normal");
+        y += LINE;
+        nutrition.highlights.forEach((item) => (y = writeLines(doc, `• ${item}`, y, contentWidth, 14)));
+      }
+      if (nutrition.cautions.length) {
+        doc.setFont("helvetica", "bold");
+        y = ensureSpace(doc, y + 6);
+        doc.text("A tener en cuenta", MARGIN, y);
+        doc.setFont("helvetica", "normal");
+        y += LINE;
+        nutrition.cautions.forEach((item) => (y = writeLines(doc, `• ${item}`, y, contentWidth, 14)));
+      }
     }
 
     if (advanced && recipe.variations?.length) {

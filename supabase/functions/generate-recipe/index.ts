@@ -36,6 +36,7 @@ class RecipeResponseSchema {
         "tools",
         "steps",
         "keyPoints",
+        "nutritionAnalysis",
         "variations",
         "imageUrl",
       ],
@@ -87,8 +88,10 @@ class RecipeResponseSchema {
           maxItems: 12,
           items: {
             type: "OBJECT",
-            required: ["text", "timeMinutes", "visualCue", "timerSeconds", "stepIngredients"],
+            required: ["title", "instruction", "text", "timeMinutes", "visualCue", "timerSeconds", "stepIngredients"],
             properties: {
+              title: this.stringSchema(),
+              instruction: this.stringSchema(),
               text: this.stringSchema(),
               timeMinutes: this.numberSchema(),
               visualCue: this.stringSchema(),
@@ -106,6 +109,31 @@ class RecipeResponseSchema {
             howToKnowItIsDone: this.stringArraySchema(3),
           },
         },
+        nutritionAnalysis: {
+          type: "OBJECT",
+          required: ["perServing", "total", "healthScore", "macroBalance", "highlights", "cautions", "stepInsights", "disclaimer"],
+          properties: {
+            perServing: this.nutritionValuesSchema(),
+            total: this.nutritionValuesSchema(),
+            healthScore: this.numberSchema(),
+            macroBalance: this.stringSchema(),
+            highlights: this.stringArraySchema(4),
+            cautions: this.stringArraySchema(4),
+            stepInsights: {
+              type: "ARRAY",
+              maxItems: 12,
+              items: {
+                type: "OBJECT",
+                required: ["title", "instruction"],
+                properties: {
+                  title: this.stringSchema(),
+                  instruction: this.stringSchema(),
+                },
+              },
+            },
+            disclaimer: this.stringSchema(),
+          },
+        },
         variations: this.stringArraySchema(3),
         imageUrl: this.stringSchema(),
       },
@@ -118,6 +146,22 @@ class RecipeResponseSchema {
 
   private numberSchema(): JsonRecord {
     return { type: "NUMBER" };
+  }
+
+  private nutritionValuesSchema(): JsonRecord {
+    return {
+      type: "OBJECT",
+      required: ["kcal", "proteinGrams", "carbsGrams", "fatGrams", "fiberGrams", "sugarGrams", "sodiumMilligrams"],
+      properties: {
+        kcal: this.numberSchema(),
+        proteinGrams: this.numberSchema(),
+        carbsGrams: this.numberSchema(),
+        fatGrams: this.numberSchema(),
+        fiberGrams: this.numberSchema(),
+        sugarGrams: this.numberSchema(),
+        sodiumMilligrams: this.numberSchema(),
+      },
+    };
   }
 
   private stringArraySchema(maxItems: number): JsonRecord {
@@ -273,11 +317,13 @@ class RecipeRequestValidator {
 }
 
 class PromptBuilder {
-  private readonly systemPrompt = `Devuelve exclusivamente JSON valido. No uses Markdown. No incluyas explicaciones. No incluyas texto antes ni despues. Devuelve siempre el mismo JSON exacto: mismas claves, mismos tipos, sin campos extra y sin omitir campos. La respuesta debe cumplir exactamente esta estructura: assumptions array, baseServings number, id uuid string, imageUrl string, ingredients array con baseQuantity number, name string, quantity number, substitutions array y unit string, kcal number, keyPoints con commonMistakes array, criticalTechniques array y howToKnowItIsDone array, servings number, steps array con stepIngredients array, text string, timeMinutes number, timerSeconds number y visualCue string, summary con difficulty string, estimatedTimeMinutes number y whatItIs string, title string, tools array con alternative string y name string, variations array. Todos los campos son obligatorios. Numeros como numeros, no strings. Arrays aunque solo haya un elemento.
+  private readonly systemPrompt = `Devuelve exclusivamente JSON valido. No uses Markdown. No incluyas explicaciones. No incluyas texto antes ni despues. Devuelve siempre el mismo JSON exacto: mismas claves, mismos tipos, sin campos extra y sin omitir campos. La respuesta debe cumplir exactamente esta estructura: assumptions array, baseServings number, id uuid string, imageUrl string, ingredients array con baseQuantity number, name string, quantity number, substitutions array y unit string, kcal number, keyPoints con commonMistakes array, criticalTechniques array y howToKnowItIsDone array, nutritionAnalysis con perServing, total, healthScore, macroBalance, highlights, cautions, stepInsights y disclaimer, servings number, steps array con title string, instruction string, stepIngredients array, text string, timeMinutes number, timerSeconds number y visualCue string, summary con difficulty string, estimatedTimeMinutes number y whatItIs string, title string, tools array con alternative string y name string, variations array. Todos los campos son obligatorios. Numeros como numeros, no strings. Arrays aunque solo haya un elemento.
 
-Actua como un chef docente para personas que no saben cocinar. Cada step.text debe ser autonomo, claro y accionable: empieza con un verbo, indica exactamente que hacer, con que ingrediente o utensilio, durante cuanto tiempo, a que intensidad si aplica, como remover/cortar/mezclar y que debe ver u oler la persona. Divide la receta en pasos pequenos; no agrupes varias tecnicas importantes en un unico paso. No asumas conocimientos previos: explica terminos como sofreir, pochar, reducir, dorar, al dente o sellar dentro del texto del paso. Evita frases vagas como "cocina hasta que este listo" si no das una senal comprobable.
+Actua como un chef docente para personas que no saben cocinar y como un agente nutricional prudente. Cada paso debe tener title corto e instruction detallada; text debe repetir la instruction para compatibilidad. La instruction debe empezar con un verbo, indicar exactamente que hacer, con que ingrediente o utensilio, durante cuanto tiempo, a que intensidad si aplica, como remover/cortar/mezclar y que debe ver u oler la persona. Divide la receta en pasos pequenos; no agrupes varias tecnicas importantes en un unico paso. No asumas conocimientos previos: explica terminos como sofreir, pochar, reducir, dorar, al dente o sellar dentro de la instruction. Evita frases vagas como "cocina hasta que este listo" si no das una senal comprobable.
 
-Para cualquier paso que requiera esperar o contar una duracion, rellena timeMinutes y timerSeconds: reposos, horneados, cocciones, hervidos, frituras, sofritos, marinados, refrigerados, enfriados, fermentaciones, infusionados, reducciones, precalentados y preparaciones con tiempo de corte o mezcla relevante. Si el texto dice un rango como 10-12 min, usa el valor alto para timerSeconds. Si no hace falta temporizador, usa 0. visualCue debe decir la senal concreta de exito de ese paso. stepIngredients debe listar solo los ingredientes usados en ese paso.`;
+Para cualquier paso que requiera esperar o contar una duracion, rellena timeMinutes y timerSeconds: reposos, horneados, cocciones, hervidos, frituras, sofritos, marinados, refrigerados, enfriados, fermentaciones, infusionados, reducciones, precalentados y preparaciones con tiempo de corte o mezcla relevante. Si el texto dice un rango como 10-12 min, usa el valor alto para timerSeconds. Si no hace falta temporizador, usa 0. visualCue debe decir la senal concreta de exito de ese paso. stepIngredients debe listar solo los ingredientes usados en ese paso.
+
+Calcula nutritionAnalysis con estimaciones coherentes por racion y totales usando ingredientes, cantidades, raciones y metodo de coccion. Incluye macros, fibra, azucar, sodio, puntuacion 0-100, balance de macronutrientes, puntos positivos, avisos y una nota nutricional por paso con title e instruction. No des consejos medicos ni prometas precision clinica.`;
 
   private readonly schemaHint = `JSON exacto:
 {
@@ -295,17 +341,29 @@ Para cualquier paso que requiera esperar o contar una duracion, rellena timeMinu
     { "name": "string", "alternative": "string" }
   ],
   "steps": [
-    { "text": "string", "timeMinutes": 0, "visualCue": "string", "timerSeconds": 0, "stepIngredients": ["string"] }
+    { "title": "string", "instruction": "string", "text": "string", "timeMinutes": 0, "visualCue": "string", "timerSeconds": 0, "stepIngredients": ["string"] }
   ],
   "keyPoints": {
     "criticalTechniques": ["string"],
     "commonMistakes": ["string"],
     "howToKnowItIsDone": ["string"]
   },
+  "nutritionAnalysis": {
+    "perServing": { "kcal": 0, "proteinGrams": 0, "carbsGrams": 0, "fatGrams": 0, "fiberGrams": 0, "sugarGrams": 0, "sodiumMilligrams": 0 },
+    "total": { "kcal": 0, "proteinGrams": 0, "carbsGrams": 0, "fatGrams": 0, "fiberGrams": 0, "sugarGrams": 0, "sodiumMilligrams": 0 },
+    "healthScore": 0,
+    "macroBalance": "string",
+    "highlights": ["string"],
+    "cautions": ["string"],
+    "stepInsights": [
+      { "title": "string", "instruction": "string" }
+    ],
+    "disclaimer": "string"
+  },
   "variations": ["string"],
   "imageUrl": ""
 }
-Maximo: 10 ingredientes, 12 pasos, 3 puntos por lista y 3 variaciones. imageUrl debe ser string; usa "" porque la foto de referencia se genera despues con el servicio de imagen. timeMinutes es la duracion del paso cuando haya espera, preparacion cronometrable o coccion; timerSeconds debe ser timeMinutes * 60 en esos casos. Cada text debe poder seguirlo alguien que nunca ha cocinado: accion, cantidad o ingrediente, utensilio, intensidad, tiempo y senal de exito cuando aplique.`;
+Maximo: 10 ingredientes, 12 pasos, 3 puntos por lista, 4 highlights, 4 cautions y 3 variaciones. imageUrl debe ser string; usa "" porque la foto de referencia se genera despues con el servicio de imagen. timeMinutes es la duracion del paso cuando haya espera, preparacion cronometrable o coccion; timerSeconds debe ser timeMinutes * 60 en esos casos. Cada paso debe tener title visible e instruction detallada para mostrar en la app; text debe ser igual a instruction. nutritionAnalysis debe ser una estimacion nutricional completa, coherente con las raciones y sin claims medicos.`;
 
   getSystemPrompt(): string {
     return this.systemPrompt;
@@ -475,6 +533,7 @@ class RecipeJsonValidator {
       tools: this.tools(source.tools),
       steps: this.steps(source.steps),
       keyPoints: this.keyPoints(source.keyPoints),
+      nutritionAnalysis: this.nutritionAnalysis(source.nutritionAnalysis, source.kcal, servings),
       variations: this.stringArray(source.variations, 3),
       imageUrl: this.stringValue(source.imageUrl),
     };
@@ -536,8 +595,11 @@ class RecipeJsonValidator {
     if (Array.isArray(value)) {
       for (const item of value) {
         if (!this.isObject(item)) continue;
+        const instruction = this.nonEmptyString(item.instruction, this.nonEmptyString(item.text, "Continua con la preparacion siguiendo las cantidades indicadas."));
         items.push({
-          text: this.nonEmptyString(item.text, "Continua con la preparacion siguiendo las cantidades indicadas."),
+          title: this.nonEmptyString(item.title, `Paso ${items.length + 1}`),
+          instruction,
+          text: this.nonEmptyString(item.text, instruction),
           timeMinutes: this.nonNegativeNumber(item.timeMinutes, 0),
           visualCue: this.stringValue(item.visualCue),
           timerSeconds: this.nonNegativeNumber(item.timerSeconds, 0),
@@ -549,6 +611,8 @@ class RecipeJsonValidator {
 
     if (items.length === 0) {
       items.push({
+        title: "Preparacion",
+        instruction: "Prepara la receta siguiendo las cantidades indicadas.",
         text: "Prepara la receta siguiendo las cantidades indicadas.",
         timeMinutes: 0,
         visualCue: "",
@@ -567,6 +631,53 @@ class RecipeJsonValidator {
       commonMistakes: this.stringArray(source.commonMistakes, 3),
       howToKnowItIsDone: this.stringArray(source.howToKnowItIsDone, 3),
     };
+  }
+
+  private nutritionAnalysis(value: unknown, kcal: unknown, servings: number): JsonRecord {
+    const source = this.isObject(value) ? value : {};
+    const perServing = this.nutritionValues(source.perServing, this.nonNegativeNumber(kcal, 0));
+    return {
+      perServing,
+      total: this.nutritionValues(source.total, this.nonNegativeNumber(perServing.kcal, 0) * servings),
+      healthScore: Math.min(100, this.nonNegativeNumber(source.healthScore, 0)),
+      macroBalance: this.stringValue(source.macroBalance),
+      highlights: this.stringArray(source.highlights, 4),
+      cautions: this.stringArray(source.cautions, 4),
+      stepInsights: this.nutritionStepInsights(source.stepInsights),
+      disclaimer: this.nonEmptyString(
+        source.disclaimer,
+        "Valores estimados por IA; pueden variar segun marcas, cantidades exactas y metodos de coccion.",
+      ),
+    };
+  }
+
+  private nutritionValues(value: unknown, fallbackKcal: number): JsonRecord {
+    const source = this.isObject(value) ? value : {};
+    return {
+      kcal: this.nonNegativeNumber(source.kcal, fallbackKcal),
+      proteinGrams: this.nonNegativeNumber(source.proteinGrams, 0),
+      carbsGrams: this.nonNegativeNumber(source.carbsGrams, 0),
+      fatGrams: this.nonNegativeNumber(source.fatGrams, 0),
+      fiberGrams: this.nonNegativeNumber(source.fiberGrams, 0),
+      sugarGrams: this.nonNegativeNumber(source.sugarGrams, 0),
+      sodiumMilligrams: this.nonNegativeNumber(source.sodiumMilligrams, 0),
+    };
+  }
+
+  private nutritionStepInsights(value: unknown): JsonRecord[] {
+    const items: JsonRecord[] = [];
+    if (!Array.isArray(value)) return items;
+
+    for (const item of value) {
+      if (!this.isObject(item)) continue;
+      items.push({
+        title: this.nonEmptyString(item.title, `Paso ${items.length + 1}`),
+        instruction: this.nonEmptyString(item.instruction, "Impacto nutricional estimado de este paso."),
+      });
+      if (items.length >= 12) break;
+    }
+
+    return items;
   }
 
   private stringArray(value: unknown, maxItems: number): string[] {
@@ -633,6 +744,10 @@ class RecipeJsonValidator {
     if (!Array.isArray(keyPoints.criticalTechniques)) keyPoints.criticalTechniques = [];
     if (!Array.isArray(keyPoints.howToKnowItIsDone)) keyPoints.howToKnowItIsDone = [];
 
+    if (!this.isObject(value.nutritionAnalysis)) {
+      value.nutritionAnalysis = this.nutritionAnalysis({}, value.kcal, value.servings as number);
+    }
+
     if (Array.isArray(value.ingredients)) {
       for (const item of value.ingredients) {
         if (!this.isObject(item)) continue;
@@ -648,6 +763,8 @@ class RecipeJsonValidator {
       for (const item of value.steps) {
         if (!this.isObject(item)) continue;
         if (!Array.isArray(item.stepIngredients)) item.stepIngredients = [];
+        if (typeof item.title !== "string") item.title = "";
+        if (typeof item.instruction !== "string") item.instruction = typeof item.text === "string" ? item.text : "";
         if (typeof item.text !== "string") item.text = "";
         if (typeof item.timeMinutes !== "number" || !Number.isFinite(item.timeMinutes)) item.timeMinutes = 0;
         if (typeof item.timerSeconds !== "number" || !Number.isFinite(item.timerSeconds)) item.timerSeconds = 0;
@@ -691,6 +808,8 @@ class RecipeJsonValidator {
       const item = value[index];
       if (!this.isObject(item)) this.fail(`steps[${index}] must be object`);
       this.assertStringArray(item.stepIngredients, `steps[${index}].stepIngredients`);
+      this.assertString(item.title, `steps[${index}].title`);
+      this.assertString(item.instruction, `steps[${index}].instruction`);
       this.assertString(item.text, `steps[${index}].text`);
       this.assertNumber(item.timeMinutes, `steps[${index}].timeMinutes`);
       this.assertNumber(item.timerSeconds, `steps[${index}].timerSeconds`);
@@ -743,6 +862,7 @@ class RecipeJsonValidator {
 class CacheKeyBuilder {
   normalize(body: RecipeRequestBody): JsonRecord {
     return {
+      schemaVersion: "nutrition-v1",
       mode: body.mode === "fridge" ? "fridge" : "classic",
       mainIngredient: this.norm(body.mainIngredient),
       desiredDish: this.norm(body.desiredDish),
@@ -860,7 +980,7 @@ class GeminiProvider {
         responseMimeType: "application/json",
         responseSchema: this.responseSchema.get(),
         temperature: strictJson ? 0.15 : 0.35,
-        maxOutputTokens: 6144,
+        maxOutputTokens: 8192,
       },
     };
   }

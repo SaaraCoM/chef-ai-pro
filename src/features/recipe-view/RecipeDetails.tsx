@@ -5,6 +5,7 @@ import { useRecipeStore } from "./recipeStore";
 export function RecipeDetails() {
   const recipe = useRecipeStore((s) => s.current);
   if (!recipe) return null;
+  const kcal = recipe.nutritionAnalysis?.perServing.kcal ?? recipe.kcal;
 
   return (
     <div className="space-y-4 text-center sm:text-left">
@@ -19,7 +20,7 @@ export function RecipeDetails() {
           <Clock className="h-3.5 w-3.5" /> {recipe.summary.estimatedTimeMinutes} min
         </Badge>
         <Badge variant="secondary" className="gap-1.5 px-3 py-1.5">
-          <Flame className="h-3.5 w-3.5" /> {recipe.kcal} kcal
+          <Flame className="h-3.5 w-3.5" /> {kcal} kcal
         </Badge>
       </div>
       {recipe.assumptions?.length ? (

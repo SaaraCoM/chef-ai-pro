@@ -32,6 +32,7 @@ class RecipeResponseSchema {
         "tools",
         "steps",
         "keyPoints",
+        "nutritionAnalysis",
         "variations",
         "imageUrl",
       ],
@@ -83,8 +84,10 @@ class RecipeResponseSchema {
           maxItems: 12,
           items: {
             type: "OBJECT",
-            required: ["text", "timeMinutes", "visualCue", "timerSeconds", "stepIngredients"],
+            required: ["title", "instruction", "text", "timeMinutes", "visualCue", "timerSeconds", "stepIngredients"],
             properties: {
+              title: this.stringSchema(),
+              instruction: this.stringSchema(),
               text: this.stringSchema(),
               timeMinutes: this.numberSchema(),
               visualCue: this.stringSchema(),
@@ -102,6 +105,31 @@ class RecipeResponseSchema {
             howToKnowItIsDone: this.stringArraySchema(3),
           },
         },
+        nutritionAnalysis: {
+          type: "OBJECT",
+          required: ["perServing", "total", "healthScore", "macroBalance", "highlights", "cautions", "stepInsights", "disclaimer"],
+          properties: {
+            perServing: this.nutritionValuesSchema(),
+            total: this.nutritionValuesSchema(),
+            healthScore: this.numberSchema(),
+            macroBalance: this.stringSchema(),
+            highlights: this.stringArraySchema(4),
+            cautions: this.stringArraySchema(4),
+            stepInsights: {
+              type: "ARRAY",
+              maxItems: 12,
+              items: {
+                type: "OBJECT",
+                required: ["title", "instruction"],
+                properties: {
+                  title: this.stringSchema(),
+                  instruction: this.stringSchema(),
+                },
+              },
+            },
+            disclaimer: this.stringSchema(),
+          },
+        },
         variations: this.stringArraySchema(3),
         imageUrl: this.stringSchema(),
       },
@@ -114,6 +142,22 @@ class RecipeResponseSchema {
 
   private numberSchema(): JsonRecord {
     return { type: "NUMBER" };
+  }
+
+  private nutritionValuesSchema(): JsonRecord {
+    return {
+      type: "OBJECT",
+      required: ["kcal", "proteinGrams", "carbsGrams", "fatGrams", "fiberGrams", "sugarGrams", "sodiumMilligrams"],
+      properties: {
+        kcal: this.numberSchema(),
+        proteinGrams: this.numberSchema(),
+        carbsGrams: this.numberSchema(),
+        fatGrams: this.numberSchema(),
+        fiberGrams: this.numberSchema(),
+        sugarGrams: this.numberSchema(),
+        sodiumMilligrams: this.numberSchema(),
+      },
+    };
   }
 
   private stringArraySchema(maxItems: number): JsonRecord {
@@ -240,6 +284,7 @@ class RecipeJsonCanonicalizer {
       tools: this.tools(source.tools),
       steps: this.steps(source.steps),
       keyPoints: this.keyPoints(source.keyPoints),
+      nutritionAnalysis: this.nutritionAnalysis(source.nutritionAnalysis, source.kcal, servings),
       variations: this.stringArray(source.variations, 3),
       imageUrl: this.stringValue(source.imageUrl),
     };
@@ -299,8 +344,11 @@ class RecipeJsonCanonicalizer {
     if (Array.isArray(value)) {
       for (const item of value) {
         if (!this.isRecord(item)) continue;
+        const instruction = this.nonEmptyString(item.instruction, this.nonEmptyString(item.text, "Continua con la preparacion siguiendo las cantidades indicadas."));
         const step: JsonRecord = {
-          text: this.nonEmptyString(item.text, "Continua con la preparacion siguiendo las cantidades indicadas."),
+          title: this.nonEmptyString(item.title, `Paso ${items.length + 1}`),
+          instruction,
+          text: this.nonEmptyString(item.text, instruction),
           timeMinutes: this.nonNegativeNumber(item.timeMinutes, 0),
           visualCue: this.stringValue(item.visualCue),
           timerSeconds: this.nonNegativeNumber(item.timerSeconds, 0),
@@ -313,6 +361,8 @@ class RecipeJsonCanonicalizer {
 
     if (items.length === 0) {
       items.push({
+        title: "Preparacion",
+        instruction: "Prepara la receta siguiendo las cantidades indicadas.",
         text: "Prepara la receta siguiendo las cantidades indicadas.",
         timeMinutes: 0,
         visualCue: "",
@@ -331,6 +381,53 @@ class RecipeJsonCanonicalizer {
       commonMistakes: this.stringArray(source.commonMistakes, 3),
       howToKnowItIsDone: this.stringArray(source.howToKnowItIsDone, 3),
     };
+  }
+
+  private nutritionAnalysis(value: unknown, kcal: unknown, servings: number): JsonRecord {
+    const source = this.isRecord(value) ? value : {};
+    const perServing = this.nutritionValues(source.perServing, this.nonNegativeNumber(kcal, 0));
+    return {
+      perServing,
+      total: this.nutritionValues(source.total, this.nonNegativeNumber(perServing.kcal, 0) * servings),
+      healthScore: Math.min(100, this.nonNegativeNumber(source.healthScore, 0)),
+      macroBalance: this.stringValue(source.macroBalance),
+      highlights: this.stringArray(source.highlights, 4),
+      cautions: this.stringArray(source.cautions, 4),
+      stepInsights: this.nutritionStepInsights(source.stepInsights),
+      disclaimer: this.nonEmptyString(
+        source.disclaimer,
+        "Valores estimados por IA; pueden variar segun marcas, cantidades exactas y metodos de coccion.",
+      ),
+    };
+  }
+
+  private nutritionValues(value: unknown, fallbackKcal: number): JsonRecord {
+    const source = this.isRecord(value) ? value : {};
+    return {
+      kcal: this.nonNegativeNumber(source.kcal, fallbackKcal),
+      proteinGrams: this.nonNegativeNumber(source.proteinGrams, 0),
+      carbsGrams: this.nonNegativeNumber(source.carbsGrams, 0),
+      fatGrams: this.nonNegativeNumber(source.fatGrams, 0),
+      fiberGrams: this.nonNegativeNumber(source.fiberGrams, 0),
+      sugarGrams: this.nonNegativeNumber(source.sugarGrams, 0),
+      sodiumMilligrams: this.nonNegativeNumber(source.sodiumMilligrams, 0),
+    };
+  }
+
+  private nutritionStepInsights(value: unknown): JsonRecord[] {
+    const items: JsonRecord[] = [];
+    if (!Array.isArray(value)) return items;
+
+    for (const item of value) {
+      if (!this.isRecord(item)) continue;
+      items.push({
+        title: this.nonEmptyString(item.title, `Paso ${items.length + 1}`),
+        instruction: this.nonEmptyString(item.instruction, "Impacto nutricional estimado de este paso."),
+      });
+      if (items.length >= 12) break;
+    }
+
+    return items;
   }
 
   private stringArray(value: unknown, maxItems: number): string[] {
@@ -383,7 +480,7 @@ class RecipeJsonCanonicalizer {
 }
 
 class RecipePromptBuilder {
-  private readonly systemPrompt = "Genera recetas reales, claras y cocinables. Respeta raciones, utensilios y restricciones. Devuelve siempre el mismo JSON exacto segun el esquema: mismas claves, mismos tipos, sin campos extra y sin Markdown. Actua como un chef docente para personas que no saben cocinar. Cada step.text debe ser autonomo, claro y accionable: empieza con un verbo, indica exactamente que hacer, con que ingrediente o utensilio, durante cuanto tiempo, a que intensidad si aplica, como remover/cortar/mezclar y que debe ver u oler la persona. Divide la receta en pasos pequenos; no agrupes varias tecnicas importantes en un unico paso. No asumas conocimientos previos: explica terminos como sofreir, pochar, reducir, dorar, al dente o sellar dentro del texto del paso. Para cualquier paso que requiera esperar o contar una duracion, rellena timeMinutes y timerSeconds: reposos, horneados, cocciones, hervidos, frituras, sofritos, marinados, refrigerados, enfriados, fermentaciones, infusionados, reducciones, precalentados y preparaciones con tiempo de corte o mezcla relevante. Si el texto dice un rango como 10-12 min, usa el valor alto para timerSeconds. Si no hace falta temporizador, usa 0. visualCue debe dar una senal concreta de exito y stepIngredients solo los ingredientes usados en ese paso.";
+  private readonly systemPrompt = "Genera recetas reales, claras y cocinables. Respeta raciones, utensilios y restricciones. Devuelve siempre el mismo JSON exacto segun el esquema: mismas claves, mismos tipos, sin campos extra y sin Markdown. Actua como un chef docente para personas que no saben cocinar y como un agente nutricional prudente. Cada paso debe tener title corto e instruction detallada; text debe repetir la instruction para compatibilidad. La instruction debe empezar con un verbo e indicar exactamente que hacer, con que ingrediente o utensilio, durante cuanto tiempo, a que intensidad si aplica, como remover/cortar/mezclar y que debe ver u oler la persona. Divide la receta en pasos pequenos; no agrupes varias tecnicas importantes en un unico paso. No asumas conocimientos previos: explica terminos como sofreir, pochar, reducir, dorar, al dente o sellar dentro de la instruction. Para cualquier paso que requiera esperar o contar una duracion, rellena timeMinutes y timerSeconds: reposos, horneados, cocciones, hervidos, frituras, sofritos, marinados, refrigerados, enfriados, fermentaciones, infusionados, reducciones, precalentados y preparaciones con tiempo de corte o mezcla relevante. Si el texto dice un rango como 10-12 min, usa el valor alto para timerSeconds. Si no hace falta temporizador, usa 0. visualCue debe dar una senal concreta de exito y stepIngredients solo los ingredientes usados en ese paso. Calcula nutritionAnalysis con estimaciones coherentes por racion y totales usando ingredientes, cantidades y raciones; incluye macros, fibra, azucar, sodio, puntuacion 0-100, balance, puntos positivos, avisos y una nota nutricional por paso con title e instruction. No des consejos medicos ni prometas precision clinica.";
 
   private readonly schemaHint = `JSON exacto:
 {
@@ -396,12 +493,22 @@ class RecipePromptBuilder {
   "baseServings": 0,
   "ingredients": [ { "name": "", "quantity": 0, "unit": "", "substitutions": [], "baseQuantity": 0 } ],
   "tools": [ { "name": "", "alternative": "" } ],
-  "steps": [ { "text": "", "timeMinutes": 0, "visualCue": "", "timerSeconds": 0, "stepIngredients": [] } ],
+  "steps": [ { "title": "", "instruction": "", "text": "", "timeMinutes": 0, "visualCue": "", "timerSeconds": 0, "stepIngredients": [] } ],
   "keyPoints": { "criticalTechniques": [], "commonMistakes": [], "howToKnowItIsDone": [] },
+  "nutritionAnalysis": {
+    "perServing": { "kcal": 0, "proteinGrams": 0, "carbsGrams": 0, "fatGrams": 0, "fiberGrams": 0, "sugarGrams": 0, "sodiumMilligrams": 0 },
+    "total": { "kcal": 0, "proteinGrams": 0, "carbsGrams": 0, "fatGrams": 0, "fiberGrams": 0, "sugarGrams": 0, "sodiumMilligrams": 0 },
+    "healthScore": 0,
+    "macroBalance": "",
+    "highlights": [],
+    "cautions": [],
+    "stepInsights": [ { "title": "", "instruction": "" } ],
+    "disclaimer": ""
+  },
   "variations": [],
   "imageUrl": ""
 }
-Maximo: 10 ingredientes, 12 pasos, 3 puntos por lista y 3 variaciones. imageUrl debe ser "" porque la foto se genera despues. Cada text debe poder seguirlo alguien que nunca ha cocinado: accion, cantidad o ingrediente, utensilio, intensidad, tiempo y senal de exito cuando aplique.`;
+Maximo: 10 ingredientes, 12 pasos, 3 puntos por lista, 4 highlights, 4 cautions y 3 variaciones. imageUrl debe ser "" porque la foto se genera despues. Cada paso debe tener title visible e instruction detallada para mostrar en la app; text debe ser igual a instruction. nutritionAnalysis debe ser una estimacion nutricional completa, coherente con las raciones y sin claims medicos.`;
 
   getSystemPrompt(): string {
     return this.systemPrompt;
@@ -618,7 +725,7 @@ class GeminiRecipeProvider {
         responseMimeType: "application/json",
         responseSchema: this.responseSchema.get(),
         temperature: strictJson ? 0.15 : 0.35,
-        maxOutputTokens: 6144,
+        maxOutputTokens: 8192,
       },
     };
   }
@@ -762,7 +869,7 @@ class AiGatewayRecipeProvider {
 
 FALLBACK AI GATEWAY: genera el mismo JSON exacto, completo y parseable. No uses Markdown, no expliques nada y no añadas campos fuera del esquema.`,
       temperature: 0.2,
-      maxOutputTokens: 6144,
+      maxOutputTokens: 8192,
       maxRetries: 1,
       timeout: 30000,
     });
@@ -841,6 +948,7 @@ FALLBACK AI GATEWAY: genera el mismo JSON exacto, completo y parseable. No uses 
 class CacheKeyBuilder {
   normalize(body: RecipeRequestBody): JsonRecord {
     return {
+      schemaVersion: "nutrition-v1",
       mode: body.mode === "fridge" ? "fridge" : "classic",
       mainIngredient: this.norm(body.mainIngredient),
       desiredDish: this.norm(body.desiredDish),

@@ -1,6 +1,8 @@
 import { z } from "zod";
 
 export const recipeStepSchema = z.object({
+  title: z.string().default(""),
+  instruction: z.string().default(""),
   text: z.string().min(1),
   timeMinutes: z.number().nonnegative().default(0),
   visualCue: z.string().default(""),

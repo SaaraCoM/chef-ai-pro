@@ -28,7 +28,16 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
       ...i,
       baseQuantity: i.baseQuantity ?? i.quantity,
     }));
-    set({ current: recipeTimingService.normalizeRecipe({ ...r, baseServings, ingredients }) });
+    const steps = r.steps.map((step, index) => {
+      const instruction = step.instruction || step.text;
+      return {
+        ...step,
+        title: step.title || `Paso ${index + 1}`,
+        instruction,
+        text: step.text || instruction,
+      };
+    });
+    set({ current: recipeTimingService.normalizeRecipe({ ...r, baseServings, ingredients, steps }) });
   },
   patch: (p) => set((s) => (s.current ? { current: { ...s.current, ...p } } : s)),
   setServings: (n) => {

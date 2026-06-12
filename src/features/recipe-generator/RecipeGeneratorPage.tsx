@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PageHeader } from "@/components/PageHeader";
+import { AIGenerationPanel } from "@/components/AIGenerationPanel";
 import { PremiumButton } from "@/components/PremiumButton";
 import { SectionCard } from "@/components/SectionCard";
 import { Seo } from "@/components/Seo";
@@ -283,22 +284,11 @@ export default function RecipeGeneratorPage() {
         </SectionCard>
 
         {generator.isPending && (
-          <SectionCard className="border-primary/30 bg-primary/5">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-              <div className="kitchen-loader-flame flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl gradient-primary text-primary-foreground shadow-elegant">
-                <Sparkles className="h-6 w-6" />
-              </div>
-              <div className="flex-1">
-                <p className="font-bold">Cocinando una propuesta personalizada</p>
-                <p className="text-sm leading-6 text-muted-foreground">
-                  Ajustando ingredientes, raciones, tecnicas y tiempos. Si Gemini esta ocupado, reintentamos automaticamente sin duplicar la solicitud.
-                </p>
-                <div className="mt-3 h-2 overflow-hidden rounded-full bg-primary/15">
-                  <div className="kitchen-progress-shimmer h-full w-2/3 rounded-full gradient-primary" />
-                </div>
-              </div>
-            </div>
-          </SectionCard>
+          <AIGenerationPanel
+            title="La IA esta componiendo tu receta"
+            description="Analizando ingredientes, raciones, tecnicas, tiempos y nutricion. Si Gemini esta ocupado, mantenemos la solicitud activa para evitar cortes prematuros."
+            steps={["Ingredientes", "Pasos", "Nutricion"]}
+          />
         )}
 
         <div className="flex justify-end">

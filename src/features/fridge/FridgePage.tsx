@@ -27,6 +27,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/PageHeader";
+import { AIGenerationPanel } from "@/components/AIGenerationPanel";
 import { PremiumButton } from "@/components/PremiumButton";
 import { SectionCard } from "@/components/SectionCard";
 import { Seo } from "@/components/Seo";
@@ -292,7 +293,15 @@ export default function FridgePage() {
           </div>
         </SectionCard>
 
-        {generator.isPending && (
+        {generator.isPending ? (
+          <AIGenerationPanel
+            title="Buscando la mejor combinacion"
+            description="La IA esta cruzando lo que tienes en la nevera con tecnicas, tiempos y equilibrio nutricional."
+            steps={["Nevera", "Receta", "Macros"]}
+          />
+        ) : null}
+
+        {false && generator.isPending && (
           <SectionCard className="border-primary/30 bg-primary/5">
             <div className="flex items-center gap-4">
               <Loader2 className="h-6 w-6 animate-spin text-primary" />

@@ -732,7 +732,7 @@ class GeminiRecipeProvider {
 
   private async requestProvider(url: string, payload: unknown): Promise<Response> {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 22000);
+    const timeout = setTimeout(() => controller.abort(), 52000);
 
     try {
       return await fetch(url, {

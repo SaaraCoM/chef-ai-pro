@@ -4,13 +4,13 @@ import { supabase } from "@/integrations/supabase/client";
 import { recipeSchema, type Recipe } from "@/models/recipe";
 import type { RecipeRequest } from "@/models/recipeRequest";
 
-const GENERATION_TIMEOUT_MS = 28000;
+const GENERATION_TIMEOUT_MS = 75000;
 
 async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
   let timeoutId: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_resolve, reject) => {
     timeoutId = setTimeout(() => {
-      reject(new AppError("La IA esta tardando demasiado. Prueba con una peticion mas concreta.", "ai/timeout"));
+      reject(new AppError("La IA esta tardando mas de lo normal. Intentalo de nuevo en unos segundos; no se ha guardado ninguna receta duplicada.", "ai/timeout"));
     }, timeoutMs);
   });
 

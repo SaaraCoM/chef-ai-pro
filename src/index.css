@@ -243,6 +243,94 @@
     animation: kitchen-shimmer 1.6s var(--ease-out) infinite;
   }
 
+  .ai-generation-panel {
+    @apply flex flex-col gap-5 rounded-3xl border border-primary/25 bg-card/90 p-5 backdrop-blur-xl sm:flex-row sm:items-center;
+    position: relative;
+    overflow: hidden;
+    box-shadow: var(--shadow-glass);
+  }
+
+  .ai-generation-panel::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(circle at 18% 18%, hsl(178 62% 48% / 0.16), transparent 28%),
+      radial-gradient(circle at 86% 12%, hsl(255 72% 62% / 0.12), transparent 30%),
+      linear-gradient(135deg, hsl(var(--primary) / 0.08), transparent 52%);
+  }
+
+  .ai-orb-stage {
+    position: relative;
+    display: grid;
+    width: 116px;
+    height: 116px;
+    flex: 0 0 auto;
+    place-items: center;
+    border-radius: 28px;
+    background: hsl(var(--background) / 0.86);
+    box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.7), 0 16px 36px hsl(24 35% 14% / 0.12);
+  }
+
+  .ai-orb-vector {
+    width: 112px;
+    height: 112px;
+    transform: translateZ(0);
+  }
+
+  .ai-orbit {
+    transform-origin: 110px 110px;
+    will-change: transform;
+  }
+
+  .ai-orbit-one {
+    animation: ai-orbit 4.8s linear infinite;
+  }
+
+  .ai-orbit-two {
+    animation: ai-orbit-reverse 3.4s linear infinite;
+  }
+
+  .ai-neural-line {
+    stroke-dasharray: 180;
+    stroke-dashoffset: 180;
+    animation: ai-line-draw 1.7s var(--ease-out) infinite;
+  }
+
+  .ai-neural-line-late {
+    animation-delay: 260ms;
+  }
+
+  .ai-node {
+    transform-origin: center;
+    animation: ai-node-pulse 1.7s var(--ease-in-out) infinite;
+  }
+
+  .ai-core-icon {
+    position: absolute;
+    display: grid;
+    width: 50px;
+    height: 50px;
+    place-items: center;
+    border-radius: 18px;
+    background: hsl(var(--card));
+    color: hsl(var(--primary));
+    box-shadow: 0 12px 28px hsl(24 35% 14% / 0.16);
+    animation: ai-core-breathe 1.9s var(--ease-in-out) infinite;
+  }
+
+  .ai-progress-bar {
+    width: 58%;
+    background: linear-gradient(90deg, hsl(var(--primary)), hsl(178 62% 48%), hsl(255 72% 62%));
+    animation: ai-progress-sweep 1.55s var(--ease-out) infinite;
+  }
+
+  .ai-work-step {
+    @apply rounded-full border border-border/70 bg-background/80 px-3 py-1.5 text-center text-xs font-bold text-muted-foreground;
+    animation: ai-step-in 360ms var(--ease-out) both;
+  }
+
   .stagger-in {
     animation: stagger-in 0.45s ease both;
   }
@@ -442,6 +530,76 @@
 @keyframes kitchen-shimmer {
   100% {
     transform: translateX(100%);
+  }
+}
+
+@keyframes ai-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ai-orbit-reverse {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+@keyframes ai-line-draw {
+  0% {
+    stroke-dashoffset: 180;
+    opacity: 0.35;
+  }
+  42% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -180;
+    opacity: 0.35;
+  }
+}
+
+@keyframes ai-node-pulse {
+  0%, 100% {
+    opacity: 0.62;
+    transform: scale(0.9);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes ai-core-breathe {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.04);
+  }
+}
+
+@keyframes ai-progress-sweep {
+  0% {
+    transform: translateX(-105%);
+  }
+  55% {
+    transform: translateX(52%);
+  }
+  100% {
+    transform: translateX(180%);
+  }
+}
+
+@keyframes ai-step-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }
 

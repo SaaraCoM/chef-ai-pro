@@ -1,0 +1,72 @@
+const DEFAULT_ALLOWED_ORIGINS = [
+  "http://localhost:5173",
+  "http://localhost:8080",
+  "https://notcookedai-c9gatbxz9-saaracoms-projects.vercel.app",
+  "https://notcookedai-nqddsyoav-saaracoms-projects.vercel.app",
+  "https://notcookedai.vercel.app",
+];
+
+function cleanOrigin(value: string): string {
+  return value.trim().replace(/\/$/, "");
+}
+
+function configuredOrigins(): string[] {
+  const values = [
+    process.env.CORS_ALLOWED_ORIGINS,
+    process.env.BACKEND_ALLOWED_ORIGINS,
+    process.env.APP_URL,
+    process.env.VITE_APP_URL,
+    process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "",
+  ];
+
+  const origins = new Set<string>();
+  for (const value of values) {
+    if (!value) continue;
+    for (const item of value.split(",")) {
+      const origin = cleanOrigin(item);
+      if (origin) origins.add(origin);
+    }
+  }
+
+  if (origins.size === 0) {
+    for (const origin of DEFAULT_ALLOWED_ORIGINS) origins.add(origin);
+  }
+
+  return Array.from(origins);
+}
+
+function requestOrigin(req: any): string {
+  const origin = req.headers?.origin ?? req.headers?.Origin ?? "";
+  return typeof origin === "string" ? cleanOrigin(origin) : "";
+}
+
+export function isAllowedOrigin(origin: string): boolean {
+  if (!origin) return true;
+  return configuredOrigins().includes(cleanOrigin(origin));
+}
+
+export function guardCors(req: any, res: any): boolean {
+  const origin = requestOrigin(req);
+  const allowed = isAllowedOrigin(origin);
+
+  res.setHeader("Vary", "Origin");
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "authorization, x-client-info, apikey, content-type, stripe-signature");
+  res.setHeader("Access-Control-Max-Age", "86400");
+
+  if (origin && allowed) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+  }
+
+  if (req.method === "OPTIONS") {
+    res.status(allowed ? 204 : 403).end();
+    return false;
+  }
+
+  if (!allowed) {
+    res.status(403).json({ error: "Origen no permitido." });
+    return false;
+  }
+
+  return true;
+}

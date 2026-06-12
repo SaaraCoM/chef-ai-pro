@@ -1,3 +1,4 @@
+import { guardCors } from "../server/cors.js";
 import { SubscriptionActivator } from "../server/subscriptionActivation.js";
 
 export type PayPalPlan = "monthly" | "yearly";
@@ -118,5 +119,6 @@ export async function findUserIdByPayPalSubscription(paypalSubscriptionId: strin
 }
 
 export default function handler(_req: any, res: any) {
+  if (!guardCors(_req, res)) return;
   res.status(404).json({ error: "Not found" });
 }

@@ -1,3 +1,4 @@
+import { guardCors } from "../server/cors.js";
 import { generateImage } from "ai";
 import { createClient } from "@supabase/supabase-js";
 import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "../server/supabaseEnv.js";
@@ -209,5 +210,6 @@ class GenerateRecipeImageHandler {
 const handler = new GenerateRecipeImageHandler();
 
 export default async function generateRecipeImage(req: any, res: any) {
+  if (!guardCors(req, res)) return;
   await handler.handle(req, res);
 }

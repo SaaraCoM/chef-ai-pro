@@ -1,3 +1,4 @@
+import { guardCors } from "../server/cors.js";
 const PRICE_BY_PLAN: Record<string, string | undefined> = {
   monthly: process.env.STRIPE_MONTHLY_PRICE_ID,
   yearly: process.env.STRIPE_YEARLY_PRICE_ID,
@@ -87,6 +88,7 @@ async function createCheckoutSession(params: URLSearchParams) {
 }
 
 export default async function handler(req: any, res: any) {
+  if (!guardCors(req, res)) return;
   if (req.method !== "POST") {
     res.status(405).json({ error: "Metodo no permitido" });
     return;

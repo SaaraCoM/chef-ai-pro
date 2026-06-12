@@ -1,3 +1,4 @@
+import { guardCors } from "../server/cors.js";
 import {
   PAYPAL_PLAN_ID_BY_PLAN,
   getBaseUrl,
@@ -9,6 +10,7 @@ import {
 } from "./paypal.js";
 
 export default async function handler(req: any, res: any) {
+  if (!guardCors(req, res)) return;
   if (req.method !== "POST") {
     res.status(405).json({ error: "Metodo no permitido" });
     return;

@@ -1,3 +1,4 @@
+import { guardCors } from "../server/cors.js";
 import crypto from "node:crypto";
 import { SubscriptionActivator } from "../server/subscriptionActivation.js";
 import { hasSupabaseAdminEnv } from "../server/supabaseEnv.js";
@@ -104,6 +105,7 @@ function calculateFallbackExpiry(plan: string | null): string {
 }
 
 export default async function handler(req: any, res: any) {
+  if (!guardCors(req, res)) return;
   if (req.method !== "POST") {
     res.status(405).send("Metodo no permitido");
     return;

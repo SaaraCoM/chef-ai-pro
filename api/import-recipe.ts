@@ -1,3 +1,4 @@
+import { guardCors } from "../server/cors.js";
 import { generateText } from "ai";
 
 const SYSTEM_PROMPT = "Convierte recetas externas en JSON valido para NotCooked. No inventes datos si faltan: usa valores razonables y marca cantidades ambiguas con quantity=0 y unit=\"\". Devuelve solo JSON.";
@@ -501,6 +502,7 @@ async function parseWithProviderFallback(sourceUrl: string, sourceText: string) 
 }
 
 export default async function handler(req: any, res: any) {
+  if (!guardCors(req, res)) return;
   if (req.method !== "POST") {
     res.status(405).json({ error: "Metodo no permitido" });
     return;

@@ -1,3 +1,4 @@
+import { guardCors } from "../server/cors.js";
 import { generateText } from "ai";
 import { createClient } from "@supabase/supabase-js";
 import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "../server/supabaseEnv.js";
@@ -366,5 +367,6 @@ class GenerateBatchCookingHandler {
 const handler = new GenerateBatchCookingHandler();
 
 export default async function generateBatchCooking(req: any, res: any) {
+  if (!guardCors(req, res)) return;
   await handler.handle(req, res);
 }

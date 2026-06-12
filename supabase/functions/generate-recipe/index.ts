@@ -12,6 +12,8 @@ interface RecipeRequestBody {
   desiredDish?: string;
   servings?: number;
   availableTools?: string[];
+  unavailableTools?: string[];
+  avoidedTools?: string[];
   dietaryRestrictions?: string[];
   availableIngredients?: string[];
   mode?: RecipeMode;
@@ -283,6 +285,8 @@ class RecipeRequestValidator {
       desiredDish: this.cleanText(body.desiredDish),
       servings: this.servings(body.servings),
       availableTools: this.cleanArray(body.availableTools, 20),
+      unavailableTools: this.cleanArray(body.unavailableTools, 20),
+      avoidedTools: this.cleanArray(body.avoidedTools, 20),
       dietaryRestrictions: this.cleanArray(body.dietaryRestrictions, 20),
       availableIngredients: this.cleanArray(body.availableIngredients, 80),
       mode,
@@ -369,9 +373,13 @@ Maximo: 10 ingredientes, 10 pasos, 3 puntos por lista, 3 highlights, 3 cautions,
     return `Ingrediente=${req.mainIngredient || "(libre)"}
 Plato=${req.desiredDish || "(libre)"}
 Raciones=${req.servings ?? 8}
-Utensilios=${(req.availableTools ?? []).join(", ") || "(no especificado)"}
+Utensilios disponibles y preferidos=${(req.availableTools ?? []).join(", ") || "(ninguno marcado como preferido)"}
+Utensilios que NO tiene el usuario y NO debes usar=${(req.unavailableTools ?? []).join(", ") || "(ninguno)"}
+Utensilios permitidos solo si son necesarios, pero evita priorizarlos=${(req.avoidedTools ?? []).join(", ") || "(ninguno)"}
 Restricciones=${(req.dietaryRestrictions ?? []).join(", ") || "(ninguna)"}
 ${fridgeLine}
+
+Regla de utensilios: no incluyas en tools ni en pasos ningun utensilio marcado como no disponible. Si una tecnica requiere uno de esos utensilios, adapta la receta o da una alternativa con utensilios disponibles/preferidos. Los utensilios de evitar solo pueden aparecer cuando no haya alternativa simple.
 
 ${this.schemaHint}`;
   }
@@ -859,6 +867,8 @@ class CacheKeyBuilder {
       desiredDish: this.norm(body.desiredDish),
       servings: Number(body.servings ?? 8) || 8,
       availableTools: this.arr(body.availableTools),
+      unavailableTools: this.arr(body.unavailableTools),
+      avoidedTools: this.arr(body.avoidedTools),
       dietaryRestrictions: this.arr(body.dietaryRestrictions),
       availableIngredients: this.arr(body.availableIngredients),
     };

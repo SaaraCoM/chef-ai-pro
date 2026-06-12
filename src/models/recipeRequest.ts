@@ -31,6 +31,8 @@ export const recipeRequestSchema = z.object({
   desiredDish: z.preprocess((value) => cleanText(value, 160), z.string()).default(""),
   servings: z.number().int().min(1).max(20).default(2),
   availableTools: z.preprocess((value) => cleanArray(value, 20), z.array(z.string())).default([]),
+  unavailableTools: z.preprocess((value) => cleanArray(value, 20), z.array(z.string())).default([]),
+  avoidedTools: z.preprocess((value) => cleanArray(value, 20), z.array(z.string())).default([]),
   dietaryRestrictions: z.preprocess((value) => cleanArray(value, 20), z.array(z.string())).default([]),
   availableIngredients: z.preprocess((value) => cleanArray(value, 80), z.array(z.string())).default([]),
   mode: z.enum(["classic", "fridge"]).default("classic"),

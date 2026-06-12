@@ -58,6 +58,8 @@ export default function RecipeGeneratorPage() {
       desiredDish: "",
       servings: 2,
       availableTools: [],
+      unavailableTools: [],
+      avoidedTools: [...COMMON_TOOLS],
       dietaryRestrictions: [],
       availableIngredients: [],
       mode: "classic",
@@ -68,10 +70,14 @@ export default function RecipeGeneratorPage() {
     if (!profile) return;
     const prefs = profile.preferences;
     const currentTools = form.getValues("availableTools") ?? [];
+    const currentUnavailableTools = form.getValues("unavailableTools") ?? [];
     const currentDiet = form.getValues("dietaryRestrictions") ?? [];
 
     if (currentTools.length === 0 && prefs.tools.length > 0) {
       form.setValue("availableTools", prefs.tools);
+      form.setValue("avoidedTools", COMMON_TOOLS.filter((tool) => !prefs.tools.includes(tool)));
+    } else if (currentTools.length === 0 && currentUnavailableTools.length === 0) {
+      form.setValue("avoidedTools", [...COMMON_TOOLS]);
     }
 
     if (currentDiet.length === 0) {
@@ -86,6 +92,30 @@ export default function RecipeGeneratorPage() {
   const toggleArray = (field: "availableTools" | "dietaryRestrictions", value: string) => {
     const current = form.getValues(field) ?? [];
     form.setValue(field, current.includes(value) ? current.filter((item) => item !== value) : [...current, value]);
+  };
+
+  const cycleToolState = (tool: string) => {
+    const availableTools = form.getValues("availableTools") ?? [];
+    const unavailableTools = form.getValues("unavailableTools") ?? [];
+    const avoidedTools = form.getValues("avoidedTools") ?? [];
+
+    if (availableTools.includes(tool)) {
+      form.setValue("availableTools", availableTools.filter((item) => item !== tool), { shouldDirty: true });
+      form.setValue("unavailableTools", [...unavailableTools.filter((item) => item !== tool), tool], { shouldDirty: true });
+      form.setValue("avoidedTools", avoidedTools.filter((item) => item !== tool), { shouldDirty: true });
+      return;
+    }
+
+    if (unavailableTools.includes(tool)) {
+      form.setValue("availableTools", availableTools.filter((item) => item !== tool), { shouldDirty: true });
+      form.setValue("unavailableTools", unavailableTools.filter((item) => item !== tool), { shouldDirty: true });
+      form.setValue("avoidedTools", [...avoidedTools.filter((item) => item !== tool), tool], { shouldDirty: true });
+      return;
+    }
+
+    form.setValue("availableTools", [...availableTools.filter((item) => item !== tool), tool], { shouldDirty: true });
+    form.setValue("unavailableTools", unavailableTools.filter((item) => item !== tool), { shouldDirty: true });
+    form.setValue("avoidedTools", avoidedTools.filter((item) => item !== tool), { shouldDirty: true });
   };
 
   const applyIdea = (idea: { ingredient: string; dish: string }) => {
@@ -224,24 +254,31 @@ export default function RecipeGeneratorPage() {
           </div>
         </SectionCard>
 
-        <SectionCard title="Utensilios disponibles" icon={<ChefHat className="h-5 w-5" />}>
+        <SectionCard title="Utensilios de cocina" icon={<ChefHat className="h-5 w-5" />}>
+          <div className="mb-4 flex flex-wrap gap-2 text-xs font-semibold text-muted-foreground">
+            <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-emerald-700">Verde: lo tengo y quiero usarlo</span>
+            <span className="rounded-full border border-red-200 bg-red-50 px-3 py-1 text-red-700">Rojo: no lo tengo</span>
+            <span className="rounded-full border border-border bg-muted px-3 py-1">Gris: se puede usar, pero mejor evitarlo</span>
+          </div>
           <Controller
             control={form.control}
             name="availableTools"
             render={({ field }) => (
               <div className="flex flex-wrap gap-2">
                 {COMMON_TOOLS.map((tool) => {
-                  const active = field.value.includes(tool);
+                  const available = field.value.includes(tool);
+                  const unavailable = (form.watch("unavailableTools") ?? []).includes(tool);
                   return (
                     <button
                       type="button"
                       key={tool}
-                      onClick={() => toggleArray("availableTools", tool)}
+                      onClick={() => cycleToolState(tool)}
+                      aria-pressed={available || unavailable}
                       className={cn(
                         "motion-chip rounded-full border px-4 py-2 text-sm font-semibold",
-                        active
-                          ? "border-primary bg-primary text-primary-foreground shadow-elegant"
-                          : "border-border bg-card hover:border-primary/50"
+                        available && "border-emerald-500 bg-emerald-500 text-white shadow-elegant hover:bg-emerald-600",
+                        unavailable && "border-red-500 bg-red-500 text-white shadow-elegant hover:bg-red-600",
+                        !available && !unavailable && "border-border bg-card text-muted-foreground hover:border-primary/50 hover:text-foreground"
                       )}
                     >
                       {tool}

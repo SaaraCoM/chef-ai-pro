@@ -13,6 +13,8 @@ interface RecipeRequestBody {
   desiredDish?: string;
   servings?: number;
   availableTools?: string[];
+  unavailableTools?: string[];
+  avoidedTools?: string[];
   dietaryRestrictions?: string[];
   availableIngredients?: string[];
   mode?: RecipeMode;
@@ -526,9 +528,13 @@ Maximo: 10 ingredientes, 10 pasos, 3 puntos por lista, 3 highlights, 3 cautions,
     return `Ingrediente=${this.text(req.mainIngredient) || "(libre)"}
 Plato=${this.text(req.desiredDish) || "(libre)"}
 Raciones=${this.servings(req.servings)}
-Utensilios=${this.joinValues(req.availableTools) || "(no especificado)"}
+Utensilios disponibles y preferidos=${this.joinValues(req.availableTools) || "(ninguno marcado como preferido)"}
+Utensilios que NO tiene el usuario y NO debes usar=${this.joinValues(req.unavailableTools) || "(ninguno)"}
+Utensilios permitidos solo si son necesarios, pero evita priorizarlos=${this.joinValues(req.avoidedTools) || "(ninguno)"}
 Restricciones=${this.joinValues(req.dietaryRestrictions) || "(ninguna)"}
 ${fridgeLine}
+
+Regla de utensilios: no incluyas en tools ni en pasos ningun utensilio marcado como no disponible. Si una tecnica requiere uno de esos utensilios, adapta la receta o da una alternativa con utensilios disponibles/preferidos. Los utensilios de evitar solo pueden aparecer cuando no haya alternativa simple.
 
 ${this.schemaHint}`;
   }
@@ -963,6 +969,8 @@ class CacheKeyBuilder {
       desiredDish: this.norm(body.desiredDish),
       servings: Number(body.servings ?? 2) || 2,
       availableTools: this.arr(body.availableTools),
+      unavailableTools: this.arr(body.unavailableTools),
+      avoidedTools: this.arr(body.avoidedTools),
       dietaryRestrictions: this.arr(body.dietaryRestrictions),
       availableIngredients: this.arr(body.availableIngredients),
     };
@@ -1159,6 +1167,8 @@ class GenerateRecipeHandler {
       desiredDish: sanitizeText(body.desiredDish, 160),
       servings: sanitizePositiveInteger(body.servings, 2, 1, 20),
       availableTools: sanitizeTextArray(body.availableTools, 20, 80),
+      unavailableTools: sanitizeTextArray(body.unavailableTools, 20, 80),
+      avoidedTools: sanitizeTextArray(body.avoidedTools, 20, 80),
       dietaryRestrictions: sanitizeTextArray(body.dietaryRestrictions, 20, 80),
       availableIngredients: sanitizeTextArray(body.availableIngredients, 80, 80),
       mode: body.mode === "fridge" ? "fridge" : "classic",

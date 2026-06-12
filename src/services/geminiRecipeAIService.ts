@@ -176,7 +176,15 @@ class GeminiRecipeAIService {
       recipe = await this.generateWithEdgeFunction(req, accessToken);
     } catch (error) {
       if (!this.shouldUseVercelFallback(error)) throw error;
-      recipe = await this.generateWithVercelApi(req, accessToken);
+      try {
+        recipe = await this.generateWithVercelApi(req, accessToken);
+      } catch (fallbackError) {
+        throw new AppError(
+          `No se pudo generar la receta. Supabase: ${this.errorText(error)} Vercel: ${this.errorText(fallbackError)}`,
+          "ai/generation-failed",
+          { edgeError: error, fallbackError },
+        );
+      }
     }
 
     return this.withoutPersistenceId(this.withValidImageUrl(recipe));
@@ -285,18 +293,38 @@ class GeminiRecipeAIService {
       GENERATION_TIMEOUT_MS,
     );
 
-    const data = await response.json().catch(() => null);
+    const rawBody = await response.text().catch(() => "");
+    const data = this.parseJsonBody(rawBody);
     if (data?.error) {
       throw new AppError(this.friendlyGenerationMessage(data.error, data), "ai/vercel-api", data);
     }
     if (!response.ok) {
-      throw new AppError("No se pudo generar la receta desde Vercel.", "ai/vercel-api", data);
+      throw new AppError(
+        this.friendlyGenerationMessage(
+          rawBody || `Vercel devolvio HTTP ${response.status}`,
+          { status: response.status, body: rawBody.slice(0, 500) },
+        ),
+        "ai/vercel-api",
+        { status: response.status, body: rawBody },
+      );
     }
     if (!data?.recipe) {
       throw new AppError("Respuesta vacia de la IA", "ai/empty");
     }
 
     return normalizeRecipe(data.recipe as Recipe, req);
+  }
+
+  private parseJsonBody(text: string): Record<string, unknown> | null {
+    if (!text.trim()) return null;
+    try {
+      const parsed = JSON.parse(text);
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+        ? parsed as Record<string, unknown>
+        : null;
+    } catch {
+      return null;
+    }
   }
 
   private shouldUseVercelFallback(error: unknown): boolean {
@@ -443,8 +471,19 @@ class GeminiRecipeAIService {
     if (text.includes("missing gemini_api_key") || text.includes("falta gemini_api_key")) {
       return "Falta GEMINI_API_KEY en el backend. Configurala en Supabase y Vercel si usas el fallback.";
     }
+    if (text.includes("<!doctype") || text.includes("<html")) {
+      return "La ruta /api/generate-recipe esta devolviendo HTML en vez de JSON. Revisa el despliegue de Vercel y sus rewrites.";
+    }
+    if (text.includes("vercel devolvio http")) {
+      return String(message);
+    }
     if (typeof message === "string" && message.trim()) return message.trim();
     return "No se pudo generar la receta.";
+  }
+
+  private errorText(error: unknown): string {
+    if (error instanceof AppError || error instanceof Error) return error.message;
+    return String(error);
   }
 
   private safeDetails(value: unknown): string {

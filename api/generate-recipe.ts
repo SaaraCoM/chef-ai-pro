@@ -480,7 +480,7 @@ class RecipeJsonCanonicalizer {
 }
 
 class RecipePromptBuilder {
-  private readonly systemPrompt = "Genera recetas reales, claras y cocinables. Respeta raciones, utensilios y restricciones. Devuelve siempre el mismo JSON exacto segun el esquema: mismas claves, mismos tipos, sin campos extra y sin Markdown. Actua como un chef docente para personas que no saben cocinar y como un agente nutricional prudente. Cada paso debe tener title corto e instruction detallada; text debe repetir la instruction para compatibilidad. La instruction debe empezar con un verbo e indicar exactamente que hacer, con que ingrediente o utensilio, durante cuanto tiempo, a que intensidad si aplica, como remover/cortar/mezclar y que debe ver u oler la persona. Divide la receta en pasos pequenos; no agrupes varias tecnicas importantes en un unico paso. No asumas conocimientos previos: explica terminos como sofreir, pochar, reducir, dorar, al dente o sellar dentro de la instruction. Para cualquier paso que requiera esperar o contar una duracion, rellena timeMinutes y timerSeconds: reposos, horneados, cocciones, hervidos, frituras, sofritos, marinados, refrigerados, enfriados, fermentaciones, infusionados, reducciones, precalentados y preparaciones con tiempo de corte o mezcla relevante. Si el texto dice un rango como 10-12 min, usa el valor alto para timerSeconds. Si no hace falta temporizador, usa 0. visualCue debe dar una senal concreta de exito y stepIngredients solo los ingredientes usados en ese paso. Calcula nutritionAnalysis con estimaciones coherentes por racion y totales usando ingredientes, cantidades y raciones; incluye macros, fibra, azucar, sodio, puntuacion 0-100, balance, puntos positivos, avisos y una nota nutricional por paso con title e instruction. No des consejos medicos ni prometas precision clinica.";
+  private readonly systemPrompt = "Genera recetas reales, claras y cocinables. Respeta raciones, utensilios y restricciones. Devuelve siempre JSON valido sin Markdown. Actua como chef docente para personas que no saben cocinar y como agente nutricional prudente. Cada paso debe tener title corto e instruction detallada; text debe repetir la instruction por compatibilidad. La instruction debe empezar con un verbo e indicar accion, ingrediente o utensilio, intensidad, tiempo y senal de exito. Divide la receta en pasos pequenos, pero evita respuestas largas innecesarias. Explica terminos tecnicos dentro de la instruction. Para pasos con espera o duracion, rellena timeMinutes y timerSeconds; si no hace falta temporizador, usa 0. visualCue debe ser una senal concreta y stepIngredients solo los ingredientes usados en ese paso. Calcula nutritionAnalysis con estimaciones coherentes por racion y totales: macros, fibra, azucar, sodio, puntuacion 0-100, balance, puntos positivos y avisos. stepInsights puede ser [] o contener maximo 3 notas muy utiles. No des consejos medicos ni prometas precision clinica.";
 
   private readonly schemaHint = `JSON exacto:
 {
@@ -508,7 +508,7 @@ class RecipePromptBuilder {
   "variations": [],
   "imageUrl": ""
 }
-Maximo: 10 ingredientes, 12 pasos, 3 puntos por lista, 4 highlights, 4 cautions y 3 variaciones. imageUrl debe ser "" porque la foto se genera despues. Cada paso debe tener title visible e instruction detallada para mostrar en la app; text debe ser igual a instruction. nutritionAnalysis debe ser una estimacion nutricional completa, coherente con las raciones y sin claims medicos.`;
+Maximo: 10 ingredientes, 10 pasos, 3 puntos por lista, 3 highlights, 3 cautions, 3 stepInsights y 3 variaciones. imageUrl debe ser "". Cada paso debe tener title visible e instruction detallada para mostrar en la app; text debe ser igual a instruction. nutritionAnalysis debe ser completo pero conciso.`;
 
   getSystemPrompt(): string {
     return this.systemPrompt;
@@ -858,21 +858,29 @@ class AiGatewayRecipeProvider {
   constructor(private readonly promptBuilder: RecipePromptBuilder) {}
 
   async generate(req: RecipeRequestBody): Promise<unknown> {
-    this.warnIfLocalGatewayEnvIsMissing();
-    const model = this.getModel();
-    const { text } = await generateText({
-      model,
-      system: this.promptBuilder.getSystemPrompt(),
-      prompt: `${this.promptBuilder.buildUserPrompt(req)}
+    try {
+      this.warnIfLocalGatewayEnvIsMissing();
+      const model = this.getModel();
+      const { text } = await generateText({
+        model,
+        system: this.promptBuilder.getSystemPrompt(),
+        prompt: `${this.promptBuilder.buildUserPrompt(req)}
 
 FALLBACK AI GATEWAY: genera el mismo JSON exacto, completo y parseable. No uses Markdown, no expliques nada y no añadas campos fuera del esquema.`,
-      temperature: 0.2,
-      maxOutputTokens: 8192,
-      maxRetries: 1,
-      timeout: 30000,
-    });
+        temperature: 0.2,
+        maxOutputTokens: 8192,
+        maxRetries: 0,
+        timeout: 55000,
+      });
 
-    return this.canonicalizer.normalize(this.parseRecipeJson(text), req);
+      return this.canonicalizer.normalize(this.parseRecipeJson(text), req);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (message.toLowerCase().includes("delay was aborted")) {
+        throw new Error("El fallback de IA ha tardado demasiado. Configura GEMINI_API_KEY en Vercel o despliega la Edge Function generate-recipe en Supabase.");
+      }
+      throw error;
+    }
   }
 
   private getModel(): string {
@@ -1108,6 +1116,7 @@ class GenerateRecipeHandler {
 
   private shouldUseAiGatewayFallback(error: unknown): boolean {
     const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+    if (message.includes("falta gemini_api_key") && !this.hasAiGatewayEnv()) return false;
     return message.includes("gemini")
       || message.includes("provider")
       || message.includes("proveedor")
@@ -1117,6 +1126,10 @@ class GenerateRecipeHandler {
       || message.includes("tardando demasiado")
       || message.includes("falta gemini_api_key")
       || message.includes("no se pudo contactar");
+  }
+
+  private hasAiGatewayEnv(): boolean {
+    return !!(process.env.VERCEL_OIDC_TOKEN || process.env.AI_GATEWAY_API_KEY);
   }
 
   private assertConfigured(): void {

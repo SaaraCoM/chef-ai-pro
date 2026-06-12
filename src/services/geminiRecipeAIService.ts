@@ -176,7 +176,7 @@ class GeminiRecipeAIService {
       recipe = await this.generateWithEdgeFunction(req, accessToken);
     } catch (error) {
       if (!this.shouldUseVercelFallback(error)) throw error;
-      recipe = await this.generateWithVercelApi(req, accessToken, true);
+      recipe = await this.generateWithVercelApi(req, accessToken);
     }
 
     return this.withoutPersistenceId(this.withValidImageUrl(recipe));

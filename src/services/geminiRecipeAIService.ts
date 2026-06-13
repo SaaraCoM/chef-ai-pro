@@ -182,6 +182,13 @@ class GeminiRecipeAIService {
       try {
         recipe = await this.generateWithVercelApi(req, accessToken);
       } catch (fallbackError) {
+        if (this.isVercelCorsFailure(fallbackError)) {
+          throw new AppError(
+            "La Edge Function generate-recipe de Supabase no esta desplegada o esta desactualizada, y el fallback de Vercel esta bloqueando este dominio por CORS. Despliega generate-recipe en Supabase y configura CORS_ALLOWED_ORIGINS o APP_URL en Vercel con el dominio exacto de la app.",
+            "ai/cors-and-edge",
+            { edgeError: error, fallbackError },
+          );
+        }
         throw new AppError(
           `No se pudo generar la receta. Supabase: ${this.errorText(error)} Vercel: ${this.errorText(fallbackError)}`,
           "ai/generation-failed",
@@ -350,6 +357,11 @@ class GeminiRecipeAIService {
       || code === "ai/model-json"
       || message.includes("failed to send a request to the edge function")
       || message.includes("function not found");
+  }
+
+  private isVercelCorsFailure(error: unknown): boolean {
+    const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+    return message.includes("origen no permitido") || message.includes("origin not allowed");
   }
 
   private toGenerationError(error: unknown, body?: unknown, status?: number): AppError {

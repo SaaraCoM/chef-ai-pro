@@ -6,6 +6,11 @@ const DEFAULT_ALLOWED_ORIGINS = [
   "https://notcookedai.vercel.app",
 ];
 
+const DEFAULT_ALLOWED_ORIGIN_PATTERNS = [
+  /^https:\/\/notcookedai-[a-z0-9-]+-saaracoms-projects\.vercel\.app$/i,
+  /^https:\/\/notcookedai-[a-z0-9-]+\.vercel\.app$/i,
+];
+
 function cleanOrigin(value: string): string {
   return value.trim().replace(/\/$/, "");
 }
@@ -42,7 +47,9 @@ function requestOrigin(req: any): string {
 
 export function isAllowedOrigin(origin: string): boolean {
   if (!origin) return true;
-  return configuredOrigins().includes(cleanOrigin(origin));
+  const clean = cleanOrigin(origin);
+  return configuredOrigins().includes(clean)
+    || DEFAULT_ALLOWED_ORIGIN_PATTERNS.some((pattern) => pattern.test(clean));
 }
 
 export function guardCors(req: any, res: any): boolean {
@@ -64,7 +71,11 @@ export function guardCors(req: any, res: any): boolean {
   }
 
   if (!allowed) {
-    res.status(403).json({ error: "Origen no permitido." });
+    res.status(403).json({
+      error: "Origen no permitido.",
+      origin,
+      details: "Configura CORS_ALLOWED_ORIGINS o APP_URL en Vercel con este origen exacto.",
+    });
     return false;
   }
 

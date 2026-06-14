@@ -9,7 +9,7 @@ function getSupabaseAuthKey(): string {
     ?? "";
 }
 
-const SYSTEM_PROMPT = `Convierte recetas externas en JSON valido para NotCooked. No inventes datos si faltan: usa valores razonables y marca cantidades ambiguas con quantity=0 y unit="". Devuelve solo JSON.`;
+const SYSTEM_PROMPT = `Convierte recetas externas en JSON valido para NotCooked. No inventes datos si faltan: usa valores razonables y marca cantidades ambiguas con quantity=0 y unit="". Actua tambien como agente nutricional prudente: estima calorias, macros, fibra, azucar y sodio a partir de ingredientes, cantidades, raciones y metodo de coccion. Devuelve solo JSON.`;
 
 const SCHEMA = `{
   "title": "",
@@ -21,6 +21,17 @@ const SCHEMA = `{
   "cook_time": 0,
   "total_time": 0,
   "difficulty": "Facil",
+  "kcal": 0,
+  "nutritionAnalysis": {
+    "perServing": { "kcal": 0, "proteinGrams": 0, "carbsGrams": 0, "fatGrams": 0, "fiberGrams": 0, "sugarGrams": 0, "sodiumMilligrams": 0 },
+    "total": { "kcal": 0, "proteinGrams": 0, "carbsGrams": 0, "fatGrams": 0, "fiberGrams": 0, "sugarGrams": 0, "sodiumMilligrams": 0 },
+    "healthScore": 0,
+    "macroBalance": "",
+    "highlights": [],
+    "cautions": [],
+    "stepInsights": [{ "title": "", "instruction": "" }],
+    "disclaimer": "Valores estimados por IA; pueden variar segun marcas, cantidades exactas y metodos de coccion."
+  },
   "tags": [],
   "source_url": "",
   "image_url": ""
@@ -78,6 +89,57 @@ function readString(value: unknown): string {
   if (value && typeof value === "object" && "text" in value) return readString((value as { text?: unknown }).text);
   if (value && typeof value === "object" && "name" in value) return readString((value as { name?: unknown }).name);
   return "";
+}
+
+function readNumber(value: unknown, fallback = 0): number {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+}
+
+function nutritionValues(value: unknown, fallbackKcal: number) {
+  const source = asRecord(value);
+  return {
+    kcal: readNumber(source.kcal, fallbackKcal),
+    proteinGrams: readNumber(source.proteinGrams, 0),
+    carbsGrams: readNumber(source.carbsGrams, 0),
+    fatGrams: readNumber(source.fatGrams, 0),
+    fiberGrams: readNumber(source.fiberGrams, 0),
+    sugarGrams: readNumber(source.sugarGrams, 0),
+    sodiumMilligrams: readNumber(source.sodiumMilligrams, 0),
+  };
+}
+
+function nutritionStepInsights(value: unknown) {
+  return asArray(value)
+    .map((item, index) => {
+      const row = asRecord(item);
+      return {
+        title: readString(row.title) || `Paso ${index + 1}`,
+        instruction: readString(row.instruction),
+      };
+    })
+    .filter((item) => item.instruction)
+    .slice(0, 3);
+}
+
+function nutritionAnalysis(value: unknown, kcal: unknown, servings: number) {
+  const source = asRecord(value);
+  const perServing = nutritionValues(source.perServing, readNumber(kcal, 0));
+  const total = nutritionValues(source.total, perServing.kcal * servings);
+  return {
+    perServing,
+    total,
+    healthScore: Math.min(100, readNumber(source.healthScore, 0)),
+    macroBalance: readString(source.macroBalance),
+    highlights: asArray(source.highlights).map((item) => readString(item)).filter(Boolean).slice(0, 3),
+    cautions: asArray(source.cautions).map((item) => readString(item)).filter(Boolean).slice(0, 3),
+    stepInsights: nutritionStepInsights(source.stepInsights),
+    disclaimer: readString(source.disclaimer) || "Valores estimados por IA; pueden variar segun marcas, cantidades exactas y metodos de coccion.",
+  };
 }
 
 function findRecipeNode(value: unknown): Record<string, unknown> | null {
@@ -390,6 +452,8 @@ function parseModelJson(content: string): Record<string, unknown> {
 
 function toRecipe(parsed: Record<string, unknown>) {
   const total = Number(parsed.total_time ?? parsed.prep_time ?? parsed.cook_time ?? 0) || 0;
+  const servings = Number(parsed.servings ?? 2) || 2;
+  const kcal = readNumber(parsed.kcal, readNumber(asRecord(asRecord(parsed.nutritionAnalysis).perServing).kcal, 0));
   return {
     title: String(parsed.title || "Receta importada"),
     description: String(parsed.description || ""),
@@ -404,13 +468,14 @@ function toRecipe(parsed: Record<string, unknown>) {
       estimatedTimeMinutes: total,
     },
     assumptions: [],
-    kcal: 0,
-    servings: Number(parsed.servings ?? 2) || 2,
-    baseServings: Number(parsed.servings ?? 2) || 2,
+    kcal,
+    servings,
+    baseServings: servings,
     ingredients: Array.isArray(parsed.ingredients) ? parsed.ingredients : [],
     tools: [],
     steps: Array.isArray(parsed.steps) ? parsed.steps : [],
     keyPoints: { criticalTechniques: [], commonMistakes: [], howToKnowItIsDone: [] },
+    nutritionAnalysis: nutritionAnalysis(parsed.nutritionAnalysis, kcal, servings),
     variations: [],
   };
 }
@@ -490,12 +555,10 @@ Deno.serve(async (req) => {
             const html = response.text;
             const structuredRecipe = parseJsonLdRecipe(html, sourceUrl);
             if (structuredRecipe && Array.isArray(structuredRecipe.ingredients) && structuredRecipe.ingredients.length > 0) {
-              return new Response(JSON.stringify({ recipe: toRecipe(structuredRecipe) }), {
-                status: 200,
-                headers: { ...headers, "Content-Type": "application/json" },
-              });
+              sourceText = `${sourceText}\n\nReceta estructurada detectada en JSON-LD:\n${JSON.stringify(structuredRecipe)}`.trim();
+            } else {
+              sourceText = `${sourceText}\n\n${buildSourceTextFromHtml(html)}`.trim();
             }
-            sourceText = `${sourceText}\n\n${buildSourceTextFromHtml(html)}`.trim();
           } else {
             console.error("import url status", response.status, sourceUrl);
           }
@@ -527,7 +590,14 @@ Texto de receta:
 ${sourceText.slice(0, 18000) || "Foto de una receta. Extrae título, ingredientes, pasos, raciones y tiempos visibles. Si algo no se ve, usa valores razonables y marca cantidades ambiguas con quantity=0 y unit=\"\"."}
 
 Devuelve solo JSON con este esquema:
-${SCHEMA}`;
+${SCHEMA}
+
+Reglas nutricionales:
+- nutritionAnalysis es obligatorio tambien para recetas importadas por URL, texto o foto.
+- Calcula por racion y total usando servings.
+- kcal debe coincidir con nutritionAnalysis.perServing.kcal.
+- Si faltan cantidades exactas, estima de forma prudente y deja una nota en highlights, cautions o disclaimer.
+- No des consejo medico ni afirmes precision clinica.`;
     const parts: Array<Record<string, unknown>> = [{ text: prompt }];
     if (image) parts.push({ inline_data: { mime_type: image.mimeType, data: image.data } });
 

@@ -5,6 +5,7 @@ import { recipeSchema, type Recipe } from "@/models/recipe";
 export interface RecipeImportInput {
   url?: string;
   text?: string;
+  imageDataUrl?: string;
 }
 
 function shouldUseVercelFallback(message: string): boolean {

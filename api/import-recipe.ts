@@ -427,6 +427,15 @@ Devuelve solo JSON con este esquema:
 ${SCHEMA}`;
 }
 
+function parseImageDataUrl(value: unknown): { mimeType: string; data: string } | null {
+  if (typeof value !== "string") return null;
+  const match = value.match(/^data:(image\/(?:png|jpe?g|webp));base64,([a-z0-9+/=\s]+)$/i);
+  if (!match) return null;
+  const data = match[2].replace(/\s/g, "");
+  if (!data || data.length > 12_000_000) return null;
+  return { mimeType: match[1].toLowerCase(), data };
+}
+
 async function parseWithAiGateway(sourceUrl: string, sourceText: string) {
   const { text } = await generateText({
     model: getImportModel(),
@@ -448,10 +457,18 @@ async function parseWithAiGateway(sourceUrl: string, sourceText: string) {
   return recipe;
 }
 
-async function parseWithGemini(sourceUrl: string, sourceText: string) {
+async function parseWithGemini(sourceUrl: string, sourceText: string, image?: { mimeType: string; data: string } | null) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     throw new Error("GEMINI_API_KEY no esta configurada en Vercel.");
+  }
+
+  const prompt = image
+    ? `${buildImportPrompt(sourceUrl, sourceText || "Foto de una receta. Extrae título, ingredientes, pasos, raciones y tiempos visibles. Si algo no se ve, usa valores razonables y marca cantidades ambiguas con quantity=0 y unit=\"\".")}`
+    : buildImportPrompt(sourceUrl, sourceText);
+  const parts: Array<Record<string, unknown>> = [{ text: prompt }];
+  if (image) {
+    parts.push({ inline_data: { mime_type: image.mimeType, data: image.data } });
   }
 
   const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
@@ -459,7 +476,7 @@ async function parseWithGemini(sourceUrl: string, sourceText: string) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-      contents: [{ role: "user", parts: [{ text: buildImportPrompt(sourceUrl, sourceText) }] }],
+      contents: [{ role: "user", parts }],
       generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 4096 },
     }),
   });
@@ -493,7 +510,8 @@ function shouldUseGeminiFallback(error: unknown): boolean {
     || message.includes("500");
 }
 
-async function parseWithProviderFallback(sourceUrl: string, sourceText: string) {
+async function parseWithProviderFallback(sourceUrl: string, sourceText: string, image?: { mimeType: string; data: string } | null) {
+  if (image) return parseWithGemini(sourceUrl, sourceText, image);
   try {
     return await parseWithAiGateway(sourceUrl, sourceText);
   } catch (error) {
@@ -501,7 +519,7 @@ async function parseWithProviderFallback(sourceUrl: string, sourceText: string) 
     console.error("AI Gateway import provider failed; using Gemini fallback", {
       error: error instanceof Error ? error.message : error,
     });
-    return parseWithGemini(sourceUrl, sourceText);
+    return parseWithGemini(sourceUrl, sourceText, null);
   }
 }
 
@@ -555,6 +573,7 @@ export default async function handler(req: any, res: any) {
     const rawUrl = typeof body.url === "string" ? body.url : "";
     const sourceUrl = sanitizeHttpUrl(rawUrl);
     let sourceText = sanitizeText(body.text, 22000);
+    const image = parseImageDataUrl(body.imageDataUrl);
 
     if (rawUrl && !sourceUrl) {
       res.status(400).json({ error: "URL no permitida. Usa una URL publica http/https valida." });
@@ -584,12 +603,12 @@ export default async function handler(req: any, res: any) {
       }
     }
 
-    if (!sourceText) {
+    if (!sourceText && !image) {
       res.status(400).json({ error: `No se ha podido leer contenido suficiente de la URL: ${slugHint(sourceUrl) || sourceUrl}` });
       return;
     }
 
-    res.status(200).json({ recipe: await parseWithProviderFallback(sourceUrl, sourceText) });
+    res.status(200).json({ recipe: await parseWithProviderFallback(sourceUrl, sourceText, image) });
   } catch (error) {
     const rateLimitStatus = statusForRateLimit(error);
     if (rateLimitStatus) {

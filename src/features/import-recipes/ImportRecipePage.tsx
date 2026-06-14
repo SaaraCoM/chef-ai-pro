@@ -1,9 +1,18 @@
-import { useEffect, useState } from "react";
-import { CalendarPlus, ChefHat, ExternalLink, Loader2, Save, ShoppingBasket, Upload } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+  CalendarPlus,
+  Camera,
+  ChefHat,
+  ExternalLink,
+  FileImage,
+  Loader2,
+  Save,
+  ShoppingBasket,
+  Upload,
+  X,
+} from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { PageHeader } from "@/components/PageHeader";
-import { SectionCard } from "@/components/SectionCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -15,12 +24,26 @@ import { useRecipeStore } from "@/features/recipe-view/recipeStore";
 import type { Recipe } from "@/models/recipe";
 import { Seo } from "@/components/Seo";
 
+const MAX_IMAGE_SIZE_MB = 8;
+
+function fileToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(new Error("No se pudo leer la imagen"));
+    reader.readAsDataURL(file);
+  });
+}
+
 export default function ImportRecipePage() {
   const user = useAuthStore((state) => state.user);
   const navigate = useNavigate();
   const setRecipe = useRecipeStore((state) => state.setRecipe);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [url, setUrl] = useState("");
   const [text, setText] = useState("");
+  const [imageDataUrl, setImageDataUrl] = useState("");
+  const [imageName, setImageName] = useState("");
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState<Recipe | null>(null);
@@ -41,18 +64,40 @@ export default function ImportRecipePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.uid]);
 
+  const handleImage = async (file: File | undefined) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error("El archivo debe ser una imagen.");
+      return;
+    }
+    if (file.size > MAX_IMAGE_SIZE_MB * 1024 * 1024) {
+      toast.error(`La imagen debe pesar menos de ${MAX_IMAGE_SIZE_MB} MB.`);
+      return;
+    }
+    try {
+      setImageDataUrl(await fileToDataUrl(file));
+      setImageName(file.name);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "No se pudo leer la imagen");
+    }
+  };
+
   const parse = async () => {
-    if (!url.trim() && !text.trim()) {
-      toast.error("Pega una URL o el texto de la receta");
+    if (!url.trim() && !text.trim() && !imageDataUrl) {
+      toast.error("Añade una URL, texto o una foto de la receta");
       return;
     }
     setLoading(true);
     try {
-      const recipe = await importRecipeService.parse({ url: url.trim() || undefined, text: text.trim() || undefined });
+      const recipe = await importRecipeService.parse({
+        url: url.trim() || undefined,
+        text: text.trim() || undefined,
+        imageDataUrl: imageDataUrl || undefined,
+      });
       setDraft(recipe);
-      toast.success("Receta interpretada. Revisala antes de guardar.");
+      toast.success("Receta interpretada. Revísala antes de guardar.");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se ha podido leer automaticamente la receta.");
+      toast.error(error instanceof Error ? error.message : "No se ha podido leer automáticamente la receta.");
     } finally {
       setLoading(false);
     }
@@ -92,23 +137,92 @@ export default function ImportRecipePage() {
   };
 
   return (
-    <div className="space-y-6">
-      <Seo title="Importar receta - NotCooked" description="Importa recetas externas desde URL o texto pegado." path="/import" noIndex />
-      <PageHeader title="Importar receta" subtitle="Trae recetas externas a NotCooked desde URL, texto o JSON exportado." />
+    <div className="space-y-10 pb-10">
+      <Seo title="Importar receta - NotCooked" description="Importa recetas externas desde URL, texto o foto." path="/import" noIndex />
 
-      <SectionCard title="Origen de la receta" icon={<Upload className="h-5 w-5" />}>
-        <div className="space-y-4">
-          <Input value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://..." />
-          <Textarea value={text} onChange={(event) => setText(event.target.value)} placeholder="O pega aqui el texto completo de la receta, o el JSON antiguo de NotCooked/Supabase" className="min-h-40" />
-          <Button onClick={parse} disabled={loading} className="gradient-primary text-primary-foreground">
-            {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
-            Importar
-          </Button>
+      <section className="grid gap-8 lg:grid-cols-[0.85fr_1.15fr] lg:items-start">
+        <div>
+          <p className="mb-3 text-sm font-semibold text-primary">Importar receta</p>
+          <h1 className="max-w-[11ch] text-4xl font-semibold leading-none text-foreground sm:text-5xl">
+            Trae cualquier receta a tu cocina
+          </h1>
+          <p className="mt-5 max-w-xl text-base leading-7 text-muted-foreground">
+            Pega un enlace, copia el texto o sube una foto. NotCooked la convierte en ingredientes,
+            pasos editables y acciones para cocinar, comprar o planificar.
+          </p>
         </div>
-      </SectionCard>
+
+        <div className="border-y border-border py-5">
+          <div className="grid gap-4">
+            <Input value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://..." />
+            <Textarea
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              placeholder="Pega aquí el texto completo, caption de vídeo o JSON antiguo"
+              className="min-h-36"
+            />
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(event) => void handleImage(event.target.files?.[0])}
+            />
+            <div className="flex flex-col gap-3 border border-dashed border-border bg-card p-4 sm:flex-row sm:items-center">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-secondary text-primary">
+                {imageDataUrl ? <FileImage className="h-5 w-5" /> : <Camera className="h-5 w-5" />}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold">{imageName || "Foto de receta, libreta o pantalla"}</p>
+                <p className="text-sm text-muted-foreground">JPG, PNG o foto móvil. Máximo {MAX_IMAGE_SIZE_MB} MB.</p>
+              </div>
+              <div className="flex gap-2">
+                {imageDataUrl ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="rounded-xl"
+                    onClick={() => {
+                      setImageDataUrl("");
+                      setImageName("");
+                      if (fileInputRef.current) fileInputRef.current.value = "";
+                    }}
+                    aria-label="Quitar imagen"
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                ) : null}
+                <Button type="button" variant="outline" className="rounded-xl" onClick={() => fileInputRef.current?.click()}>
+                  <Upload className="mr-2 h-4 w-4" />
+                  Foto
+                </Button>
+              </div>
+            </div>
+            {imageDataUrl ? (
+              <img src={imageDataUrl} alt="Previsualización de receta importada" className="max-h-64 w-full object-cover" />
+            ) : null}
+
+            <Button onClick={parse} disabled={loading} className="h-12 rounded-2xl bg-primary text-primary-foreground">
+              {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
+              Interpretar receta
+            </Button>
+          </div>
+        </div>
+      </section>
 
       {draft && (
-        <SectionCard title="Revision antes de guardar" icon={<ChefHat className="h-5 w-5" />}>
+        <section className="grid gap-6 border-y border-border py-6 lg:grid-cols-[0.8fr_1.2fr]">
+          <div>
+            <p className="mb-2 flex items-center gap-2 font-semibold">
+              <ChefHat className="h-5 w-5 text-primary" />
+              Revisión antes de guardar
+            </p>
+            <p className="text-sm leading-6 text-muted-foreground">
+              Ajusta título, resumen, raciones y tiempo antes de guardarla en tus recetas.
+            </p>
+          </div>
           <div className="space-y-4">
             <Input value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} />
             <Textarea
@@ -120,34 +234,46 @@ export default function ImportRecipePage() {
               <Input value={draft.summary.difficulty} onChange={(event) => setDraft({ ...draft, summary: { ...draft.summary, difficulty: event.target.value } })} />
               <Input type="number" value={draft.summary.estimatedTimeMinutes} onChange={(event) => setDraft({ ...draft, summary: { ...draft.summary, estimatedTimeMinutes: Number(event.target.value) || 0 } })} />
             </div>
-            <div className="rounded-lg border p-3">
-              <p className="mb-2 text-sm font-semibold">Ingredientes detectados</p>
-              <ul className="list-disc pl-5 text-sm text-muted-foreground">
-                {draft.ingredients.map((ingredient, index) => <li key={index}>{ingredient.quantity || "al gusto"} {ingredient.unit} {ingredient.name}</li>)}
-              </ul>
+            <div className="grid gap-6 md:grid-cols-2">
+              <div>
+                <p className="mb-2 text-sm font-semibold">Ingredientes detectados</p>
+                <ul className="space-y-2 text-sm text-muted-foreground">
+                  {draft.ingredients.map((ingredient, index) => (
+                    <li key={index} className="border-b border-border pb-2">{ingredient.quantity || "al gusto"} {ingredient.unit} {ingredient.name}</li>
+                  ))}
+                </ul>
+              </div>
+              <div>
+                <p className="mb-2 text-sm font-semibold">Pasos detectados</p>
+                <ol className="space-y-2 text-sm text-muted-foreground">
+                  {draft.steps.map((step, index) => (
+                    <li key={index} className="border-b border-border pb-2">{index + 1}. {step.text}</li>
+                  ))}
+                </ol>
+              </div>
             </div>
-            <div className="rounded-lg border p-3">
-              <p className="mb-2 text-sm font-semibold">Pasos detectados</p>
-              <ol className="list-decimal pl-5 text-sm text-muted-foreground">
-                {draft.steps.map((step, index) => <li key={index}>{step.text}</li>)}
-              </ol>
-            </div>
-            <Button onClick={save} disabled={saving} className="gradient-primary text-primary-foreground">
+            <Button onClick={save} disabled={saving} className="h-11 rounded-2xl bg-primary text-primary-foreground">
               {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
               Guardar receta importada
             </Button>
           </div>
-        </SectionCard>
+        </section>
       )}
 
-      <SectionCard title="Mis recetas importadas">
+      <section>
+        <div className="mb-4 flex items-end justify-between gap-4">
+          <div>
+            <h2 className="text-2xl font-semibold">Mis recetas importadas</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Recetas externas ya convertidas a NotCooked.</p>
+          </div>
+        </div>
         {imported.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Aun no has guardado recetas importadas.</p>
+          <p className="border-y border-border py-5 text-sm text-muted-foreground">Aún no has guardado recetas importadas.</p>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="divide-y divide-border border-y border-border">
             {imported.map((recipe) => (
-              <div key={recipe.id} className="rounded-lg border bg-card/60 p-4">
-                <div className="font-medium">{recipe.title}</div>
+              <article key={recipe.id} className="py-5">
+                <div className="font-semibold">{recipe.title}</div>
                 <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{recipe.summary.whatItIs}</p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Button size="sm" variant="outline" onClick={() => openRecipe(recipe)}><ChefHat className="mr-2 h-4 w-4" /> Cocinar</Button>
@@ -157,11 +283,11 @@ export default function ImportRecipePage() {
                     <Button size="sm" variant="ghost" asChild><a href={recipe.sourceUrl} target="_blank" rel="noreferrer"><ExternalLink className="mr-2 h-4 w-4" /> Fuente</a></Button>
                   )}
                 </div>
-              </div>
+              </article>
             ))}
           </div>
         )}
-      </SectionCard>
+      </section>
     </div>
   );
 }

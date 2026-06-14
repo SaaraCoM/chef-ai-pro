@@ -415,6 +415,15 @@ function toRecipe(parsed: Record<string, unknown>) {
   };
 }
 
+function parseImageDataUrl(value: unknown): { mimeType: string; data: string } | null {
+  if (typeof value !== "string") return null;
+  const match = value.match(/^data:(image\/(?:png|jpe?g|webp));base64,([a-z0-9+/=\s]+)$/i);
+  if (!match) return null;
+  const data = match[2].replace(/\s/g, "");
+  if (!data || data.length > 12_000_000) return null;
+  return { mimeType: match[1].toLowerCase(), data };
+}
+
 Deno.serve(async (req) => {
   const headers = corsHeadersFor(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers });
@@ -453,6 +462,7 @@ Deno.serve(async (req) => {
     const rawUrl = typeof body?.url === "string" ? body.url : "";
     const sourceUrl = sanitizeHttpUrl(rawUrl);
     let sourceText = sanitizeText(body?.text, 22000);
+    const image = parseImageDataUrl(body?.imageDataUrl);
 
     if (rawUrl && !sourceUrl) {
       return new Response(JSON.stringify({ error: "URL no permitida. Usa una URL publica http/https valida." }), {
@@ -495,7 +505,7 @@ Deno.serve(async (req) => {
       }
     }
 
-    if (!sourceText) {
+    if (!sourceText && !image) {
       return new Response(JSON.stringify({
         error: `No se ha podido leer contenido suficiente de la URL: ${slugHint(sourceUrl) || sourceUrl}`,
       }), {
@@ -514,17 +524,19 @@ Deno.serve(async (req) => {
 
     const prompt = `URL original: ${sourceUrl || "(sin URL)"}
 Texto de receta:
-${sourceText.slice(0, 18000)}
+${sourceText.slice(0, 18000) || "Foto de una receta. Extrae título, ingredientes, pasos, raciones y tiempos visibles. Si algo no se ve, usa valores razonables y marca cantidades ambiguas con quantity=0 y unit=\"\"."}
 
 Devuelve solo JSON con este esquema:
 ${SCHEMA}`;
+    const parts: Array<Record<string, unknown>> = [{ text: prompt }];
+    if (image) parts.push({ inline_data: { mime_type: image.mimeType, data: image.data } });
 
     const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        contents: [{ role: "user", parts }],
         generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 4096 },
       }),
     });

@@ -10,6 +10,7 @@ import {
   Sparkles,
   Timer,
   Upload,
+  User,
   Wand2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -83,20 +84,33 @@ export default function HomePage() {
   return (
     <div className="space-y-10 pb-10">
       <Seo
-        title="NotCooked - Easy cooking for everyone"
-        description="Easy cooking for everyone. Genera recetas con IA, ajusta raciones y cocina paso a paso con una guía clara."
+        title="NotCooked - Panel de cocina"
+        description="Genera recetas con IA, ajusta raciones y cocina paso a paso con una guía clara."
         path="/app"
         noIndex
       />
 
-      <section className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
+      <section className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start">
         <div className="pt-2">
-          <div className="mb-7 inline-flex items-center gap-3">
-            <AppLogo className="h-12 w-12 rounded-[1.35rem]" />
-            <span>
-              <span className="block text-xl font-semibold leading-none text-foreground">NotCooked</span>
-              <span className="mt-1 block text-sm font-semibold text-primary">{APP_TAGLINE}</span>
-            </span>
+          <div className="mb-8 flex items-center justify-between gap-4">
+            <div className="inline-flex items-center gap-3">
+              <AppLogo className="h-12 w-12 rounded-[1.35rem]" />
+              <span>
+                <span className="block text-xl font-semibold leading-none text-foreground">NotCooked</span>
+                <span className="mt-1 block text-sm font-semibold text-primary">{APP_TAGLINE}</span>
+              </span>
+            </div>
+            <Button
+              asChild
+              variant="outline"
+              size="icon"
+              className="h-11 w-11 rounded-full border-border bg-background"
+              aria-label="Abrir perfil"
+            >
+              <Link to="/profile">
+                <User className="h-5 w-5" />
+              </Link>
+            </Button>
           </div>
 
           {user?.displayName ? (
@@ -106,8 +120,8 @@ export default function HomePage() {
             Cocina fácil para todos
           </h1>
           <p className="mt-5 max-w-2xl text-base leading-7 text-muted-foreground sm:text-lg">
-            Genera recetas, adapta lo que tienes y sigue cada paso con una interfaz amable,
-            limpia y pensada para cocinar sin complicarte.
+            Genera recetas, adapta lo que tienes y sigue cada paso con una interfaz limpia,
+            pensada para decidir rápido y cocinar sin perderte.
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
             <Button
@@ -134,7 +148,7 @@ export default function HomePage() {
           </div>
         </div>
 
-        <nav className="divide-y divide-border border-y border-border">
+        <nav className="divide-y divide-border border-y border-border bg-background">
           {quickActions.map((action) => {
             const Icon = action.icon;
             return (

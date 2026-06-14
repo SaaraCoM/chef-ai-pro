@@ -47,13 +47,23 @@ export const bizumService = {
   },
 
   async approve(req: BizumRequest) {
-    const { error: rpcErr } = await sb.rpc("activate_premium_for_user", { _uid: req.user_id });
-    if (rpcErr) throw rpcErr;
-    const { error } = await sb
-      .from("bizum_requests")
-      .update({ status: "approved", reviewed_at: new Date().toISOString() })
-      .eq("id", req.id);
-    if (error) throw error;
+    const { data: sessionData } = await supabase.auth.getSession();
+    const token = sessionData.session?.access_token;
+    if (!token) throw new Error("Sesion no encontrada.");
+
+    const response = await fetch("/api/approve-bizum", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ requestId: req.id }),
+    });
+
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data?.error || "No se pudo aprobar el Bizum.");
+    }
   },
 
   async reject(req: BizumRequest) {

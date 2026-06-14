@@ -5,6 +5,7 @@ import { rateLimitResponse } from "../_shared/rateLimit.ts";
 import { sanitizePositiveInteger, sanitizeText, sanitizeTextArray } from "../_shared/inputSanitizer.ts";
 import { RequestBodyError, readJsonObjectBody } from "../_shared/requestBody.ts";
 
+type SupabaseClient = ReturnType<typeof createClient>;
 type RecipeMode = "classic" | "fridge";
 type JsonRecord = Record<string, unknown>;
 
@@ -1067,7 +1068,7 @@ class SupabaseGateway {
 class AuthService {
   constructor(private readonly supabaseGateway: SupabaseGateway) {}
 
-  async requireUser(req: Request): Promise<{ userId: string; userClient: any; adminClient: any }> {
+  async requireUser(req: Request): Promise<{ userId: string; userClient: SupabaseClient; adminClient: SupabaseClient }> {
     const authHeader = req.headers.get("Authorization") ?? "";
     if (!authHeader) throw new HttpError("Unauthorized", 401, "Missing Authorization header");
 
@@ -1083,7 +1084,7 @@ class AuthService {
 class UsagePolicy {
   private readonly freeDailyRecipes = 5;
 
-  async assertCanGenerate(admin: any, userId: string, mode: RecipeMode): Promise<{ isPremium: boolean; today: string }> {
+  async assertCanGenerate(admin: SupabaseClient, userId: string, mode: RecipeMode): Promise<{ isPremium: boolean; today: string }> {
     const { data: profile } = await admin
       .from("profiles")
       .select("plan, is_creator")
@@ -1118,7 +1119,7 @@ class UsagePolicy {
     return { isPremium, today };
   }
 
-  async increment(admin: any, userId: string, today: string, mode: RecipeMode): Promise<void> {
+  async increment(admin: SupabaseClient, userId: string, today: string, mode: RecipeMode): Promise<void> {
     const { data: usageRow } = await admin
       .from("usage_limits")
       .select("recipes_generated_today, fridge_feature_used")
@@ -1144,7 +1145,7 @@ class RecipeCache {
     private readonly validator: RecipeJsonValidator,
   ) {}
 
-  async get(userClient: any, userId: string, body: RecipeRequestBody): Promise<{ recipe: JsonRecord | null; key: string }> {
+  async get(userClient: SupabaseClient, userId: string, body: RecipeRequestBody): Promise<{ recipe: JsonRecord | null; key: string }> {
     const key = await this.keyBuilder.hash(body);
     if (body.noCache === true) return { recipe: null, key };
 
@@ -1170,7 +1171,7 @@ class RecipeCache {
     }
   }
 
-  async set(userClient: any, userId: string, key: string, recipe: JsonRecord, body: RecipeRequestBody): Promise<void> {
+  async set(userClient: SupabaseClient, userId: string, key: string, recipe: JsonRecord, body: RecipeRequestBody): Promise<void> {
     if (body.noCache === true) return;
     const { error } = await userClient
       .from("recipe_cache")

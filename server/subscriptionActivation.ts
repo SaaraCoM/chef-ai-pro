@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { getSupabaseServiceRoleKey, getSupabaseUrl } from "./supabaseEnv.js";
 
 type Provider = "stripe" | "paypal" | "manual" | "coupon";
@@ -134,7 +135,7 @@ export class SubscriptionActivator {
     }
   }
 
-  private async isPremiumActive(admin: any, uid: string): Promise<boolean> {
+  private async isPremiumActive(admin: SupabaseClient, uid: string): Promise<boolean> {
     const { data } = await admin
       .from("profiles")
       .select("plan, subscription_status")
@@ -145,7 +146,7 @@ export class SubscriptionActivator {
     return profile?.plan === "premium" && profile?.subscription_status === "active";
   }
 
-  private async updateProfileDirectly(admin: any, details: PremiumActivationDetails): Promise<void> {
+  private async updateProfileDirectly(admin: SupabaseClient, details: PremiumActivationDetails): Promise<void> {
     console.warn(`${this.logPrefix}: RPC no activo el perfil, usando UPDATE directo`);
     const { error } = await admin
       .from("profiles")

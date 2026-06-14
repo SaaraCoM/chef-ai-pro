@@ -1,3 +1,5 @@
+import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
+
 function readLimit(): number {
   const value = Number(Deno.env.get("USER_RATE_LIMIT_PER_MINUTE") ?? Deno.env.get("RATE_LIMIT_PER_MINUTE") ?? 20);
   return Number.isFinite(value) && value > 0 ? Math.round(value) : 20;
@@ -9,7 +11,7 @@ function readWindowSeconds(): number {
 }
 
 export async function rateLimitResponse(
-  adminClient: any,
+  adminClient: SupabaseClient,
   userId: string,
   scope: string,
   headers: Record<string, string>,

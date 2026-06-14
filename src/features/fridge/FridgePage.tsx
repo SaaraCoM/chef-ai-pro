@@ -65,6 +65,8 @@ const INGREDIENT_ICONS: Array<{ words: string[]; icon: LucideIcon }> = [
   { words: ["fruta"], icon: Cherry },
 ];
 
+const showLegacyLoadingPanel = false;
+
 function normalizeIngredient(value: string): string {
   return value.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 }
@@ -301,7 +303,7 @@ export default function FridgePage() {
           />
         ) : null}
 
-        {false && generator.isPending && (
+        {showLegacyLoadingPanel && generator.isPending && (
           <SectionCard className="border-primary/30 bg-primary/5">
             <div className="flex items-center gap-4">
               <Loader2 className="h-6 w-6 animate-spin text-primary" />

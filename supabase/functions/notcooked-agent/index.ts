@@ -5,6 +5,8 @@ import { rateLimitResponse } from "../_shared/rateLimit.ts";
 import { sanitizeText, sanitizeTextArray } from "../_shared/inputSanitizer.ts";
 import { RequestBodyError, readJsonObjectBody } from "../_shared/requestBody.ts";
 
+type SupabaseClient = ReturnType<typeof createClient>;
+
 class HttpError extends Error {
   constructor(
     message: string,
@@ -65,7 +67,7 @@ class EnvReader {
 class AuthService {
   constructor(private readonly env: EnvReader) {}
 
-  async requireUser(req: Request): Promise<{ userId: string; adminClient: any }> {
+  async requireUser(req: Request): Promise<{ userId: string; adminClient: SupabaseClient }> {
     const authHeader = req.headers.get("Authorization") ?? "";
     if (!authHeader) throw new HttpError("Unauthorized", 401, "Missing Authorization header");
 

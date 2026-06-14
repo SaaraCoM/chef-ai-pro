@@ -186,10 +186,10 @@ export default function RecipeViewPage() {
           recipeInstructions: recipe.steps.map((s, i) => ({ "@type": "HowToStep", position: i + 1, name: s.title, text: s.instruction || s.text })),
         }}
       />
-      <header className="surface-panel flex flex-col gap-5 rounded-[2rem] p-5 sm:flex-row sm:items-end sm:justify-between sm:p-6">
+      <header className="flex flex-col gap-5 border-b border-border/80 pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <p className="mb-2 text-sm font-bold text-primary">Receta generada</p>
-          <h1 className="min-w-0 break-words text-3xl leading-tight sm:text-5xl">{recipe.title}</h1>
+          <h1 className="min-w-0 break-words text-4xl leading-[1.02] sm:text-6xl">{recipe.title}</h1>
         </div>
         <div className="flex w-full flex-wrap justify-center gap-2 sm:w-auto sm:justify-end sm:shrink-0">
           <PdfExportButton recipe={recipe} advanced={usage.isPremium} />
@@ -205,7 +205,7 @@ export default function RecipeViewPage() {
       </header>
 
       {/* Hero image of the plated dish */}
-      <div className="relative overflow-hidden rounded-[2rem] border border-border bg-card shadow-elegant">
+      <div className="relative overflow-hidden rounded-2xl border border-border bg-card shadow-soft">
         {recipe.imageUrl && !imageLoadFailed ? (
           <img
             src={recipe.imageUrl}
@@ -214,7 +214,7 @@ export default function RecipeViewPage() {
             onError={() => setImageLoadFailed(true)}
           />
         ) : (
-          <div className="flex h-48 w-full items-center justify-center bg-gradient-to-br from-primary/5 via-accent/5 to-primary/10 sm:h-80">
+          <div className="flex h-48 w-full items-center justify-center bg-secondary/70 sm:h-80">
             <div className="flex flex-col items-center gap-3 text-muted-foreground">
               <div className="flex items-center gap-2">
               {genImg ? <Loader2 className="h-5 w-5 animate-spin" /> : <ImageIcon className="h-5 w-5" />}
@@ -250,7 +250,7 @@ export default function RecipeViewPage() {
             navigate("/cook");
           }}
           disabled={genFull}
-          className="h-14 w-full max-w-[360px] rounded-3xl text-base font-extrabold shadow-elegant hover:scale-[1.02] transition-transform animate-fade-in sm:h-16 sm:text-lg"
+          className="h-14 w-full max-w-[360px] rounded-2xl text-base font-extrabold shadow-elegant transition-transform hover:scale-[1.01] sm:h-16 sm:text-lg"
         >
           {genFull ? (
             <><Loader2 className="mr-3 h-5 w-5 animate-spin" /> Preparando pasos…</>
@@ -273,13 +273,13 @@ export default function RecipeViewPage() {
       <SectionCard title="Preparación">
         <ol className="space-y-4">
           {recipe.steps.map((s, i) => (
-            <li key={i} className="flex gap-4 rounded-2xl border border-border bg-background p-4">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl gradient-primary text-sm font-extrabold text-primary-foreground shadow-elegant">{i + 1}</span>
+            <li key={i} className="flex gap-4 border-b border-border/80 bg-background/45 py-4">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-foreground text-sm font-extrabold text-background">{i + 1}</span>
               <div className="flex-1">
                 {s.title ? <h4 className="mb-1 font-semibold">{s.title}</h4> : null}
                 <p className="leading-7">{s.instruction || s.text}</p>
-                {s.visualCue && <p className="mt-1 text-sm text-muted-foreground">👁 {s.visualCue}</p>}
-                {s.timerSeconds > 0 && <p className="mt-1 text-sm text-primary">⏱ {Math.round(s.timerSeconds / 60)} min</p>}
+                {s.visualCue && <p className="mt-1 text-sm text-muted-foreground">Señal visual: {s.visualCue}</p>}
+                {s.timerSeconds > 0 && <p className="mt-1 text-sm text-primary">{Math.round(s.timerSeconds / 60)} min</p>}
               </div>
             </li>
           ))}

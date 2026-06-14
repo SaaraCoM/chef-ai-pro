@@ -67,7 +67,7 @@ export default function AdminBizumPage() {
                 </Badge>
                 {r.status === "pending" && (
                   <>
-                    <Button size="sm" disabled={busyId === r.id} onClick={() => approve(r)} className="gradient-primary text-primary-foreground">
+                    <Button size="sm" disabled={busyId === r.id} onClick={() => approve(r)} className="bg-primary text-primary-foreground hover:bg-primary/90">
                       <Check className="mr-1 h-4 w-4" /> Aprobar
                     </Button>
                     <Button size="sm" variant="outline" disabled={busyId === r.id} onClick={() => reject(r)}>

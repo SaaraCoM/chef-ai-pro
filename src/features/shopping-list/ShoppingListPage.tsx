@@ -241,14 +241,14 @@ export default function ShoppingListPage() {
           <p className="text-sm text-muted-foreground">Selecciona o crea una lista.</p>
         ) : (
           <div className="space-y-5">
-            <div className="rounded-2xl border border-border bg-card/70 p-4">
+            <div className="border-y border-border/80 bg-card/70 py-4 sm:border sm:p-4">
               <div className="mb-2 flex items-center justify-between gap-3 text-sm">
                 <span className="font-medium">Progreso de compra</span>
                 <span className="text-muted-foreground">{progress.checked}/{progress.total} marcados</span>
               </div>
               <div className="h-2 overflow-hidden rounded-full bg-muted">
                 <div
-                  className="h-full rounded-full gradient-primary transition-[width] duration-300 [transition-timing-function:cubic-bezier(0.23,1,0.32,1)]"
+                  className="h-full rounded-full bg-primary transition-[width] duration-300 [transition-timing-function:cubic-bezier(0.23,1,0.32,1)]"
                   style={{ width: `${progress.percent}%` }}
                 />
               </div>
@@ -266,7 +266,7 @@ export default function ShoppingListPage() {
                 <h3 className="mb-2 text-sm font-semibold">{group.category}</h3>
                 <div className="space-y-2">
                   {group.items.map((item) => (
-                    <div key={item.id} className="grid gap-2 rounded-lg border bg-card/60 p-3 sm:grid-cols-[auto_1fr_90px_110px_170px_auto] sm:items-center">
+                    <div key={item.id} className="grid gap-2 border-b border-border/80 bg-card/60 py-3 sm:grid-cols-[auto_1fr_90px_110px_170px_auto] sm:items-center sm:border sm:p-3">
                       <Button variant={item.checked ? "default" : "outline"} size="icon" onClick={() => void updateItem(item, { checked: !item.checked })}>
                         <Check className="h-4 w-4" />
                       </Button>

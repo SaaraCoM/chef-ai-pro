@@ -43,17 +43,17 @@ export default function RegisterPage() {
   };
 
   return (
-    <main className="grid min-h-screen gradient-hero px-4 py-8 lg:grid-cols-[minmax(0,1fr)_500px] lg:p-8">
+    <main className="workbench grid min-h-screen px-4 py-8 lg:grid-cols-[minmax(0,1fr)_500px] lg:p-8">
       <Seo title="Crear cuenta - NotCooked" description="Crea tu cuenta en NotCooked y empieza a generar recetas con IA adaptadas a ti." path="/register" />
 
-      <section className="hidden min-h-[calc(100vh-4rem)] flex-col justify-between rounded-[2rem] border border-border bg-card/70 p-8 shadow-soft backdrop-blur lg:flex">
+      <section className="hidden min-h-[calc(100vh-4rem)] flex-col justify-between border-y border-border/80 bg-card/82 p-8 shadow-soft backdrop-blur lg:flex lg:border">
         <Link to="/" className="flex items-center gap-3 font-extrabold">
           <AppLogo className="h-11 w-11" />
           {APP_NAME}
         </Link>
 
         <div className="max-w-xl">
-          <div className="mb-5 inline-flex h-14 w-14 items-center justify-center rounded-3xl gradient-primary text-primary-foreground shadow-elegant">
+          <div className="mb-5 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-foreground text-background">
             <Sparkles className="h-7 w-7" />
           </div>
           <h1 className="mb-4 text-5xl leading-tight">Empieza a cocinar con más claridad</h1>
@@ -63,12 +63,12 @@ export default function RegisterPage() {
         </div>
 
         <div className="grid max-w-xl gap-3 sm:grid-cols-2">
-          <div className="rounded-3xl border border-primary/20 bg-primary/5 p-4">
+          <div className="border-y border-primary/20 bg-primary/5 py-4 sm:border sm:p-4">
             <Utensils className="mb-3 h-5 w-5 text-primary" />
             <p className="font-bold">Recetas a medida</p>
             <p className="mt-1 text-sm text-muted-foreground">Plato concreto, ingredientes, raciones y restricciones.</p>
           </div>
-          <div className="rounded-3xl border border-accent/20 bg-accent/10 p-4">
+          <div className="border-y border-accent/20 bg-accent/10 py-4 sm:border sm:p-4">
             <CheckCircle2 className="mb-3 h-5 w-5 text-accent" />
             <p className="font-bold">Flujo completo</p>
             <p className="mt-1 text-sm text-muted-foreground">Genera, ajusta, cocina y guarda en una misma cuenta.</p>
@@ -84,7 +84,7 @@ export default function RegisterPage() {
             <p className="text-muted-foreground">Empieza a cocinar con IA</p>
           </div>
 
-          <form onSubmit={form.handleSubmit(onSubmit)} className="surface-panel space-y-5 rounded-[2rem] p-6 sm:p-8">
+          <form onSubmit={form.handleSubmit(onSubmit)} className="surface-panel space-y-5 rounded-2xl p-6 sm:p-8">
             <div className="hidden text-center lg:block">
               <AppLogo className="mx-auto mb-4 h-14 w-14" />
               <h2 className="text-3xl">Crear cuenta</h2>
@@ -106,7 +106,7 @@ export default function RegisterPage() {
               <Input id="password" type="password" autoComplete="new-password" {...form.register("password")} />
               {form.formState.errors.password && <p className="text-sm text-destructive">{form.formState.errors.password.message}</p>}
             </div>
-            <Button type="submit" disabled={loading} className="h-11 w-full rounded-2xl gradient-primary font-bold text-primary-foreground shadow-elegant">
+            <Button type="submit" disabled={loading} className="h-11 w-full bg-primary font-bold text-primary-foreground shadow-elegant hover:bg-primary/90">
               {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               Crear cuenta
             </Button>

@@ -180,7 +180,7 @@ export default function FridgePage() {
       <Seo title="Nevera inteligente - NotCooked" description="Indica los ingredientes que tienes en la nevera y la IA te propondrá recetas reproducibles al instante." path="/fridge" noIndex />
       <PageHeader title="¿Qué hay en mi nevera?" subtitle="Dime qué tienes y la IA te propondrá una receta." />
 
-      <div className="mb-6"><UsageStatusCard /></div>
+      <div className="mb-6 max-w-md"><UsageStatusCard /></div>
 
       {!usage.isPremium && (
         <div className="mb-6 rounded-2xl border border-primary/30 bg-primary/5 p-4 text-sm">
@@ -193,13 +193,13 @@ export default function FridgePage() {
       )}
 
       <div className="mb-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-center">
-        <div className="rounded-2xl border border-border bg-card/70 p-4 shadow-glass">
+        <div className="border-y border-border/80 bg-card/80 p-4 lg:border lg:shadow-soft">
           <div className="flex flex-wrap items-center gap-2">
             {items.length === 0 ? (
               <span className="text-sm text-muted-foreground">Añade ingredientes para abrir la nevera inteligente.</span>
             ) : (
               items.slice(0, 10).map((item) => (
-                <span key={item} className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/5 px-3 py-1.5 text-sm text-primary">
+                <span key={item} className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/5 px-3 py-1.5 text-sm font-semibold text-primary">
                   <IngredientIcon name={item} />
                   {item}
                 </span>
@@ -237,7 +237,7 @@ export default function FridgePage() {
                 key={pack.name}
                 type="button"
                 onClick={() => addPack(pack.items)}
-                className="motion-chip rounded-full border border-primary/30 bg-primary/5 px-3 py-1.5 text-sm text-primary hover:bg-primary/10"
+                className="motion-chip rounded-full border border-primary/30 bg-primary/5 px-3 py-1.5 text-sm font-semibold text-primary hover:bg-primary/10"
               >
                 + {pack.name}
               </button>
@@ -272,7 +272,7 @@ export default function FridgePage() {
                     key={suggestion}
                     type="button"
                     onClick={() => add(suggestion)}
-                    className="motion-chip rounded-full border border-border bg-card px-3 py-1.5 text-sm hover:border-primary/50"
+                    className="motion-chip rounded-full border border-border bg-card px-3 py-1.5 text-sm hover:border-primary/50 hover:bg-secondary/70"
                   >
                     <span className="inline-flex items-center gap-1.5">
                       <IngredientIcon name={suggestion} className="h-3.5 w-3.5" />

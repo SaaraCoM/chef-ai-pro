@@ -43,17 +43,17 @@ export default function LoginPage() {
   };
 
   return (
-    <main className="grid min-h-screen gradient-hero px-4 py-8 lg:grid-cols-[minmax(0,1fr)_480px] lg:p-8">
+    <main className="workbench grid min-h-screen px-4 py-8 lg:grid-cols-[minmax(0,1fr)_480px] lg:p-8">
       <Seo title="Iniciar sesión - NotCooked" description="Accede a tu cuenta de NotCooked para generar recetas, guardar favoritas y planificar tu semana." path="/login" noIndex />
 
-      <section className="hidden min-h-[calc(100vh-4rem)] flex-col justify-between rounded-[2rem] border border-border bg-card/70 p-8 shadow-soft backdrop-blur lg:flex">
+      <section className="hidden min-h-[calc(100vh-4rem)] flex-col justify-between border-y border-border/80 bg-card/82 p-8 shadow-soft backdrop-blur lg:flex lg:border">
         <Link to="/" className="flex items-center gap-3 font-extrabold">
           <AppLogo className="h-11 w-11" />
           {APP_NAME}
         </Link>
 
         <div className="max-w-xl">
-          <div className="mb-5 inline-flex h-14 w-14 items-center justify-center rounded-3xl gradient-primary text-primary-foreground shadow-elegant">
+          <div className="mb-5 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-foreground text-background">
             <ChefHat className="h-7 w-7" />
           </div>
           <h1 className="mb-4 text-5xl leading-tight">Vuelve a tu cocina guiada</h1>
@@ -63,12 +63,12 @@ export default function LoginPage() {
         </div>
 
         <div className="grid max-w-xl gap-3 sm:grid-cols-2">
-          <div className="rounded-3xl border border-primary/20 bg-primary/5 p-4">
+          <div className="border-y border-primary/20 bg-primary/5 py-4 sm:border sm:p-4">
             <Sparkles className="mb-3 h-5 w-5 text-primary" />
             <p className="font-bold">Recetas con IA</p>
             <p className="mt-1 text-sm text-muted-foreground">Pide un plato concreto o empieza desde ingredientes.</p>
           </div>
-          <div className="rounded-3xl border border-accent/20 bg-accent/10 p-4">
+          <div className="border-y border-accent/20 bg-accent/10 py-4 sm:border sm:p-4">
             <Timer className="mb-3 h-5 w-5 text-accent" />
             <p className="font-bold">Modo cocinar</p>
             <p className="mt-1 text-sm text-muted-foreground">Sigue retos, tiempos y checklists sin perder el paso.</p>
@@ -84,7 +84,7 @@ export default function LoginPage() {
             <p className="text-muted-foreground">Tu chef personal con IA te espera</p>
           </div>
 
-          <form onSubmit={form.handleSubmit(onSubmit)} className="surface-panel space-y-5 rounded-[2rem] p-6 sm:p-8">
+          <form onSubmit={form.handleSubmit(onSubmit)} className="surface-panel space-y-5 rounded-2xl p-6 sm:p-8">
             <div className="hidden text-center lg:block">
               <AppLogo className="mx-auto mb-4 h-14 w-14" />
               <h2 className="text-3xl">Entrar en {APP_NAME}</h2>
@@ -101,7 +101,7 @@ export default function LoginPage() {
               <Input id="password" type="password" autoComplete="current-password" {...form.register("password")} />
               {form.formState.errors.password && <p className="text-sm text-destructive">{form.formState.errors.password.message}</p>}
             </div>
-            <Button type="submit" disabled={loading} className="h-11 w-full rounded-2xl gradient-primary font-bold text-primary-foreground shadow-elegant">
+            <Button type="submit" disabled={loading} className="h-11 w-full bg-primary font-bold text-primary-foreground shadow-elegant hover:bg-primary/90">
               {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               Entrar
             </Button>

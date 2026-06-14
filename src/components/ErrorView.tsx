@@ -8,7 +8,7 @@ interface Props {
 
 export function ErrorView({ message, onRetry }: Props) {
   return (
-    <div className="glass mx-auto max-w-lg rounded-3xl p-8 text-center">
+    <div className="glass mx-auto max-w-lg rounded-2xl p-8 text-center">
       <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-destructive/10 text-destructive">
         <AlertCircle className="h-6 w-6" />
       </div>

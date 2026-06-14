@@ -171,16 +171,16 @@ export default function RecipeGeneratorPage() {
         }
       />
 
-      <div className="mb-6">
+      <div className="mb-6 max-w-md">
         <UsageStatusCard />
       </div>
 
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
         <SectionCard title="Elige como quieres empezar" icon={<Sparkles className="h-5 w-5" />}>
-          <div className="grid gap-4 lg:grid-cols-2">
-            <div className="rounded-3xl border border-primary/25 bg-primary/5 p-4">
+          <div className="grid gap-5 lg:grid-cols-2">
+            <div className="border-y border-primary/25 bg-primary/5 py-4 sm:border sm:p-4">
               <div className="mb-3 flex items-center gap-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-2xl gradient-primary text-primary-foreground shadow-elegant">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-elegant">
                   <Search className="h-5 w-5" />
                 </span>
                 <div>
@@ -194,9 +194,9 @@ export default function RecipeGeneratorPage() {
               </div>
             </div>
 
-            <div className="rounded-3xl border border-border bg-background p-4">
+            <div className="border-y border-border bg-background py-4 sm:border sm:p-4">
               <div className="mb-3 flex items-center gap-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-secondary text-primary">
                   <Utensils className="h-5 w-5" />
                 </span>
                 <div>
@@ -211,7 +211,7 @@ export default function RecipeGeneratorPage() {
             </div>
           </div>
 
-          <p className="mt-4 rounded-2xl bg-secondary px-4 py-3 text-sm font-semibold text-muted-foreground">
+          <p className="mt-4 border-y border-border/80 bg-secondary/70 px-4 py-3 text-sm font-semibold text-muted-foreground">
             Puedes usar uno o ambos campos. La generacion sigue funcionando igual: la IA crea la receta y despues la abre en la vista de receta.
           </p>
 
@@ -226,7 +226,7 @@ export default function RecipeGeneratorPage() {
                   key={`${idea.ingredient}-${idea.dish}`}
                   type="button"
                   onClick={() => applyIdea(idea)}
-                  className="motion-chip rounded-full border border-border bg-card px-3 py-1.5 text-sm font-semibold hover:border-primary/50 hover:text-primary"
+                  className="motion-chip rounded-full border border-border bg-card px-3 py-1.5 text-sm font-semibold hover:border-primary/50 hover:bg-secondary/70 hover:text-foreground"
                 >
                   {idea.ingredient} + {idea.dish}
                 </button>
@@ -276,8 +276,8 @@ export default function RecipeGeneratorPage() {
                       aria-pressed={available || unavailable}
                       className={cn(
                         "motion-chip rounded-full border px-4 py-2 text-sm font-semibold",
-                        available && "border-emerald-500 bg-emerald-500 text-white shadow-elegant hover:bg-emerald-600",
-                        unavailable && "border-red-500 bg-red-500 text-white shadow-elegant hover:bg-red-600",
+                        available && "border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700",
+                        unavailable && "border-red-600 bg-red-600 text-white hover:bg-red-700",
                         !available && !unavailable && "border-border bg-card text-muted-foreground hover:border-primary/50 hover:text-foreground"
                       )}
                     >

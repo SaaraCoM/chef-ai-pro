@@ -10,9 +10,9 @@ export function UsageStatusCard() {
 
   if (u.isPremium) {
     return (
-      <Card className="border-primary/30 bg-primary/5">
+      <Card className="rounded-2xl border-primary/30 bg-primary/5">
         <CardContent className="flex items-center gap-3 p-4">
-          <span className="flex h-9 w-9 items-center justify-center rounded-full gradient-primary text-primary-foreground shadow-elegant">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-elegant">
             <Crown className="h-4 w-4" />
           </span>
           <div className="text-sm">
@@ -28,7 +28,7 @@ export function UsageStatusCard() {
   const savedPct = Math.min(100, (u.savedCount / u.savedLimit) * 100);
 
   return (
-    <Card>
+    <Card className="rounded-2xl">
       <CardContent className="space-y-4 p-4">
         <div>
           <div className="mb-1.5 flex items-center justify-between text-sm">

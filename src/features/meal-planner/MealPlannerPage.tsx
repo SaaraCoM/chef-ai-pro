@@ -103,7 +103,7 @@ export default function MealPlannerPage() {
           <>
             <Button variant="outline" onClick={() => setWeekStart(addDays(weekStart, -7))}>← Semana anterior</Button>
             <Button variant="outline" onClick={() => setWeekStart(addDays(weekStart, 7))}>Semana siguiente →</Button>
-            <Button onClick={save} disabled={saving || loading} className="gradient-primary text-primary-foreground">
+            <Button onClick={save} disabled={saving || loading} className="bg-primary text-primary-foreground hover:bg-primary/90">
               {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
               Guardar
             </Button>
@@ -127,8 +127,8 @@ export default function MealPlannerPage() {
         ) : (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {dayList.map((d) => (
-              <div key={d.iso} className="rounded-2xl border border-border bg-card/60 p-4 animate-fade-in">
-                <div className="mb-3 flex items-center justify-between">
+              <div key={d.iso} className="border-y border-border/80 bg-background/45 py-4 animate-fade-in sm:border sm:p-4">
+                <div className="mb-4 flex items-center justify-between border-b border-border/80 pb-3">
                   <p className="font-semibold">{d.label}</p>
                   <p className="text-xs text-muted-foreground">{d.iso}</p>
                 </div>

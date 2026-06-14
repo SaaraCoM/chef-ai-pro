@@ -264,7 +264,7 @@ export default function BatchCookingPage() {
               <label className="text-xs text-muted-foreground">Preferencias (opcional)</label>
               <Textarea placeholder="Ej. mediterráneo, alto en proteína, sin pescado…" value={preferences} onChange={(e) => setPreferences(e.target.value)} />
             </div>
-            <Button onClick={handleGenerate} disabled={loading} className="gradient-primary text-primary-foreground sm:col-span-2">
+            <Button onClick={handleGenerate} disabled={loading} className="bg-primary text-primary-foreground hover:bg-primary/90 sm:col-span-2">
               {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ChefHat className="mr-2 h-4 w-4" />}
               Generar plan de batch cooking
             </Button>
@@ -283,7 +283,7 @@ export default function BatchCookingPage() {
                 {plannerTitles.map((t, i) => <li key={i}>{t}</li>)}
               </ul>
             )}
-            <Button onClick={handleConsolidate} disabled={loading || plannerTitles.length === 0} className="gradient-primary text-primary-foreground">
+            <Button onClick={handleConsolidate} disabled={loading || plannerTitles.length === 0} className="bg-primary text-primary-foreground hover:bg-primary/90">
               {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ListOrdered className="mr-2 h-4 w-4" />}
               Consolidar en una jornada
             </Button>
@@ -302,7 +302,7 @@ export default function BatchCookingPage() {
             </div>
             {user && (
               <div className="mt-4 flex flex-wrap gap-2">
-                <Button size="sm" onClick={openAllDialog} className="gradient-primary text-primary-foreground">
+                <Button size="sm" onClick={openAllDialog} className="bg-primary text-primary-foreground hover:bg-primary/90">
                   <CalendarPlus className="mr-2 h-4 w-4" /> Añadir todo al planificador
                 </Button>
                 <Button size="sm" variant="outline" onClick={() => { setDialogMode("all"); setConflictChoice("replace"); setDialogOpen(true); }}>
@@ -433,7 +433,7 @@ export default function BatchCookingPage() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialogOpen(false)} disabled={busy}>Cancelar</Button>
             {dialogMode === "single" ? (
-              <Button onClick={handleAddSingle} disabled={busy} className="gradient-primary text-primary-foreground">
+              <Button onClick={handleAddSingle} disabled={busy} className="bg-primary text-primary-foreground hover:bg-primary/90">
                 {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CalendarPlus className="mr-2 h-4 w-4" />} Añadir
               </Button>
             ) : (
@@ -441,7 +441,7 @@ export default function BatchCookingPage() {
                 <Button variant="outline" onClick={() => handleAddAll(false)} disabled={busy}>
                   {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CalendarPlus className="mr-2 h-4 w-4" />} Añadir todo
                 </Button>
-                <Button onClick={() => handleAddAll(true)} disabled={busy} className="gradient-primary text-primary-foreground">
+                <Button onClick={() => handleAddAll(true)} disabled={busy} className="bg-primary text-primary-foreground hover:bg-primary/90">
                   {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Shuffle className="mr-2 h-4 w-4" />} Distribuir auto
                 </Button>
               </>

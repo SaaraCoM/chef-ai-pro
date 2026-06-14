@@ -133,8 +133,8 @@ export default function PricingPage() {
       />
 
       {isPremium && (
-        <Card className="mb-6 flex items-center gap-3 rounded-3xl border-primary/40 bg-primary/5 p-4 animate-fade-in">
-          <span className="flex h-11 w-11 items-center justify-center rounded-2xl gradient-primary text-primary-foreground shadow-elegant">
+        <Card className="mb-6 flex items-center gap-3 rounded-2xl border-primary/40 bg-primary/5 p-4 animate-fade-in">
+          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-elegant">
             <Crown className="h-5 w-5" />
           </span>
           <div>
@@ -145,8 +145,8 @@ export default function PricingPage() {
       )}
 
       {loading === "verifying" && (
-        <Card className="mb-6 flex items-center gap-3 rounded-3xl border-primary/40 bg-primary/5 p-4 animate-fade-in">
-          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+        <Card className="mb-6 flex items-center gap-3 rounded-2xl border-primary/40 bg-primary/5 p-4 animate-fade-in">
+          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
             <Loader2 className="h-5 w-5 animate-spin" />
           </span>
           <div>
@@ -157,8 +157,8 @@ export default function PricingPage() {
       )}
 
       <section className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
-        <div className="surface-panel rounded-[2rem] p-6">
-          <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-3xl gradient-primary text-primary-foreground shadow-elegant">
+        <div className="border-y border-border/80 bg-card p-6 lg:border lg:shadow-soft">
+          <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-foreground text-background">
             <Zap className="h-7 w-7" />
           </div>
           <h2 className="mb-3 text-3xl leading-tight">Premium desbloquea el flujo completo</h2>
@@ -167,7 +167,7 @@ export default function PricingPage() {
           </p>
           <div className="mt-6 space-y-3">
             {features.slice(0, 5).map((feature) => (
-              <div key={feature} className="flex items-start gap-3 rounded-2xl bg-secondary/80 p-3 text-sm font-semibold">
+              <div key={feature} className="flex items-start gap-3 border-b border-border/80 pb-3 text-sm font-semibold">
                 <Check className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
                 <span>{feature}</span>
               </div>
@@ -198,7 +198,7 @@ export default function PricingPage() {
         </div>
       </section>
 
-      <Card className="mt-8 rounded-[2rem] p-5 animate-fade-in">
+      <Card className="mt-8 rounded-2xl p-5 animate-fade-in">
         <div className="flex items-center gap-2 text-sm font-bold">
           <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-primary/10 text-primary">
             <Tag className="h-4 w-4" />
@@ -215,7 +215,7 @@ export default function PricingPage() {
           <Button
             onClick={handleApplyCoupon}
             disabled={!coupon || loading !== null}
-            className="rounded-2xl gradient-primary font-bold text-primary-foreground"
+            className="bg-primary font-bold text-primary-foreground hover:bg-primary/90"
           >
             {loading === "coupon" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
             Aplicar cupon
@@ -225,7 +225,7 @@ export default function PricingPage() {
 
       <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {features.slice(5).map((feature) => (
-          <div key={feature} className="flex items-center gap-2 rounded-2xl border border-border bg-card px-4 py-3 text-sm font-semibold">
+          <div key={feature} className="flex items-center gap-2 border-b border-border/80 bg-card/70 px-4 py-3 text-sm font-semibold">
             <Check className="h-4 w-4 text-accent" />
             {feature}
           </div>
@@ -250,11 +250,11 @@ function PlanCard({
 }) {
   return (
     <Card className={cn(
-      "motion-surface motion-enter-soft relative rounded-[2rem] p-6",
-      highlighted ? "border-primary/60 bg-primary/5 ring-2 ring-primary/20" : "bg-card"
+      "motion-enter-soft relative rounded-2xl p-6",
+      highlighted ? "border-primary/60 bg-primary/5 ring-2 ring-primary/15" : "bg-card"
     )}>
       {ribbon && (
-        <Badge className="absolute -top-3 right-5 rounded-full gradient-primary px-3 py-1 text-primary-foreground">{ribbon}</Badge>
+        <Badge className="absolute -top-3 right-5 rounded-full bg-primary px-3 py-1 text-primary-foreground">{ribbon}</Badge>
       )}
       <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">
         {icon}
@@ -279,7 +279,7 @@ function PlanCard({
       <Button
         onClick={onStripe}
         disabled={loading}
-        className="mt-6 w-full rounded-2xl gradient-primary font-bold text-primary-foreground shadow-elegant"
+        className="mt-6 w-full bg-primary font-bold text-primary-foreground shadow-elegant hover:bg-primary/90"
       >
         {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CreditCard className="mr-2 h-4 w-4" />} Pagar con tarjeta
       </Button>

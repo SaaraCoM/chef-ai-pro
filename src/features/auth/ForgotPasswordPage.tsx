@@ -37,7 +37,7 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center gradient-hero px-4 py-12">
+    <div className="workbench flex min-h-screen items-center justify-center px-4 py-12">
       <div className="w-full max-w-md">
         <div className="mb-8 flex flex-col items-center gap-3 text-center">
           <AppLogo className="h-14 w-14" />
@@ -46,19 +46,19 @@ export default function ForgotPasswordPage() {
         </div>
 
         {sent ? (
-          <div className="glass space-y-4 rounded-3xl p-8 text-center animate-fade-in">
+          <div className="glass space-y-4 rounded-2xl p-8 text-center animate-fade-in">
             <MailCheck className="mx-auto h-12 w-12 text-primary" />
             <p>Revisa tu bandeja de entrada (y la carpeta de spam).</p>
             <Button asChild className="w-full"><Link to="/login">Volver a entrar</Link></Button>
           </div>
         ) : (
-          <form onSubmit={form.handleSubmit(onSubmit)} className="glass space-y-5 rounded-3xl p-8 animate-fade-in">
+          <form onSubmit={form.handleSubmit(onSubmit)} className="glass space-y-5 rounded-2xl p-8 animate-fade-in">
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
               <Input id="email" type="email" autoComplete="email" {...form.register("email")} />
               {form.formState.errors.email && <p className="text-sm text-destructive">{form.formState.errors.email.message}</p>}
             </div>
-            <Button type="submit" disabled={loading} className="w-full gradient-primary text-primary-foreground shadow-elegant">
+            <Button type="submit" disabled={loading} className="w-full bg-primary text-primary-foreground shadow-elegant hover:bg-primary/90">
               {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               Enviar enlace
             </Button>

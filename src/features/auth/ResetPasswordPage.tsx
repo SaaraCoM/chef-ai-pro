@@ -49,7 +49,7 @@ export default function ResetPasswordPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center gradient-hero px-4 py-12">
+    <div className="workbench flex min-h-screen items-center justify-center px-4 py-12">
       <div className="w-full max-w-md">
         <div className="mb-8 flex flex-col items-center gap-3 text-center">
           <AppLogo className="h-14 w-14" />
@@ -57,7 +57,7 @@ export default function ResetPasswordPage() {
           <p className="text-muted-foreground">Elige una contraseña segura.</p>
         </div>
 
-        <form onSubmit={form.handleSubmit(onSubmit)} className="glass space-y-5 rounded-3xl p-8 animate-fade-in">
+        <form onSubmit={form.handleSubmit(onSubmit)} className="glass space-y-5 rounded-2xl p-8 animate-fade-in">
           {!ready && (
             <p className="rounded-xl bg-muted p-3 text-sm text-muted-foreground">
               Abre este enlace desde el email de recuperación para poder cambiar tu contraseña.
@@ -73,7 +73,7 @@ export default function ResetPasswordPage() {
             <Input id="confirm" type="password" autoComplete="new-password" {...form.register("confirm")} />
             {form.formState.errors.confirm && <p className="text-sm text-destructive">{form.formState.errors.confirm.message}</p>}
           </div>
-          <Button type="submit" disabled={loading || !ready} className="w-full gradient-primary text-primary-foreground shadow-elegant">
+          <Button type="submit" disabled={loading || !ready} className="w-full bg-primary text-primary-foreground shadow-elegant hover:bg-primary/90">
             {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
             Cambiar contraseña
           </Button>

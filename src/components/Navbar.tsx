@@ -32,14 +32,14 @@ export function Navbar({ isSidebar }: { isSidebar?: boolean }) {
 
   if (isSidebar) {
     return (
-      <div className="flex h-full flex-col p-6">
-        <Link to="/app" className="mb-10 flex flex-col items-start gap-2">
-          <AppLogo variant="wordmark" className="h-14 w-48 bg-transparent" />
-          <span className="text-xs font-bold text-primary">{APP_TAGLINE}</span>
+      <div className="flex h-full flex-col px-5 py-6">
+        <Link to="/app" className="mb-8 flex flex-col items-start gap-2 border-b border-border/80 pb-6">
+          <AppLogo variant="wordmark" className="h-12 w-44 bg-transparent" />
+          <span className="text-xs font-semibold text-muted-foreground">{APP_TAGLINE}</span>
         </Link>
 
         {user && (
-          <nav className="flex-1 space-y-1">
+          <nav className="flex-1 space-y-0.5">
             {items.map(({ to, label, icon: Icon }) => (
               <NavLink
                 key={to}
@@ -47,10 +47,10 @@ export function Navbar({ isSidebar }: { isSidebar?: boolean }) {
                 end={to === "/app"}
                 className={({ isActive }) =>
                   cn(
-                    "motion-press flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold",
+                    "motion-press flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold",
                     isActive
-                      ? "bg-secondary text-foreground shadow-soft"
-                      : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground"
+                      ? "bg-foreground text-background"
+                      : "text-muted-foreground hover:bg-secondary/80 hover:text-foreground"
                   )
                 }
               >
@@ -61,39 +61,39 @@ export function Navbar({ isSidebar }: { isSidebar?: boolean }) {
           </nav>
         )}
 
-        <div className="mt-auto space-y-3 border-t border-border pt-6">
+        <div className="mt-auto space-y-2 border-t border-border/80 pt-5">
           {user ? (
             <>
               {isPremium ? (
-                <div className="flex items-center gap-2 rounded-xl bg-secondary px-4 py-2 text-sm font-bold text-foreground">
+                <div className="flex items-center gap-2 rounded-xl bg-secondary px-3 py-2 text-sm font-bold text-foreground">
                   <Crown className="h-4 w-4" /> Premium Activo
                 </div>
               ) : (
-                <Button variant="outline" asChild className="motion-press w-full justify-start rounded-2xl border-primary/35 text-foreground hover:bg-secondary">
+                <Button variant="outline" asChild className="motion-press w-full justify-start rounded-xl border-primary/35 text-foreground hover:bg-secondary">
                   <Link to="/pricing"><Crown className="mr-2 h-4 w-4" /> Ser Premium</Link>
                 </Button>
               )}
               
-              <Button variant="ghost" asChild className="motion-press w-full justify-start rounded-2xl text-muted-foreground hover:bg-secondary/70 hover:text-foreground">
+              <Button variant="ghost" asChild className="motion-press w-full justify-start rounded-xl text-muted-foreground hover:bg-secondary/70 hover:text-foreground">
                 <Link to="/profile"><User className="mr-2 h-4 w-4" /> Perfil</Link>
               </Button>
               
               {isCreator && (
-                <Button variant="ghost" asChild className="motion-press w-full justify-start rounded-2xl text-muted-foreground hover:bg-secondary/70 hover:text-foreground">
+                <Button variant="ghost" asChild className="motion-press w-full justify-start rounded-xl text-muted-foreground hover:bg-secondary/70 hover:text-foreground">
                   <Link to="/admin/bizum"><Shield className="mr-2 h-4 w-4" /> Admin</Link>
                 </Button>
               )}
               
-              <Button variant="ghost" onClick={handleLogout} className="motion-press w-full justify-start rounded-2xl text-muted-foreground hover:bg-destructive/10 hover:text-destructive">
+              <Button variant="ghost" onClick={handleLogout} className="motion-press w-full justify-start rounded-xl text-muted-foreground hover:bg-destructive/10 hover:text-destructive">
                 <LogOut className="mr-2 h-4 w-4" /> Salir
               </Button>
             </>
           ) : (
             <>
-              <Button variant="outline" asChild className="motion-press w-full rounded-2xl border-border text-muted-foreground">
+              <Button variant="outline" asChild className="motion-press w-full rounded-xl border-border text-muted-foreground">
                 <Link to="/login">Entrar</Link>
               </Button>
-              <Button asChild className="motion-press w-full rounded-2xl bg-primary font-bold text-primary-foreground shadow-soft hover:bg-primary/90">
+              <Button asChild className="motion-press w-full rounded-xl bg-primary font-bold text-primary-foreground shadow-soft hover:bg-primary/90">
                 <Link to="/register">Registrarse</Link>
               </Button>
             </>

@@ -8,16 +8,16 @@ export function AppShell() {
   const shouldReduceMotion = useReducedMotion();
 
   return (
-    <div className="flex min-h-screen bg-background text-foreground">
+    <div className="workbench flex min-h-screen text-foreground">
       {/* Sidebar on desktop */}
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[260px] flex-col border-r border-border bg-card lg:flex">
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[248px] flex-col border-r border-border/80 bg-card/92 backdrop-blur-xl lg:flex">
         <Navbar isSidebar />
       </aside>
 
       {/* Main content wrapper */}
-      <div className="flex-1 flex flex-col lg:pl-[260px] min-w-0 relative">
+      <div className="relative flex min-w-0 flex-1 flex-col lg:pl-[248px]">
         {/* Top Navbar for mobile */}
-        <div className="sticky top-0 z-40 border-b border-border bg-background/92 backdrop-blur-md lg:hidden">
+        <div className="sticky top-0 z-40 border-b border-border/80 bg-card/92 backdrop-blur-xl lg:hidden">
            <Navbar />
         </div>
 
@@ -26,7 +26,7 @@ export function AppShell() {
           initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, transform: "translateY(10px)" }}
           animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, transform: "translateY(0)" }}
           transition={{ duration: shouldReduceMotion ? 0.12 : 0.18, ease: [0.23, 1, 0.32, 1] }}
-          className="flex-1 w-full mx-auto max-w-7xl px-4 py-6 pb-24 sm:px-6 sm:py-8 lg:px-10"
+          className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 pb-24 sm:px-6 sm:py-8 lg:px-10"
         >
           <Outlet />
         </motion.main>

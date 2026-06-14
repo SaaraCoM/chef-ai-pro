@@ -1,4 +1,4 @@
-import { corsHeaders } from "../_shared/cors.ts";
+﻿import { corsHeadersFor } from "../_shared/cors.ts";
 import { rateLimitResponse } from "../_shared/rateLimit.ts";
 import { sanitizeText } from "../_shared/inputSanitizer.ts";
 import { RequestBodyError, readJsonObjectBody } from "../_shared/requestBody.ts";
@@ -23,13 +23,14 @@ function getGeminiApiKey(): string {
  * model directly with the project's GEMINI_API_KEY. Returns a data URL.
  */
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  const headers = corsHeadersFor(req);
+  if (req.method === "OPTIONS") return new Response("ok", { headers });
 
   try {
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
-        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 401, headers: { ...headers, "Content-Type": "application/json" },
       });
     }
     const { createClient } = await import("npm:@supabase/supabase-js@2");
@@ -41,7 +42,7 @@ Deno.serve(async (req) => {
     const { data: u, error: ue } = await sb.auth.getUser();
     if (ue || !u?.user) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
-        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 401, headers: { ...headers, "Content-Type": "application/json" },
       });
     }
 
@@ -50,7 +51,7 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
-    const limited = await rateLimitResponse(admin, u.user.id, "edge:generate-recipe-image", corsHeaders);
+    const limited = await rateLimitResponse(admin, u.user.id, "edge:generate-recipe-image", headers);
     if (limited) return limited;
     const { data: profileRow } = await admin
       .from("profiles")
@@ -59,7 +60,7 @@ Deno.serve(async (req) => {
       .maybeSingle();
     if (!(profileRow?.is_creator === true || profileRow?.plan === "premium")) {
       return new Response(JSON.stringify({ error: "La generación de imágenes es Premium." }), {
-        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 403, headers: { ...headers, "Content-Type": "application/json" },
       });
     }
 
@@ -67,14 +68,14 @@ Deno.serve(async (req) => {
     const prompt = sanitizeText(body?.prompt, 1200);
     if (!prompt) {
       return new Response(JSON.stringify({ error: "Prompt inválido" }), {
-        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 400, headers: { ...headers, "Content-Type": "application/json" },
       });
     }
 
     const apiKey = getGeminiApiKey();
     if (!apiKey) {
       return new Response(JSON.stringify({ error: "Error interno" }), {
-        status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 500, headers: { ...headers, "Content-Type": "application/json" },
       });
     }
 
@@ -95,14 +96,14 @@ Deno.serve(async (req) => {
 
     if (resp.status === 429) {
       return new Response(JSON.stringify({ error: "rate_limited" }), {
-        status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 429, headers: { ...headers, "Content-Type": "application/json" },
       });
     }
     if (!resp.ok) {
       const txt = await resp.text();
       console.error("Gemini image error", resp.status, txt);
       return new Response(JSON.stringify({ error: "image_error" }), {
-        status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 500, headers: { ...headers, "Content-Type": "application/json" },
       });
     }
 
@@ -120,23 +121,23 @@ Deno.serve(async (req) => {
     if (!imageUrl) {
       console.error("No image in Gemini response", JSON.stringify(data).slice(0, 500));
       return new Response(JSON.stringify({ error: "No image returned" }), {
-        status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 502, headers: { ...headers, "Content-Type": "application/json" },
       });
     }
 
     return new Response(JSON.stringify({ imageUrl }), {
-      status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      status: 200, headers: { ...headers, "Content-Type": "application/json" },
     });
   } catch (e) {
     if (e instanceof RequestBodyError) {
       return new Response(JSON.stringify({ error: e.message, details: e.details }), {
         status: e.status,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...headers, "Content-Type": "application/json" },
       });
     }
     console.error("generate-recipe-image error", e);
     return new Response(JSON.stringify({ error: "Error interno" }), {
-      status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      status: 500, headers: { ...headers, "Content-Type": "application/json" },
     });
   }
 });

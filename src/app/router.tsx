@@ -6,6 +6,8 @@ import { LoadingView } from "@/components/LoadingView";
 import NotFound from "@/pages/NotFound";
 
 const HomePage = lazy(() => import("@/pages/HomePage"));
+const LandingPage = lazy(() => import("@/pages/LandingPage"));
+const SeoRecipePage = lazy(() => import("@/pages/SeoRecipePage"));
 const LoginPage = lazy(() => import("@/features/auth/LoginPage"));
 const RegisterPage = lazy(() => import("@/features/auth/RegisterPage"));
 const ForgotPasswordPage = lazy(() => import("@/features/auth/ForgotPasswordPage"));
@@ -32,14 +34,16 @@ export function AppRouter() {
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route path="/" element={<LandingPage />} />
+        <Route path="/pricing" element={<PricingPage />} />
+        <Route path="/guias/:slug" element={<SeoRecipePage />} />
         <Route element={<ProtectedRoute><AppShell /></ProtectedRoute>}>
-          <Route path="/" element={<HomePage />} />
+          <Route path="/app" element={<HomePage />} />
           <Route path="/generate" element={<RecipeGeneratorPage />} />
           <Route path="/recipe" element={<RecipeViewPage />} />
           <Route path="/recipe/:id" element={<RecipeViewPage />} />
           <Route path="/cook" element={<CookModePage />} />
           <Route path="/saved" element={<SavedRecipesPage />} />
-          <Route path="/pricing" element={<PricingPage />} />
           <Route path="/fridge" element={<FridgePage />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/shopping-list" element={<ShoppingListPage />} />

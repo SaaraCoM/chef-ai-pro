@@ -1,6 +1,6 @@
-import Stripe from "npm:stripe@16.12.0";
+﻿import Stripe from "npm:stripe@16.12.0";
 
-import { corsHeaders } from "../_shared/cors.ts";
+import { corsHeadersFor } from "../_shared/cors.ts";
 
 function calculatePremiumExpiry(plan: string | null): string {
   const expiresAt = new Date();
@@ -27,7 +27,7 @@ function getInvoicePeriodEnd(invoice: Stripe.Invoice): string | null {
  *  - STRIPE_SECRET_KEY        (sk_live_... or sk_test_...)
  *  - STRIPE_WEBHOOK_SECRET    (whsec_... from the webhook endpoint settings)
  *
- * Configure in Stripe Dashboard → Developers → Webhooks → Add endpoint:
+ * Configure in Stripe Dashboard -> Developers -> Webhooks -> Add endpoint:
  *  URL: https://<project-ref>.functions.supabase.co/stripe-webhook
  *  Events: checkout.session.completed, invoice.paid
  *
@@ -35,9 +35,10 @@ function getInvoicePeriodEnd(invoice: Stripe.Invoice): string | null {
  * Stripe calls it without a Supabase JWT; signature verification replaces it.
  */
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  const headers = corsHeadersFor(req);
+  if (req.method === "OPTIONS") return new Response("ok", { headers });
   if (req.method !== "POST") {
-    return new Response("Method not allowed", { status: 405, headers: corsHeaders });
+    return new Response("Method not allowed", { status: 405, headers });
   }
 
   const secretKey = Deno.env.get("STRIPE_SECRET_KEY");
@@ -99,11 +100,11 @@ Deno.serve(async (req) => {
         return new Response("DB error", { status: 500 });
       }
       return new Response(JSON.stringify({ received: true, canceled: subscription.id }), {
-        status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 200, headers: { ...headers, "Content-Type": "application/json" },
       });
     } else {
       return new Response(JSON.stringify({ received: true, ignored: event.type }), {
-        status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 200, headers: { ...headers, "Content-Type": "application/json" },
       });
     }
 
@@ -125,7 +126,7 @@ Deno.serve(async (req) => {
     if (!uid) {
       console.warn("stripe-webhook: no user found", event.type, email);
       return new Response(JSON.stringify({ received: true, matched: false }), {
-        status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 200, headers: { ...headers, "Content-Type": "application/json" },
       });
     }
 
@@ -148,7 +149,7 @@ Deno.serve(async (req) => {
     }
 
     return new Response(JSON.stringify({ received: true, activated: uid }), {
-      status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      status: 200, headers: { ...headers, "Content-Type": "application/json" },
     });
   } catch (e) {
     console.error("stripe-webhook: handler error", e);

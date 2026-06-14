@@ -1,8 +1,7 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import { Download, Loader2, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { pdfService } from "@/services/pdfService";
 import type { Recipe } from "@/models/recipe";
 
 export function PdfExportButton({ recipe, advanced = true }: { recipe: Recipe; advanced?: boolean }) {
@@ -12,6 +11,7 @@ export function PdfExportButton({ recipe, advanced = true }: { recipe: Recipe; a
   const handle = async (mode: "download" | "share") => {
     setLoading(mode);
     try {
+      const { pdfService } = await import("@/services/pdfService");
       if (mode === "share") {
         const ok = await pdfService.share(recipe, { advanced });
         if (!ok) {

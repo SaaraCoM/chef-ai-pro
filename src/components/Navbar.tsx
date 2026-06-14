@@ -9,7 +9,7 @@ import { APP_NAME, APP_TAGLINE } from "@/core/constants";
 import { cn } from "@/lib/utils";
 
 const items = [
-  { to: "/", label: "Inicio", icon: ChefHat },
+  { to: "/app", label: "Inicio", icon: ChefHat },
   { to: "/generate", label: "Generar", icon: Sparkles },
   { to: "/fridge", label: "Nevera", icon: Refrigerator },
   { to: "/saved", label: "Mis recetas", icon: BookMarked },
@@ -33,7 +33,7 @@ export function Navbar({ isSidebar }: { isSidebar?: boolean }) {
   if (isSidebar) {
     return (
       <div className="flex h-full flex-col p-6">
-        <Link to="/" className="mb-10 flex flex-col items-start gap-2">
+        <Link to="/app" className="mb-10 flex flex-col items-start gap-2">
           <AppLogo variant="wordmark" className="h-14 w-48 bg-transparent" />
           <span className="text-xs font-bold text-primary">{APP_TAGLINE}</span>
         </Link>
@@ -44,7 +44,7 @@ export function Navbar({ isSidebar }: { isSidebar?: boolean }) {
               <NavLink
                 key={to}
                 to={to}
-                end={to === "/"}
+                end={to === "/app"}
                 className={({ isActive }) =>
                   cn(
                     "motion-press flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold",
@@ -107,7 +107,7 @@ export function Navbar({ isSidebar }: { isSidebar?: boolean }) {
   return (
     <header className="px-4 py-3 sm:px-6">
       <div className="flex items-center justify-between gap-4">
-        <Link to="/" className="flex items-center gap-2">
+        <Link to="/app" className="flex items-center gap-2">
           <AppLogo variant="wordmark" className="h-9 w-32 bg-transparent" />
           <span className="sr-only">{APP_NAME}</span>
         </Link>

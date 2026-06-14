@@ -4,7 +4,7 @@ import { useAuthStore } from "@/features/auth/authStore";
 import { cn } from "@/lib/utils";
 
 const items = [
-  { to: "/", label: "Inicio", icon: ChefHat },
+  { to: "/app", label: "Inicio", icon: ChefHat },
   { to: "/generate", label: "Generar", icon: Sparkles },
   { to: "/planner", label: "Planner", icon: CalendarDays },
   { to: "/shopping-list", label: "Compra", icon: ShoppingBasket },
@@ -21,7 +21,7 @@ export function MobileBottomNav() {
           <NavLink
             key={to}
             to={to}
-            end={to === "/"}
+            end={to === "/app"}
             className={({ isActive }) =>
               cn(
                 "motion-press flex flex-1 flex-col items-center gap-0.5 rounded-2xl px-2 py-1.5 text-[11px] font-bold",

@@ -1,6 +1,6 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+﻿import { createClient } from "npm:@supabase/supabase-js@2";
 
-import { corsHeaders } from "../_shared/cors.ts";
+import { corsHeadersFor } from "../_shared/cors.ts";
 import { rateLimitResponse } from "../_shared/rateLimit.ts";
 import { sanitizeText, sanitizeTextArray } from "../_shared/inputSanitizer.ts";
 import { RequestBodyError, readJsonObjectBody } from "../_shared/requestBody.ts";
@@ -16,17 +16,17 @@ class HttpError extends Error {
 }
 
 class JsonResponse {
-  static ok(body: Record<string, unknown>): Response {
+  static ok(body: Record<string, unknown>, headers: Record<string, string>): Response {
     return new Response(JSON.stringify(body), {
       status: 200,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...headers, "Content-Type": "application/json" },
     });
   }
 
-  static error(message: string, status: number, details = ""): Response {
+  static error(message: string, status: number, details: string, headers: Record<string, string>): Response {
     return new Response(JSON.stringify({ error: message, details, status }), {
       status,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...headers, "Content-Type": "application/json" },
     });
   }
 }
@@ -181,6 +181,9 @@ class GeminiProvider {
 }
 
 Deno.serve(async (req) => {
+  const headers = corsHeadersFor(req);
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers });
+
   try {
     const reader = new RequestReader();
     const env = new EnvReader();
@@ -189,21 +192,21 @@ Deno.serve(async (req) => {
     const provider = new GeminiProvider(env, promptBuilder);
 
     const { userId, adminClient } = await auth.requireUser(req);
-    const limited = await rateLimitResponse(adminClient, userId, "edge:notcooked-agent", corsHeaders);
+    const limited = await rateLimitResponse(adminClient, userId, "edge:notcooked-agent", headers);
     if (limited) return limited;
 
     const request = await reader.read(req);
     const answer = await provider.ask(request);
 
-    return JsonResponse.ok({ answer });
+    return JsonResponse.ok({ answer }, headers);
   } catch (error) {
     if (error instanceof HttpError) {
       if (error.status === 204) {
-        return new Response(null, { status: 204, headers: corsHeaders });
+        return new Response(null, { status: 204, headers });
       }
-      return JsonResponse.error(error.message, error.status, error.details);
+      return JsonResponse.error(error.message, error.status, error.details, headers);
     }
     console.error("Unexpected error", error);
-    return JsonResponse.error("Error interno del servidor", 500);
+    return JsonResponse.error("Error interno del servidor", 500, "", headers);
   }
 });

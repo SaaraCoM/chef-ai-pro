@@ -1,7 +1,7 @@
 {
   "name": "NotCooked",
   "short_name": "NotCooked",
-  "description": "Easy cooking for everyone.",
+  "description": "Recetas con IA, nutrición y cocina guiada paso a paso.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

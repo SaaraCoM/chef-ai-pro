@@ -1,4 +1,4 @@
-import { corsHeaders } from "../_shared/cors.ts";
+﻿import { corsHeadersFor } from "../_shared/cors.ts";
 import { rateLimitResponse } from "../_shared/rateLimit.ts";
 import { sanitizeHttpUrl, sanitizeText } from "../_shared/inputSanitizer.ts";
 import { RequestBodyError, readJsonObjectBody } from "../_shared/requestBody.ts";
@@ -416,14 +416,15 @@ function toRecipe(parsed: Record<string, unknown>) {
 }
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  const headers = corsHeadersFor(req);
+  if (req.method === "OPTIONS") return new Response("ok", { headers });
 
   try {
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
         status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...headers, "Content-Type": "application/json" },
       });
     }
 
@@ -437,7 +438,7 @@ Deno.serve(async (req) => {
     if (ue || !u?.user) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
         status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...headers, "Content-Type": "application/json" },
       });
     }
 
@@ -445,7 +446,7 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
-    const limited = await rateLimitResponse(admin, u.user.id, "edge:import-recipe", corsHeaders);
+    const limited = await rateLimitResponse(admin, u.user.id, "edge:import-recipe", headers);
     if (limited) return limited;
 
     const body = await readJsonObjectBody(req);
@@ -456,7 +457,7 @@ Deno.serve(async (req) => {
     if (rawUrl && !sourceUrl) {
       return new Response(JSON.stringify({ error: "URL no permitida. Usa una URL publica http/https valida." }), {
         status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...headers, "Content-Type": "application/json" },
       });
     }
 
@@ -469,7 +470,7 @@ Deno.serve(async (req) => {
               error: "No se ha podido leer el video. En YouTube hacen falta subtitulos publicos; en Instagram, Facebook o TikTok hace falta que la publicacion exponga una descripcion o caption con la receta.",
             }), {
               status: 400,
-              headers: { ...corsHeaders, "Content-Type": "application/json" },
+              headers: { ...headers, "Content-Type": "application/json" },
             });
           }
           sourceText = `${sourceText}\n\nTexto publico extraido del video:\n${transcript}`.trim();
@@ -481,7 +482,7 @@ Deno.serve(async (req) => {
             if (structuredRecipe && Array.isArray(structuredRecipe.ingredients) && structuredRecipe.ingredients.length > 0) {
               return new Response(JSON.stringify({ recipe: toRecipe(structuredRecipe) }), {
                 status: 200,
-                headers: { ...corsHeaders, "Content-Type": "application/json" },
+                headers: { ...headers, "Content-Type": "application/json" },
               });
             }
             sourceText = `${sourceText}\n\n${buildSourceTextFromHtml(html)}`.trim();
@@ -499,7 +500,7 @@ Deno.serve(async (req) => {
         error: `No se ha podido leer contenido suficiente de la URL: ${slugHint(sourceUrl) || sourceUrl}`,
       }), {
         status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...headers, "Content-Type": "application/json" },
       });
     }
 
@@ -507,7 +508,7 @@ Deno.serve(async (req) => {
     if (!apiKey) {
       return new Response(JSON.stringify({ error: "Gemini no configurado" }), {
         status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...headers, "Content-Type": "application/json" },
       });
     }
 
@@ -532,7 +533,7 @@ ${SCHEMA}`;
       console.error("import recipe gemini error", response.status, await response.text());
       return new Response(JSON.stringify({ error: "Error del proveedor de IA" }), {
         status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...headers, "Content-Type": "application/json" },
       });
     }
 
@@ -544,7 +545,7 @@ ${SCHEMA}`;
     } catch {
       return new Response(JSON.stringify({ error: "La IA devolvio un JSON invalido. Intentalo de nuevo con una URL o texto mas claro." }), {
         status: 502,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...headers, "Content-Type": "application/json" },
       });
     }
     if (sourceUrl && !parsed.source_url) parsed.source_url = sourceUrl;
@@ -555,25 +556,25 @@ ${SCHEMA}`;
         error: "La URL se ha podido leer, pero no contiene ingredientes y pasos suficientes para exportar una receta.",
       }), {
         status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...headers, "Content-Type": "application/json" },
       });
     }
 
     return new Response(JSON.stringify({ recipe: toRecipe(parsed) }), {
       status: 200,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...headers, "Content-Type": "application/json" },
     });
   } catch (error) {
     if (error instanceof RequestBodyError) {
       return new Response(JSON.stringify({ error: error.message, details: error.details }), {
         status: error.status,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...headers, "Content-Type": "application/json" },
       });
     }
     console.error("import-recipe error", error);
     return new Response(JSON.stringify({ error: "Fallo al importar receta" }), {
       status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...headers, "Content-Type": "application/json" },
     });
   }
 });

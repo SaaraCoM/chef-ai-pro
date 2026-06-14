@@ -40,7 +40,23 @@ function configuredOrigins(): string[] {
   return Array.from(origins);
 }
 
-function requestOrigin(req: any): string {
+interface CorsRequest {
+  method?: string;
+  headers?: {
+    origin?: string;
+    Origin?: string;
+  };
+}
+
+interface CorsResponse {
+  setHeader(name: string, value: string): void;
+  status(code: number): {
+    end(): void;
+    json(body: Record<string, unknown>): void;
+  };
+}
+
+function requestOrigin(req: CorsRequest): string {
   const origin = req.headers?.origin ?? req.headers?.Origin ?? "";
   return typeof origin === "string" ? cleanOrigin(origin) : "";
 }
@@ -52,7 +68,7 @@ export function isAllowedOrigin(origin: string): boolean {
     || DEFAULT_ALLOWED_ORIGIN_PATTERNS.some((pattern) => pattern.test(clean));
 }
 
-export function guardCors(req: any, res: any): boolean {
+export function guardCors(req: CorsRequest, res: CorsResponse): boolean {
   const origin = requestOrigin(req);
   const allowed = isAllowedOrigin(origin);
 

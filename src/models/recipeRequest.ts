@@ -2,9 +2,12 @@ import { z } from "zod";
 
 function cleanText(value: unknown, maxLength = 160): string {
   if (typeof value !== "string") return "";
-  return value
-    .normalize("NFKC")
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
+  return Array.from(value.normalize("NFKC"))
+    .filter((char) => {
+      const code = char.charCodeAt(0);
+      return code > 31 && code !== 127;
+    })
+    .join("")
     .replace(/<[^>]*>/g, " ")
     .replace(/\s+/g, " ")
     .trim()

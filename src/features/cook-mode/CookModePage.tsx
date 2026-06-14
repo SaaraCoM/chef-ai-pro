@@ -61,27 +61,24 @@ export default function CookModePage() {
   const [notice, setNotice] = useState("");
   const narrator = useRobotNarrator();
 
-  if (!recipe || !recipe.steps.length) {
-    return <EmptyState title="Sin pasos" description="Genera una receta primero." />;
-  }
-
-  const total = recipe.steps.length + 1;
+  const steps = recipe?.steps ?? [];
+  const total = steps.length + 1;
   const isIntro = idx === 0;
   const stepIdx = idx - 1;
-  const step = !isIntro ? recipe.steps[stepIdx] : null;
-  const stepIngredients = step ? getStepIngredients(recipe, step) : [];
+  const step = !isIntro ? steps[stepIdx] ?? null : null;
+  const stepIngredients = recipe && step ? getStepIngredients(recipe, step) : [];
   const selectedBowlItems = step ? bowlItems[stepIdx] ?? [] : [];
   const checkedItems = step ? checkItems[stepIdx] ?? [] : [];
-  const completionPercent = Math.round((completed.length / recipe.steps.length) * 100);
+  const completionPercent = steps.length > 0 ? Math.round((completed.length / steps.length) * 100) : 0;
   const score = completed.length * 100 + Object.values(bowlItems).reduce((sum, items) => sum + items.length * 10, 0);
   const missingCount = Math.max(0, stepIngredients.length - selectedBowlItems.length);
 
   const narrationText = useMemo(() => {
-    if (!step) return "";
+    if (!recipe || !step) return "";
     const visualCue = step.visualCue ? `Pista de éxito: ${step.visualCue}.` : "";
     const timer = step.timerSeconds > 0 ? `Temporizador recomendado: ${formatStepDuration(step.timerSeconds)}.` : "";
     return `Reto ${stepIdx + 1} de ${recipe.steps.length}. ${buildStepTitle(step.text, stepIdx)}. ${step.text}. ${visualCue} ${timer}`;
-  }, [recipe.steps.length, step, stepIdx]);
+  }, [recipe, step, stepIdx]);
 
   useEffect(() => {
     if (!voiceEnabled || !narrationText) return;
@@ -89,6 +86,10 @@ export default function CookModePage() {
   }, [voiceEnabled, narrationText, narrator]);
 
   useEffect(() => narrator.cancel, [narrator]);
+
+  if (!recipe || !steps.length) {
+    return <EmptyState title="Sin pasos" description="Genera una receta primero." />;
+  }
 
   const goNext = () => {
     setNotice("");

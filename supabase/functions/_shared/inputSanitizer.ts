@@ -1,12 +1,18 @@
-const CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
 const HTML_TAGS = /<[^>]*>/g;
 const WHITESPACE = /\s+/g;
 
+function removeControlChars(value: string): string {
+  return Array.from(value)
+    .filter((char) => {
+      const code = char.charCodeAt(0);
+      return code > 31 && code !== 127;
+    })
+    .join("");
+}
+
 export function sanitizeText(value: unknown, maxLength = 500): string {
   if (typeof value !== "string") return "";
-  return value
-    .normalize("NFKC")
-    .replace(CONTROL_CHARS, "")
+  return removeControlChars(value.normalize("NFKC"))
     .replace(HTML_TAGS, " ")
     .replace(WHITESPACE, " ")
     .trim()

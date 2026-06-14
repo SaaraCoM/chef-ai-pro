@@ -95,10 +95,10 @@ export default function LandingPage() {
           </nav>
           <div className="flex items-center gap-2">
             <Button variant="ghost" asChild className="rounded-xl font-bold">
-              <Link to="/login">Entrar</Link>
+              <Link to="/login" state={{ from: { pathname: "/app" } }}>Entrar</Link>
             </Button>
             <Button asChild className="rounded-xl bg-primary font-bold text-primary-foreground hover:bg-primary/90">
-              <Link to="/register">Crear cuenta</Link>
+              <Link to="/register" state={{ from: { pathname: "/app" } }}>Crear cuenta</Link>
             </Button>
           </div>
         </div>
@@ -222,7 +222,7 @@ export default function LandingPage() {
               </p>
             </div>
             <Button asChild size="lg" variant="secondary" className="mt-6 h-12 rounded-2xl font-black lg:mt-0">
-              <Link to="/register">Crear cuenta gratis</Link>
+              <Link to="/register" state={{ from: { pathname: "/app" } }}>Crear cuenta gratis</Link>
             </Button>
           </div>
         </section>

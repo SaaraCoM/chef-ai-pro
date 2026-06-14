@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -25,6 +25,8 @@ type Form = z.infer<typeof schema>;
 export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
+  const from = (location.state as { from?: { pathname: string } } | null)?.from?.pathname || "/app";
   const form = useForm<Form>({ resolver: zodResolver(schema), defaultValues: { displayName: "", email: "", password: "" } });
 
   const onSubmit = async (data: Form) => {
@@ -32,7 +34,7 @@ export default function RegisterPage() {
     try {
       await authRepository.register(data.email, data.password, data.displayName);
       toast.success("Cuenta creada. Bienvenido a " + APP_NAME);
-      navigate("/", { replace: true });
+      navigate(from, { replace: true });
     } catch (e) {
       toast.error(friendlyAuthError((e as { code?: string; message?: string })?.code ?? (e as Error)?.message));
     } finally {
@@ -109,7 +111,7 @@ export default function RegisterPage() {
               Crear cuenta
             </Button>
             <p className="text-center text-sm text-muted-foreground">
-              ¿Ya tienes cuenta? <Link to="/login" className="font-semibold text-primary hover:underline">Entrar</Link>
+              ¿Ya tienes cuenta? <Link to="/login" state={{ from: { pathname: from } }} className="font-semibold text-primary hover:underline">Entrar</Link>
             </p>
           </form>
         </div>

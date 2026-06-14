@@ -25,7 +25,7 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
-  const from = (location.state as { from?: { pathname: string } } | null)?.from?.pathname || "/";
+  const from = (location.state as { from?: { pathname: string } } | null)?.from?.pathname || "/app";
 
   const form = useForm<Form>({ resolver: zodResolver(schema), defaultValues: { email: "", password: "" } });
 
@@ -109,7 +109,7 @@ export default function LoginPage() {
               <Link to="/forgot-password" className="font-semibold text-primary hover:underline">He olvidado mi contraseña</Link>
             </p>
             <p className="text-center text-sm text-muted-foreground">
-              ¿No tienes cuenta? <Link to="/register" className="font-semibold text-primary hover:underline">Regístrate</Link>
+              ¿No tienes cuenta? <Link to="/register" state={{ from: { pathname: from } }} className="font-semibold text-primary hover:underline">Regístrate</Link>
             </p>
           </form>
         </div>

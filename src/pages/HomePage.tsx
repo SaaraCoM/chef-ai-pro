@@ -81,79 +81,77 @@ export default function HomePage() {
   const user = useAuthStore((s) => s.user);
 
   return (
-    <div className="space-y-6 pb-10">
+    <div className="space-y-10 pb-10">
       <Seo
         title="NotCooked - Easy cooking for everyone"
         description="Easy cooking for everyone. Genera recetas con IA, ajusta raciones y cocina paso a paso con una guía clara."
-        path="/"
+        path="/app"
+        noIndex
       />
 
-      <section className="grid gap-5 lg:grid-cols-[minmax(0,1.12fr)_minmax(320px,0.88fr)] lg:items-stretch">
-        <div className="relative overflow-hidden rounded-[2rem] border border-border bg-card p-7 shadow-soft sm:p-9 lg:p-10">
-          <div className="absolute -right-28 -top-28 h-72 w-72 rounded-full bg-primary/12 blur-3xl" aria-hidden="true" />
-          <div className="relative max-w-3xl">
-            <div className="mb-7 inline-flex items-center gap-3 rounded-[1.6rem] border border-primary/20 bg-secondary px-3 py-2">
-              <AppLogo className="h-12 w-12 rounded-[1.35rem]" />
-              <span>
-                <span className="block text-xl font-semibold leading-none text-foreground">NotCooked</span>
-                <span className="mt-1 block text-sm font-semibold text-primary">{APP_TAGLINE}</span>
-              </span>
-            </div>
+      <section className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
+        <div className="pt-2">
+          <div className="mb-7 inline-flex items-center gap-3">
+            <AppLogo className="h-12 w-12 rounded-[1.35rem]" />
+            <span>
+              <span className="block text-xl font-semibold leading-none text-foreground">NotCooked</span>
+              <span className="mt-1 block text-sm font-semibold text-primary">{APP_TAGLINE}</span>
+            </span>
+          </div>
 
-            {user?.displayName ? (
-              <p className="mb-3 text-sm font-semibold text-primary">Hola, {user.displayName}</p>
-            ) : null}
-            <h1 className="max-w-[12ch] text-4xl font-semibold leading-[0.98] text-foreground sm:text-5xl md:text-[4rem]">
-              Cocina fácil para todos
-            </h1>
-            <p className="mt-5 max-w-2xl text-base leading-7 text-muted-foreground sm:text-lg">
-              Genera recetas, adapta lo que tienes y sigue cada paso con una interfaz amable,
-              limpia y pensada para cocinar sin complicarte.
-            </p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Button
-                asChild
-                size="lg"
-                className="h-12 rounded-2xl bg-primary px-6 font-semibold text-primary-foreground shadow-elegant hover:bg-primary/90"
-              >
-                <Link to="/generate">
-                  <Sparkles className="h-5 w-5" />
-                  Crear receta
-                </Link>
-              </Button>
-              <Button
-                asChild
-                size="lg"
-                variant="outline"
-                className="h-12 rounded-2xl border-border bg-card px-6 font-semibold text-foreground hover:border-primary/35 hover:bg-secondary"
-              >
-                <Link to="/fridge">
-                  <Refrigerator className="h-5 w-5" />
-                  Usar mi nevera
-                </Link>
-              </Button>
-            </div>
+          {user?.displayName ? (
+            <p className="mb-3 text-sm font-semibold text-primary">Hola, {user.displayName}</p>
+          ) : null}
+          <h1 className="max-w-[13ch] text-4xl font-semibold leading-[0.98] text-foreground sm:text-5xl md:text-[4rem]">
+            Cocina fácil para todos
+          </h1>
+          <p className="mt-5 max-w-2xl text-base leading-7 text-muted-foreground sm:text-lg">
+            Genera recetas, adapta lo que tienes y sigue cada paso con una interfaz amable,
+            limpia y pensada para cocinar sin complicarte.
+          </p>
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <Button
+              asChild
+              size="lg"
+              className="h-12 rounded-2xl bg-primary px-6 font-semibold text-primary-foreground shadow-elegant hover:bg-primary/90"
+            >
+              <Link to="/generate">
+                <Sparkles className="h-5 w-5" />
+                Crear receta
+              </Link>
+            </Button>
+            <Button
+              asChild
+              size="lg"
+              variant="outline"
+              className="h-12 rounded-2xl border-border bg-transparent px-6 font-semibold text-foreground hover:border-primary/35 hover:bg-secondary"
+            >
+              <Link to="/fridge">
+                <Refrigerator className="h-5 w-5" />
+                Usar mi nevera
+              </Link>
+            </Button>
           </div>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
+        <nav className="divide-y divide-border border-y border-border">
           {quickActions.map((action) => {
             const Icon = action.icon;
             return (
               <Link
                 key={action.to}
                 to={action.to}
-                className="action-tile group flex min-h-[104px] items-center gap-4 rounded-[1.5rem] p-4"
+                className="group flex min-h-[92px] items-center gap-4 py-4"
               >
                 <span
                   className={cn(
-                    "flex h-12 w-12 shrink-0 items-center justify-center rounded-[1.2rem] border transition-[background-color,border-color,color,transform] duration-150 ease-out group-hover:scale-[1.03]",
+                    "flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl transition-[background-color,color,transform] duration-150 ease-out group-hover:scale-[1.03]",
                     action.primary
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : "border-primary/15 bg-secondary text-primary",
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-secondary text-primary",
                   )}
                 >
-                  <Icon className="h-6 w-6" />
+                  <Icon className="h-5 w-5" />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="mb-1 block font-semibold text-foreground">{action.title}</span>
@@ -163,44 +161,45 @@ export default function HomePage() {
               </Link>
             );
           })}
-        </div>
+        </nav>
       </section>
 
-      <section className="rounded-[2rem] border border-primary/20 bg-secondary p-6 sm:p-7">
-        <div className="grid gap-3 sm:grid-cols-3">
+      <section className="border-y border-border bg-card py-6">
+        <div className="grid gap-6 sm:grid-cols-3">
           {productSteps.map((item) => {
             const Icon = item.icon;
             return (
-              <div key={item.title} className="rounded-[1.4rem] border border-primary/15 bg-card p-4 shadow-soft">
-                <Icon className="mb-3 h-5 w-5 text-primary" />
-                <p className="font-semibold text-foreground">{item.title}</p>
-                <p className="mt-1 text-sm leading-5 text-muted-foreground">{item.description}</p>
+              <div key={item.title} className="flex gap-3">
+                <Icon className="mt-1 h-5 w-5 shrink-0 text-primary" />
+                <span>
+                  <p className="font-semibold text-foreground">{item.title}</p>
+                  <p className="mt-1 text-sm leading-5 text-muted-foreground">{item.description}</p>
+                </span>
               </div>
             );
           })}
         </div>
       </section>
 
-      <section className="grid gap-4 md:grid-cols-3">
+      <section className="grid gap-3">
         {secondaryActions.map((action) => {
           const Icon = action.icon;
           return (
-            <article
+            <Link
               key={action.to}
-              className="motion-surface flex min-h-[220px] flex-col rounded-[1.5rem] border border-border bg-card p-5 shadow-soft"
+              to={action.to}
+              className="group flex items-center gap-4 border-b border-border py-5"
             >
-              <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-[1.2rem] bg-secondary text-primary">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-secondary text-primary">
                 <Icon className="h-5 w-5" />
-              </div>
-              <h3 className="text-xl font-semibold leading-6 text-foreground">{action.title}</h3>
-              <p className="mt-2 flex-1 text-sm leading-6 text-muted-foreground">{action.description}</p>
-              <Link
-                to={action.to}
-                className="motion-press mt-5 inline-flex h-11 items-center justify-center rounded-2xl bg-secondary px-4 text-sm font-semibold text-foreground outline-none hover:bg-primary hover:text-primary-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-              >
-                {action.cta}
-              </Link>
-            </article>
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-xl font-semibold leading-6 text-foreground">{action.title}</span>
+                <span className="mt-1 block text-sm leading-6 text-muted-foreground">{action.description}</span>
+              </span>
+              <span className="hidden text-sm font-semibold text-primary sm:inline">{action.cta}</span>
+              <ArrowRight className="h-5 w-5 text-muted-foreground transition-transform group-hover:translate-x-1" />
+            </Link>
           );
         })}
       </section>

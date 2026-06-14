@@ -2,7 +2,6 @@ import { Link } from "react-router-dom";
 import {
   ArrowRight,
   BookOpenCheck,
-  CalendarDays,
   CheckCircle2,
   ChefHat,
   Clock3,
@@ -106,9 +105,9 @@ export default function LandingPage() {
       </header>
 
       <main>
-        <section className="mx-auto grid max-w-7xl gap-10 px-4 py-10 sm:px-6 sm:py-16 lg:grid-cols-[1.02fr_0.98fr] lg:items-center lg:px-8">
+        <section className="mx-auto grid max-w-7xl gap-12 px-4 py-10 sm:px-6 sm:py-16 lg:grid-cols-[1.02fr_0.98fr] lg:items-center lg:px-8">
           <div>
-            <p className="mb-4 inline-flex rounded-full border border-primary/20 bg-secondary px-4 py-2 text-sm font-bold text-primary">
+            <p className="mb-4 inline-flex border-b-2 border-primary pb-1 text-sm font-black text-primary">
               {APP_TAGLINE}
             </p>
             <h1 className="max-w-4xl text-balance text-4xl font-black leading-[0.98] tracking-normal text-foreground sm:text-5xl lg:text-6xl">
@@ -133,61 +132,62 @@ export default function LandingPage() {
                 asChild
                 size="lg"
                 variant="outline"
-                className="h-12 rounded-2xl border-border bg-card px-6 font-bold"
+                className="h-12 rounded-2xl border-border bg-transparent px-6 font-bold"
               >
                 <Link to="/pricing">Ver Premium</Link>
               </Button>
             </div>
           </div>
 
-          <div className="relative">
-            <div className="rounded-[2rem] border border-border bg-card p-5 shadow-soft">
-              <div className="mb-5 flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-sm font-bold text-primary">Receta inteligente</p>
-                  <h2 className="text-2xl font-black">Cena en 28 minutos</h2>
-                </div>
-                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground">
-                  <Utensils className="h-6 w-6" />
-                </span>
+          <div className="border-y border-border py-6 lg:border-y-0 lg:border-l lg:py-2 lg:pl-10">
+            <div className="mb-6 flex items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-bold text-primary">Receta inteligente</p>
+                <h2 className="text-2xl font-black">Cena en 28 minutos</h2>
               </div>
-              <div className="grid gap-3">
-                {examples.map((example) => (
-                  <div key={example} className="flex items-center justify-between rounded-2xl border border-border bg-background px-4 py-3">
-                    <span className="font-semibold">{example}</span>
-                    <Sparkles className="h-4 w-4 text-primary" />
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground">
+                <Utensils className="h-6 w-6" />
+              </span>
+            </div>
+            <div className="divide-y divide-border">
+              {examples.map((example) => (
+                <div key={example} className="flex items-center justify-between py-4">
+                  <span className="font-semibold">{example}</span>
+                  <Sparkles className="h-4 w-4 text-primary" />
+                </div>
+              ))}
+            </div>
+            <div className="mt-6 grid gap-5 sm:grid-cols-3">
+              {[
+                { icon: Clock3, label: "Tiempos" },
+                { icon: BookOpenCheck, label: "Pasos" },
+                { icon: ShoppingBasket, label: "Compra" },
+              ].map((item) => {
+                const Icon = item.icon;
+                return (
+                  <div key={item.label} className="flex items-center gap-2 text-sm font-black">
+                    <Icon className="h-5 w-5 text-primary" />
+                    <span>{item.label}</span>
                   </div>
-                ))}
-              </div>
-              <div className="mt-5 grid gap-3 sm:grid-cols-3">
-                <div className="rounded-2xl bg-secondary p-4">
-                  <Clock3 className="mb-2 h-5 w-5 text-primary" />
-                  <p className="text-sm font-bold">Tiempos</p>
-                </div>
-                <div className="rounded-2xl bg-secondary p-4">
-                  <BookOpenCheck className="mb-2 h-5 w-5 text-primary" />
-                  <p className="text-sm font-bold">Pasos</p>
-                </div>
-                <div className="rounded-2xl bg-secondary p-4">
-                  <ShoppingBasket className="mb-2 h-5 w-5 text-primary" />
-                  <p className="text-sm font-bold">Compra</p>
-                </div>
-              </div>
+                );
+              })}
             </div>
           </div>
         </section>
 
         <section id="como-funciona" className="border-y border-border bg-card">
-          <div className="mx-auto grid max-w-7xl gap-4 px-4 py-10 sm:px-6 md:grid-cols-3 lg:px-8">
+          <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-3 lg:px-8">
             {workflow.map((item) => {
               const Icon = item.icon;
               return (
-                <article key={item.title} className="rounded-[1.5rem] border border-border bg-background p-5">
-                  <span className="mb-4 flex h-11 w-11 items-center justify-center rounded-2xl bg-secondary text-primary">
+                <article key={item.title} className="flex gap-4">
+                  <span className="mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-secondary text-primary">
                     <Icon className="h-5 w-5" />
                   </span>
-                  <h3 className="text-xl font-black">{item.title}</h3>
-                  <p className="mt-2 leading-7 text-muted-foreground">{item.description}</p>
+                  <span>
+                    <h3 className="text-xl font-black">{item.title}</h3>
+                    <p className="mt-2 leading-7 text-muted-foreground">{item.description}</p>
+                  </span>
                 </article>
               );
             })}
@@ -202,9 +202,9 @@ export default function LandingPage() {
                 No solo genera texto: organiza la receta para que puedas decidir, comprar y cocinar desde el móvil.
               </p>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
               {benefits.map((benefit) => (
-                <div key={benefit} className="flex items-start gap-3 rounded-2xl border border-border bg-card p-4 font-semibold">
+                <div key={benefit} className="flex items-start gap-3 border-b border-border pb-4 font-semibold">
                   <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-accent" />
                   <span>{benefit}</span>
                 </div>
@@ -214,7 +214,7 @@ export default function LandingPage() {
         </section>
 
         <section className="mx-auto max-w-7xl px-4 pb-14 sm:px-6 lg:px-8">
-          <div className="rounded-[2rem] bg-primary p-6 text-primary-foreground sm:p-8 lg:flex lg:items-center lg:justify-between">
+          <div className="bg-primary p-6 text-primary-foreground sm:p-8 lg:flex lg:items-center lg:justify-between">
             <div>
               <h2 className="text-3xl font-black">Empieza con una receta ahora</h2>
               <p className="mt-2 max-w-2xl text-primary-foreground/90">

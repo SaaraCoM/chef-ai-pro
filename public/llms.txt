@@ -7,7 +7,7 @@ NotCooked es una aplicación web que crea recetas reproducibles con técnicas cu
 ## Pages
 
 - [Inicio](/): Resumen del producto y acceso al generador de recetas.
-- [Precios y planes](/pricing): Plan gratuito y Premium (mensual y anual), pago con tarjeta o Bizum.
+- [Precios y planes](/pricing): Plan gratuito y Premium (mensual y anual), pago con tarjeta.
 - [Crear cuenta](/register): Registro de usuarios.
 
 ## Optional

@@ -21,7 +21,6 @@ const FridgePage = lazy(() => import("@/features/fridge/FridgePage"));
 const ProfilePage = lazy(() => import("@/features/profile/ProfilePage"));
 const MealPlannerPage = lazy(() => import("@/features/meal-planner/MealPlannerPage"));
 const BatchCookingPage = lazy(() => import("@/features/batch-cooking/BatchCookingPage"));
-const AdminBizumPage = lazy(() => import("@/features/admin/AdminBizumPage"));
 const ShoppingListPage = lazy(() => import("@/features/shopping-list/ShoppingListPage"));
 const ImportRecipePage = lazy(() => import("@/features/import-recipes/ImportRecipePage"));
 import { PremiumGate } from "@/components/PremiumGate";
@@ -70,7 +69,6 @@ export function AppRouter() {
               </PremiumGate>
             }
           />
-          <Route path="/admin/bizum" element={<AdminBizumPage />} />
         </Route>
         <Route path="/404" element={<NotFound />} />
         <Route path="*" element={<Navigate to="/404" replace />} />

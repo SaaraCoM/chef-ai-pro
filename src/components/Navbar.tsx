@@ -1,5 +1,5 @@
 import { Link, NavLink, useNavigate } from "react-router-dom";
-import { ChefHat, LogOut, Sparkles, BookMarked, Crown, Refrigerator, User, CalendarDays, Layers, Shield, ShoppingBasket, Upload } from "lucide-react";
+import { ChefHat, LogOut, Sparkles, BookMarked, Crown, Refrigerator, User, CalendarDays, Layers, ShoppingBasket, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { AppLogo } from "@/components/AppLogo";
@@ -22,7 +22,6 @@ const items = [
 export function Navbar({ isSidebar }: { isSidebar?: boolean }) {
   const user = useAuthStore((s) => s.user);
   const isPremium = useAuthStore((s) => s.isPremium);
-  const isCreator = useAuthStore((s) => s.profile?.isCreator ?? false);
   const navigate = useNavigate();
 
   const handleLogout = async () => {
@@ -77,12 +76,6 @@ export function Navbar({ isSidebar }: { isSidebar?: boolean }) {
               <Button variant="ghost" asChild className="motion-press w-full justify-start rounded-xl text-muted-foreground hover:bg-secondary/70 hover:text-foreground">
                 <Link to="/profile"><User className="mr-2 h-4 w-4" /> Perfil</Link>
               </Button>
-              
-              {isCreator && (
-                <Button variant="ghost" asChild className="motion-press w-full justify-start rounded-xl text-muted-foreground hover:bg-secondary/70 hover:text-foreground">
-                  <Link to="/admin/bizum"><Shield className="mr-2 h-4 w-4" /> Admin</Link>
-                </Button>
-              )}
               
               <Button variant="ghost" onClick={handleLogout} className="motion-press w-full justify-start rounded-xl text-muted-foreground hover:bg-destructive/10 hover:text-destructive">
                 <LogOut className="mr-2 h-4 w-4" /> Salir

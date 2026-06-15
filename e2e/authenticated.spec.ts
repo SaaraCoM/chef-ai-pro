@@ -22,21 +22,22 @@ test("generador permite preparar una peticion de receta", async ({ page }) => {
 test("importar receta permite texto y boton de guardado aparece tras importar", async ({ page }) => {
   await login(page);
   await page.goto("/import");
-  await expect(page.getByText(/Importar receta/i).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Trae cualquier receta/i })).toBeVisible();
   await page.getByText(/Texto/i).click();
   await page.getByRole("textbox").last().fill("Tortilla rapida: bate dos huevos, sal, queso y cocina en sarten 3 minutos.");
-  await expect(page.getByRole("button", { name: /Importar|Analizar/i }).first()).toBeEnabled();
+  await expect(page.getByRole("button", { name: /Interpretar receta/i })).toBeEnabled();
 });
 
 test("planner esta protegido por premium gate si la cuenta no es premium", async ({ page }) => {
   await login(page);
   await page.goto("/planner");
-  await expect(page.getByText(/Premium/i).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Meal planner Premium/i })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Hazte Premium/i })).toBeVisible();
 });
 
 test("recetas guardadas permite revisar recetas del usuario", async ({ page }) => {
   await login(page);
   await page.goto("/saved");
-  await expect(page.getByText(/Mis recetas/i).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Mis recetas/i })).toBeVisible();
 });
 

@@ -40,6 +40,7 @@ export default function ImportRecipePage() {
   const navigate = useNavigate();
   const setRecipe = useRecipeStore((state) => state.setRecipe);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const [url, setUrl] = useState("");
   const [text, setText] = useState("");
   const [imageDataUrl, setImageDataUrl] = useState("");
@@ -169,6 +170,14 @@ export default function ImportRecipePage() {
               className="hidden"
               onChange={(event) => void handleImage(event.target.files?.[0])}
             />
+            <input
+              ref={cameraInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              onChange={(event) => void handleImage(event.target.files?.[0])}
+            />
             <div className="flex flex-col gap-3 border border-dashed border-border bg-card p-4 sm:flex-row sm:items-center">
               <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-secondary text-primary">
                 {imageDataUrl ? <FileImage className="h-5 w-5" /> : <Camera className="h-5 w-5" />}
@@ -188,15 +197,20 @@ export default function ImportRecipePage() {
                       setImageDataUrl("");
                       setImageName("");
                       if (fileInputRef.current) fileInputRef.current.value = "";
+                      if (cameraInputRef.current) cameraInputRef.current.value = "";
                     }}
                     aria-label="Quitar imagen"
                   >
                     <X className="h-4 w-4" />
                   </Button>
                 ) : null}
+                <Button type="button" variant="outline" className="rounded-xl" onClick={() => cameraInputRef.current?.click()}>
+                  <Camera className="mr-2 h-4 w-4" />
+                  Hacer foto
+                </Button>
                 <Button type="button" variant="outline" className="rounded-xl" onClick={() => fileInputRef.current?.click()}>
                   <Upload className="mr-2 h-4 w-4" />
-                  Foto
+                  Subir foto
                 </Button>
               </div>
             </div>

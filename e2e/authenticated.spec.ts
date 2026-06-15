@@ -23,6 +23,8 @@ test("importar receta permite texto y boton de guardado aparece tras importar", 
   await login(page);
   await page.goto("/import");
   await expect(page.getByRole("heading", { name: /Trae cualquier receta/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Hacer foto/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Subir foto/i })).toBeVisible();
   await page.getByText(/Texto/i).click();
   await page.getByRole("textbox").last().fill("Tortilla rapida: bate dos huevos, sal, queso y cocina en sarten 3 minutos.");
   await expect(page.getByRole("button", { name: /Interpretar receta/i })).toBeEnabled();

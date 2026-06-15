@@ -30,6 +30,10 @@ function normalizePreferences(raw: unknown): UserPreferences {
   };
 }
 
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 function rowToProfile(r: ProfileRow): UserProfile {
   return {
     id: r.id,
@@ -110,6 +114,59 @@ export const profileService = {
     }
     if (error) throw error;
     return data ? rowToProfile(data as ProfileRow) : null;
+  },
+
+  async saveInitialPreferences(
+    uid: string,
+    email: string | null,
+    displayName: string,
+    preferences: UserPreferences
+  ): Promise<UserProfile | null> {
+    let lastError: unknown = null;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        const updated = await this.updatePreferences(uid, preferences);
+        if (updated) return updated;
+
+        const { data, error } = await supabase
+          .from("profiles")
+          .upsert(
+            {
+              id: uid,
+              email,
+              display_name: displayName,
+              preferences: preferences as unknown as Json,
+            },
+            { onConflict: "id" }
+          )
+          .select(SELECT_COLS)
+          .maybeSingle();
+
+        if (error && String(error.message).includes("premium_expires_at")) {
+          const { data: legacyData, error: legacyError } = await supabase
+            .from("profiles")
+            .upsert(
+              {
+                id: uid,
+                email,
+                display_name: displayName,
+                preferences: preferences as unknown as Json,
+              },
+              { onConflict: "id" }
+            )
+            .select(SELECT_COLS_LEGACY)
+            .maybeSingle();
+          if (legacyError) throw legacyError;
+          return legacyData ? rowToProfile(legacyData as ProfileRow) : null;
+        }
+        if (error) throw error;
+        return data ? rowToProfile(data as ProfileRow) : null;
+      } catch (error) {
+        lastError = error;
+        await sleep(350);
+      }
+    }
+    throw lastError instanceof Error ? lastError : new Error("No se pudo guardar el perfil inicial");
   },
 
 };

@@ -26,6 +26,27 @@ export const emptyPreferences = (): UserPreferences => ({
   studentMode: true,
 });
 
+export function preferencesForCookingLevel(level: UserPreferences["cookingLevel"]): UserPreferences {
+  const base = emptyPreferences();
+  if (level === "intermedio") {
+    return {
+      ...base,
+      cookingLevel: "intermedio",
+      weeklyBudgetEuros: 45,
+      studentMode: false,
+    };
+  }
+  if (level === "principiante") {
+    return {
+      ...base,
+      cookingLevel: "principiante",
+      weeklyBudgetEuros: 35,
+      studentMode: false,
+    };
+  }
+  return base;
+}
+
 export interface UserProfile {
   id: string;
   email: string | null;

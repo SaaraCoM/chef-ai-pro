@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import type { AppUser } from "@/models/appUser";
+import type { AppUser, UserPreferences } from "@/models/appUser";
 
 type SbUser = { id: string; email?: string | null; user_metadata?: Record<string, unknown> } | null | undefined;
 
@@ -29,13 +29,13 @@ export const authService = {
     return toAppUser(data.user as SbUser)!;
   },
 
-  async register(email: string, password: string, displayName: string): Promise<AppUser> {
+  async register(email: string, password: string, displayName: string, preferences?: UserPreferences): Promise<AppUser> {
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: {
         emailRedirectTo: `${window.location.origin}/`,
-        data: { display_name: displayName },
+        data: { display_name: displayName, preferences },
       },
     });
     if (error) throw Object.assign(new Error(error.message), { code: error.message });

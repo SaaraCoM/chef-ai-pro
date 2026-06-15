@@ -1,4 +1,4 @@
-import { Clock, Flame, Gauge } from "lucide-react";
+import { Clock, Euro, Flame, Gauge } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useRecipeStore } from "./recipeStore";
 
@@ -22,6 +22,11 @@ export function RecipeDetails() {
         <Badge variant="secondary" className="gap-1.5 px-3 py-1.5">
           <Flame className="h-3.5 w-3.5" /> {kcal} kcal
         </Badge>
+        {recipe.budget?.estimatedPerServingEuros ? (
+          <Badge variant="secondary" className="gap-1.5 px-3 py-1.5">
+            <Euro className="h-3.5 w-3.5" /> {recipe.budget.estimatedPerServingEuros.toFixed(2)} / racion
+          </Badge>
+        ) : null}
       </div>
       {recipe.assumptions?.length ? (
         <div className="rounded-2xl border border-border/60 bg-muted/40 p-4 text-sm">

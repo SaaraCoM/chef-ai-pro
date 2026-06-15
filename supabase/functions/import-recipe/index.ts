@@ -9,13 +9,13 @@ function getSupabaseAuthKey(): string {
     ?? "";
 }
 
-const SYSTEM_PROMPT = `Convierte recetas externas en JSON valido para NotCooked. No inventes datos si faltan: usa valores razonables y marca cantidades ambiguas con quantity=0 y unit="". Actua tambien como agente nutricional prudente: estima calorias, macros, fibra, azucar y sodio a partir de ingredientes, cantidades, raciones y metodo de coccion. Devuelve solo JSON.`;
+const SYSTEM_PROMPT = `Convierte recetas externas en JSON valido para NotCooked. No inventes datos si faltan: usa valores razonables y marca cantidades ambiguas con quantity=0 y unit="". Actua tambien como chef docente de nivel cero para estudiantes que viven solos y como agente nutricional prudente: estima calorias, macros, fibra, azucar y sodio a partir de ingredientes, cantidades, raciones y metodo de coccion. Devuelve solo JSON.`;
 
 const SCHEMA = `{
   "title": "",
   "description": "",
-  "ingredients": [{ "name": "", "quantity": 0, "unit": "", "substitutions": [] }],
-  "steps": [{ "text": "", "timeMinutes": 0, "visualCue": "", "timerSeconds": 0, "stepIngredients": [] }],
+  "ingredients": [{ "name": "", "quantity": 0, "unit": "", "substitutions": [], "budgetSubstitutions": [] }],
+  "steps": [{ "text": "", "timeMinutes": 0, "visualCue": "", "timerSeconds": 0, "stepIngredients": [], "beginnerTip": "", "commonMistake": "", "visualReference": "" }],
   "servings": 2,
   "prep_time": 0,
   "cook_time": 0,
@@ -32,6 +32,9 @@ const SCHEMA = `{
     "stepInsights": [{ "title": "", "instruction": "" }],
     "disclaimer": "Valores estimados por IA; pueden variar segun marcas, cantidades exactas y metodos de coccion."
   },
+  "budget": { "estimatedTotalEuros": 0, "estimatedPerServingEuros": 0, "confidence": "", "savingTips": [] },
+  "studentShopping": { "buyOnlyIfMissing": [], "pantryBasics": [], "cheapSwaps": [] },
+  "beginnerGuide": { "level": "Nivel cero", "techniques": [], "safetyWarnings": [], "weeklyCheapMenuIdeas": [] },
   "tags": [],
   "source_url": "",
   "image_url": ""
@@ -96,6 +99,11 @@ function readNumber(value: unknown, fallback = 0): number {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
 }
 
+function readStringArray(value: unknown): string[] {
+  if (typeof value === "string") return value.trim() ? [value.trim()] : [];
+  return asArray(value).map((item) => readString(item)).filter(Boolean);
+}
+
 function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
@@ -142,6 +150,35 @@ function nutritionAnalysis(value: unknown, kcal: unknown, servings: number) {
   };
 }
 
+function budget(value: unknown) {
+  const source = asRecord(value);
+  return {
+    estimatedTotalEuros: readNumber(source.estimatedTotalEuros, 0),
+    estimatedPerServingEuros: readNumber(source.estimatedPerServingEuros, 0),
+    confidence: readString(source.confidence) || "Estimacion orientativa",
+    savingTips: readStringArray(source.savingTips).slice(0, 4),
+  };
+}
+
+function studentShopping(value: unknown) {
+  const source = asRecord(value);
+  return {
+    buyOnlyIfMissing: readStringArray(source.buyOnlyIfMissing).slice(0, 8),
+    pantryBasics: readStringArray(source.pantryBasics).slice(0, 8),
+    cheapSwaps: readStringArray(source.cheapSwaps).slice(0, 4),
+  };
+}
+
+function beginnerGuide(value: unknown) {
+  const source = asRecord(value);
+  return {
+    level: readString(source.level) || "Nivel cero",
+    techniques: readStringArray(source.techniques).slice(0, 5),
+    safetyWarnings: readStringArray(source.safetyWarnings).slice(0, 5),
+    weeklyCheapMenuIdeas: readStringArray(source.weeklyCheapMenuIdeas).slice(0, 5),
+  };
+}
+
 function findRecipeNode(value: unknown): Record<string, unknown> | null {
   if (!value || typeof value !== "object") return null;
   if (Array.isArray(value)) {
@@ -176,9 +213,9 @@ function parseJsonLdRecipe(html: string, sourceUrl: string): Record<string, unkn
       if (!recipe) continue;
 
       const instructions = asArray(recipe.recipeInstructions).map((item) => {
-        if (typeof item === "string") return { text: item, timeMinutes: 0, visualCue: "", timerSeconds: 0, stepIngredients: [] };
+        if (typeof item === "string") return { text: item, timeMinutes: 0, visualCue: "", timerSeconds: 0, stepIngredients: [], beginnerTip: "", commonMistake: "", visualReference: "" };
         const text = readString(item);
-        return { text, timeMinutes: 0, visualCue: "", timerSeconds: 0, stepIngredients: [] };
+        return { text, timeMinutes: 0, visualCue: "", timerSeconds: 0, stepIngredients: [], beginnerTip: "", commonMistake: "", visualReference: "" };
       }).filter((step) => step.text);
 
       const ingredients = asArray(recipe.recipeIngredient).map((item) => ({
@@ -186,6 +223,7 @@ function parseJsonLdRecipe(html: string, sourceUrl: string): Record<string, unkn
         quantity: 0,
         unit: "",
         substitutions: [],
+        budgetSubstitutions: [],
       })).filter((ingredient) => ingredient.name);
 
       const imageValue = Array.isArray(recipe.image) ? recipe.image[0] : recipe.image;
@@ -454,6 +492,30 @@ function toRecipe(parsed: Record<string, unknown>) {
   const total = Number(parsed.total_time ?? parsed.prep_time ?? parsed.cook_time ?? 0) || 0;
   const servings = Number(parsed.servings ?? 2) || 2;
   const kcal = readNumber(parsed.kcal, readNumber(asRecord(asRecord(parsed.nutritionAnalysis).perServing).kcal, 0));
+  const ingredients = asArray(parsed.ingredients).map((item) => {
+    const row = asRecord(item);
+    return {
+      name: readString(row.name) || readString(row.text),
+      quantity: readNumber(row.quantity, 0),
+      unit: readString(row.unit),
+      substitutions: readStringArray(row.substitutions),
+      budgetSubstitutions: readStringArray(row.budgetSubstitutions),
+    };
+  }).filter((ingredient) => ingredient.name);
+  const steps = asArray(parsed.steps).map((item) => {
+    const row = asRecord(item);
+    const text = readString(row.text) || readString(row.instruction) || readString(row.action);
+    return {
+      text,
+      timeMinutes: readNumber(row.timeMinutes, readNumber(row.minutes, 0)),
+      visualCue: readString(row.visualCue),
+      timerSeconds: readNumber(row.timerSeconds, 0),
+      stepIngredients: readStringArray(row.stepIngredients),
+      beginnerTip: readString(row.beginnerTip),
+      commonMistake: readString(row.commonMistake),
+      visualReference: readString(row.visualReference),
+    };
+  }).filter((step) => step.text);
   return {
     title: String(parsed.title || "Receta importada"),
     description: String(parsed.description || ""),
@@ -471,11 +533,14 @@ function toRecipe(parsed: Record<string, unknown>) {
     kcal,
     servings,
     baseServings: servings,
-    ingredients: Array.isArray(parsed.ingredients) ? parsed.ingredients : [],
+    ingredients,
     tools: [],
-    steps: Array.isArray(parsed.steps) ? parsed.steps : [],
+    steps,
     keyPoints: { criticalTechniques: [], commonMistakes: [], howToKnowItIsDone: [] },
     nutritionAnalysis: nutritionAnalysis(parsed.nutritionAnalysis, kcal, servings),
+    budget: budget(parsed.budget),
+    studentShopping: studentShopping(parsed.studentShopping),
+    beginnerGuide: beginnerGuide(parsed.beginnerGuide),
     variations: [],
   };
 }
@@ -597,7 +662,12 @@ Reglas nutricionales:
 - Calcula por racion y total usando servings.
 - kcal debe coincidir con nutritionAnalysis.perServing.kcal.
 - Si faltan cantidades exactas, estima de forma prudente y deja una nota en highlights, cautions o disclaimer.
-- No des consejo medico ni afirmes precision clinica.`;
+- No des consejo medico ni afirmes precision clinica.
+Reglas para estudiantes principiantes:
+- Cada paso debe incluir beginnerTip, commonMistake y visualReference.
+- budget debe estimar coste total y por racion.
+- studentShopping debe indicar que comprar solo si falta, basicos de despensa y cambios baratos.
+- beginnerGuide debe incluir tecnicas basicas, avisos de seguridad y 3-5 ideas de menu semanal barato.`;
     const parts: Array<Record<string, unknown>> = [{ text: prompt }];
     if (image) parts.push({ inline_data: { mime_type: image.mimeType, data: image.data } });
 
@@ -607,7 +677,7 @@ Reglas nutricionales:
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
         contents: [{ role: "user", parts }],
-        generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 4096 },
+        generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 6144 },
       }),
     });
 

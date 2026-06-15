@@ -39,6 +39,9 @@ class RecipeResponseSchema {
         "steps",
         "keyPoints",
         "nutritionAnalysis",
+        "budget",
+        "studentShopping",
+        "beginnerGuide",
         "variations",
         "imageUrl",
       ],
@@ -63,12 +66,13 @@ class RecipeResponseSchema {
           maxItems: 10,
           items: {
             type: "OBJECT",
-            required: ["name", "quantity", "unit", "substitutions", "baseQuantity"],
+            required: ["name", "quantity", "unit", "substitutions", "budgetSubstitutions", "baseQuantity"],
             properties: {
               name: this.stringSchema(),
               quantity: this.numberSchema(),
               unit: this.stringSchema(),
               substitutions: this.stringArraySchema(3),
+              budgetSubstitutions: this.stringArraySchema(3),
               baseQuantity: this.numberSchema(),
             },
           },
@@ -90,7 +94,7 @@ class RecipeResponseSchema {
           maxItems: 12,
           items: {
             type: "OBJECT",
-            required: ["title", "instruction", "text", "timeMinutes", "visualCue", "timerSeconds", "stepIngredients"],
+            required: ["title", "instruction", "text", "timeMinutes", "visualCue", "timerSeconds", "stepIngredients", "beginnerTip", "commonMistake", "visualReference"],
             properties: {
               title: this.stringSchema(),
               instruction: this.stringSchema(),
@@ -99,6 +103,9 @@ class RecipeResponseSchema {
               visualCue: this.stringSchema(),
               timerSeconds: this.numberSchema(),
               stepIngredients: this.stringArraySchema(6),
+              beginnerTip: this.stringSchema(),
+              commonMistake: this.stringSchema(),
+              visualReference: this.stringSchema(),
             },
           },
         },
@@ -134,6 +141,35 @@ class RecipeResponseSchema {
               },
             },
             disclaimer: this.stringSchema(),
+          },
+        },
+        budget: {
+          type: "OBJECT",
+          required: ["estimatedTotalEuros", "estimatedPerServingEuros", "confidence", "savingTips"],
+          properties: {
+            estimatedTotalEuros: this.numberSchema(),
+            estimatedPerServingEuros: this.numberSchema(),
+            confidence: this.stringSchema(),
+            savingTips: this.stringArraySchema(4),
+          },
+        },
+        studentShopping: {
+          type: "OBJECT",
+          required: ["buyOnlyIfMissing", "pantryBasics", "cheapSwaps"],
+          properties: {
+            buyOnlyIfMissing: this.stringArraySchema(8),
+            pantryBasics: this.stringArraySchema(8),
+            cheapSwaps: this.stringArraySchema(4),
+          },
+        },
+        beginnerGuide: {
+          type: "OBJECT",
+          required: ["level", "techniques", "safetyWarnings", "weeklyCheapMenuIdeas"],
+          properties: {
+            level: this.stringSchema(),
+            techniques: this.stringArraySchema(5),
+            safetyWarnings: this.stringArraySchema(5),
+            weeklyCheapMenuIdeas: this.stringArraySchema(5),
           },
         },
         variations: this.stringArraySchema(3),
@@ -294,11 +330,11 @@ class RecipeRequestValidator {
 class PromptBuilder {
   private readonly systemPrompt = `Devuelve exclusivamente JSON valido. No uses Markdown. No incluyas explicaciones. La respuesta debe cumplir la estructura indicada y usar numeros como numeros.
 
-Actua como chef docente para personas que no saben cocinar y como agente nutricional prudente. Cada paso debe tener title corto e instruction detallada; text debe repetir la instruction para compatibilidad. La instruction debe empezar con un verbo, indicar accion, ingrediente o utensilio, intensidad, tiempo y senal de exito. Divide la receta en pasos pequenos, pero evita respuestas largas innecesarias. Explica terminos tecnicos dentro de la instruction. Evita frases vagas como "cocina hasta que este listo" si no das una senal comprobable.
+Actua como chef docente de nivel cero para personas que no saben cocinar y como agente nutricional prudente. Cada paso debe tener title corto e instruction detallada; text debe repetir la instruction para compatibilidad. La instruction debe empezar con un verbo, indicar accion, ingrediente o utensilio, intensidad, tiempo y senal de exito. Divide la receta en pasos pequenos, pero evita respuestas largas innecesarias. Explica terminos tecnicos dentro de beginnerTip. commonMistake debe advertir errores como fuego demasiado alto, no esperar a que hierva, remover de mas o cortar piezas demasiado grandes. visualReference debe describir como deberia verse el alimento en ese paso, como referencia visual/foto textual. Evita frases vagas como "cocina hasta que este listo" si no das una senal comprobable.
 
 Para cualquier paso que requiera esperar o contar una duracion, rellena timeMinutes y timerSeconds: reposos, horneados, cocciones, hervidos, frituras, sofritos, marinados, refrigerados, enfriados, fermentaciones, infusionados, reducciones, precalentados y preparaciones con tiempo de corte o mezcla relevante. Si el texto dice un rango como 10-12 min, usa el valor alto para timerSeconds. Si no hace falta temporizador, usa 0. visualCue debe decir la senal concreta de exito de ese paso. stepIngredients debe listar solo los ingredientes usados en ese paso.
 
-Calcula nutritionAnalysis con estimaciones coherentes por racion y totales usando ingredientes, cantidades, raciones y metodo de coccion. Incluye macros, fibra, azucar, sodio, puntuacion 0-100, balance de macronutrientes, puntos positivos y avisos. stepInsights puede ser [] o contener maximo 3 notas muy utiles. No des consejos medicos ni prometas precision clinica.`;
+Incluye budget, studentShopping y beginnerGuide optimizados para estudiante que vive solo: barato, rapido, pocos utensilios, compra minima y menu semanal barato. Calcula nutritionAnalysis con estimaciones coherentes por racion y totales usando ingredientes, cantidades, raciones y metodo de coccion. Incluye macros, fibra, azucar, sodio, puntuacion 0-100, balance de macronutrientes, puntos positivos y avisos. stepInsights puede ser [] o contener maximo 3 notas muy utiles. No des consejos medicos ni prometas precision clinica.`;
 
   private readonly schemaHint = `JSON exacto:
 {
@@ -310,13 +346,13 @@ Calcula nutritionAnalysis con estimaciones coherentes por racion y totales usand
   "servings": 8,
   "baseServings": 8,
   "ingredients": [
-    { "name": "string", "quantity": 0, "unit": "string", "substitutions": ["string"], "baseQuantity": 0 }
+    { "name": "string", "quantity": 0, "unit": "string", "substitutions": ["string"], "budgetSubstitutions": ["string"], "baseQuantity": 0 }
   ],
   "tools": [
     { "name": "string", "alternative": "string" }
   ],
   "steps": [
-    { "title": "string", "instruction": "string", "text": "string", "timeMinutes": 0, "visualCue": "string", "timerSeconds": 0, "stepIngredients": ["string"] }
+    { "title": "string", "instruction": "string", "text": "string", "timeMinutes": 0, "visualCue": "string", "timerSeconds": 0, "stepIngredients": ["string"], "beginnerTip": "string", "commonMistake": "string", "visualReference": "string" }
   ],
   "keyPoints": {
     "criticalTechniques": ["string"],
@@ -335,10 +371,13 @@ Calcula nutritionAnalysis con estimaciones coherentes por racion y totales usand
     ],
     "disclaimer": "string"
   },
+  "budget": { "estimatedTotalEuros": 0, "estimatedPerServingEuros": 0, "confidence": "string", "savingTips": ["string"] },
+  "studentShopping": { "buyOnlyIfMissing": ["string"], "pantryBasics": ["string"], "cheapSwaps": ["string"] },
+  "beginnerGuide": { "level": "Nivel cero", "techniques": ["string"], "safetyWarnings": ["string"], "weeklyCheapMenuIdeas": ["string"] },
   "variations": ["string"],
   "imageUrl": ""
 }
-Maximo: 10 ingredientes, 10 pasos, 3 puntos por lista, 3 highlights, 3 cautions, 3 stepInsights y 3 variaciones. imageUrl debe ser "". timeMinutes es la duracion del paso cuando haya espera, preparacion cronometrable o coccion; timerSeconds debe ser timeMinutes * 60 en esos casos. Cada paso debe tener title visible e instruction detallada para mostrar en la app; text debe ser igual a instruction. nutritionAnalysis debe ser completo pero conciso.`;
+Maximo: 10 ingredientes, 10 pasos, 3 puntos por lista, 4 savingTips, 4 cheapSwaps, 5 menuIdeas, 3 highlights, 3 cautions, 3 stepInsights y 3 variaciones. imageUrl debe ser "". timeMinutes es la duracion del paso cuando haya espera, preparacion cronometrable o coccion; timerSeconds debe ser timeMinutes * 60 en esos casos. Cada paso debe tener title visible, instruction detallada, beginnerTip, commonMistake y visualReference. nutritionAnalysis debe ser completo pero conciso. Budget y compra son estimaciones orientativas para supermercado barato en Espana.`;
 
   getSystemPrompt(): string {
     return this.systemPrompt;
@@ -513,6 +552,9 @@ class RecipeJsonValidator {
       steps: this.steps(source.steps),
       keyPoints: this.keyPoints(source.keyPoints),
       nutritionAnalysis: this.nutritionAnalysis(source.nutritionAnalysis, source.kcal, servings),
+      budget: this.budget(source.budget),
+      studentShopping: this.studentShopping(source.studentShopping),
+      beginnerGuide: this.beginnerGuide(source.beginnerGuide),
       variations: this.stringArray(source.variations, 3),
       imageUrl: this.stringValue(source.imageUrl),
     };
@@ -545,6 +587,7 @@ class RecipeJsonValidator {
         quantity,
         unit: this.stringValue(item.unit),
         substitutions: this.stringArray(item.substitutions, 3),
+        budgetSubstitutions: this.stringArray(item.budgetSubstitutions, 3),
         baseQuantity: this.nonNegativeNumber(item.baseQuantity, quantity),
       });
       if (items.length >= 10) break;
@@ -583,6 +626,9 @@ class RecipeJsonValidator {
           visualCue: this.stringValue(item.visualCue),
           timerSeconds: this.nonNegativeNumber(item.timerSeconds, 0),
           stepIngredients: this.stringArray(item.stepIngredients, 6),
+          beginnerTip: this.stringValue(item.beginnerTip),
+          commonMistake: this.stringValue(item.commonMistake),
+          visualReference: this.stringValue(item.visualReference),
         });
         if (items.length >= 12) break;
       }
@@ -627,6 +673,35 @@ class RecipeJsonValidator {
         source.disclaimer,
         "Valores estimados por IA; pueden variar segun marcas, cantidades exactas y metodos de coccion.",
       ),
+    };
+  }
+
+  private budget(value: unknown): JsonRecord {
+    const source = this.isObject(value) ? value : {};
+    return {
+      estimatedTotalEuros: this.nonNegativeNumber(source.estimatedTotalEuros, 0),
+      estimatedPerServingEuros: this.nonNegativeNumber(source.estimatedPerServingEuros, 0),
+      confidence: this.nonEmptyString(source.confidence, "Estimacion orientativa"),
+      savingTips: this.stringArray(source.savingTips, 4),
+    };
+  }
+
+  private studentShopping(value: unknown): JsonRecord {
+    const source = this.isObject(value) ? value : {};
+    return {
+      buyOnlyIfMissing: this.stringArray(source.buyOnlyIfMissing, 8),
+      pantryBasics: this.stringArray(source.pantryBasics, 8),
+      cheapSwaps: this.stringArray(source.cheapSwaps, 4),
+    };
+  }
+
+  private beginnerGuide(value: unknown): JsonRecord {
+    const source = this.isObject(value) ? value : {};
+    return {
+      level: this.nonEmptyString(source.level, "Nivel cero"),
+      techniques: this.stringArray(source.techniques, 5),
+      safetyWarnings: this.stringArray(source.safetyWarnings, 5),
+      weeklyCheapMenuIdeas: this.stringArray(source.weeklyCheapMenuIdeas, 5),
     };
   }
 
@@ -735,6 +810,7 @@ class RecipeJsonValidator {
         if (typeof item.name !== "string") item.name = "";
         if (typeof item.unit !== "string") item.unit = "";
         if (!Array.isArray(item.substitutions)) item.substitutions = [];
+        if (!Array.isArray(item.budgetSubstitutions)) item.budgetSubstitutions = [];
       }
     }
 
@@ -748,9 +824,16 @@ class RecipeJsonValidator {
         if (typeof item.timeMinutes !== "number" || !Number.isFinite(item.timeMinutes)) item.timeMinutes = 0;
         if (typeof item.timerSeconds !== "number" || !Number.isFinite(item.timerSeconds)) item.timerSeconds = 0;
         if (typeof item.visualCue !== "string") item.visualCue = "";
+        if (typeof item.beginnerTip !== "string") item.beginnerTip = "";
+        if (typeof item.commonMistake !== "string") item.commonMistake = "";
+        if (typeof item.visualReference !== "string") item.visualReference = "";
         this.timingNormalizer.normalizeStep(item);
       }
     }
+
+    if (!this.isObject(value.budget)) value.budget = this.budget({});
+    if (!this.isObject(value.studentShopping)) value.studentShopping = this.studentShopping({});
+    if (!this.isObject(value.beginnerGuide)) value.beginnerGuide = this.beginnerGuide({});
 
     for (const item of value.tools as unknown[]) {
       if (!this.isObject(item)) continue;
@@ -769,6 +852,7 @@ class RecipeJsonValidator {
       this.assertNumber(item.baseQuantity, `ingredients[${index}].baseQuantity`);
       this.assertString(item.name, `ingredients[${index}].name`);
       this.assertNumber(item.quantity, `ingredients[${index}].quantity`);
+      this.assertStringArray(item.budgetSubstitutions, `ingredients[${index}].budgetSubstitutions`);
       this.assertStringArray(item.substitutions, `ingredients[${index}].substitutions`);
       this.assertString(item.unit, `ingredients[${index}].unit`);
     }
@@ -792,7 +876,10 @@ class RecipeJsonValidator {
       this.assertString(item.text, `steps[${index}].text`);
       this.assertNumber(item.timeMinutes, `steps[${index}].timeMinutes`);
       this.assertNumber(item.timerSeconds, `steps[${index}].timerSeconds`);
+      this.assertString(item.beginnerTip, `steps[${index}].beginnerTip`);
+      this.assertString(item.commonMistake, `steps[${index}].commonMistake`);
       this.assertString(item.visualCue, `steps[${index}].visualCue`);
+      this.assertString(item.visualReference, `steps[${index}].visualReference`);
     }
   }
 
@@ -841,7 +928,7 @@ class RecipeJsonValidator {
 class CacheKeyBuilder {
   normalize(body: RecipeRequestBody): JsonRecord {
     return {
-      schemaVersion: "nutrition-v1",
+      schemaVersion: "student-beginner-v2",
       mode: body.mode === "fridge" ? "fridge" : "classic",
       mainIngredient: this.norm(body.mainIngredient),
       desiredDish: this.norm(body.desiredDish),

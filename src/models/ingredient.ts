@@ -5,6 +5,7 @@ export const ingredientSchema = z.object({
   quantity: z.number().nonnegative(),
   unit: z.string().default(""),
   substitutions: z.array(z.string()).default([]),
+  budgetSubstitutions: z.array(z.string()).default([]),
   baseQuantity: z.number().nonnegative().optional(),
 });
 

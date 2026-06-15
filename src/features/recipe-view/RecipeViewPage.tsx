@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router-dom";
-import { ChefHat, Save, Loader2, Lightbulb, AlertTriangle, CheckCircle2, Sparkles, Utensils, ImageIcon, ShoppingBasket } from "lucide-react";
+import { BookOpen, ChefHat, Euro, Save, Loader2, Lightbulb, AlertTriangle, CheckCircle2, Sparkles, Utensils, ImageIcon, ShoppingBasket } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/PageHeader";
@@ -41,6 +41,31 @@ export default function RecipeViewPage() {
   const [genImg, setGenImg] = useState(false);
   const [genFull, setGenFull] = useState(false);
   const [imageLoadFailed, setImageLoadFailed] = useState(false);
+  const hasBeginnerGuide = Boolean(
+    recipe?.beginnerGuide
+    && (
+      recipe.beginnerGuide.level
+      || recipe.beginnerGuide.techniques.length > 0
+      || recipe.beginnerGuide.safetyWarnings.length > 0
+      || recipe.beginnerGuide.weeklyCheapMenuIdeas.length > 0
+    ),
+  );
+  const hasBudget = Boolean(
+    recipe?.budget
+    && (
+      recipe.budget.estimatedTotalEuros > 0
+      || recipe.budget.estimatedPerServingEuros > 0
+      || recipe.budget.savingTips.length > 0
+    ),
+  );
+  const hasStudentShopping = Boolean(
+    recipe?.studentShopping
+    && (
+      recipe.studentShopping.buyOnlyIfMissing.length > 0
+      || recipe.studentShopping.pantryBasics.length > 0
+      || recipe.studentShopping.cheapSwaps.length > 0
+    ),
+  );
 
   const invalidateSavedRecipes = () => {
     if (!user) return;
@@ -233,6 +258,91 @@ export default function RecipeViewPage() {
 
       <SectionCard><RecipeDetails /></SectionCard>
 
+      {(hasBeginnerGuide || hasBudget || hasStudentShopping) ? (
+        <div className="grid gap-6 lg:grid-cols-3">
+          {hasBeginnerGuide && recipe.beginnerGuide ? (
+            <SectionCard title="Modo nivel cero" icon={<BookOpen className="h-5 w-5" />}>
+              <div className="space-y-4 text-sm">
+                <p className="font-semibold text-primary">{recipe.beginnerGuide.level || "Nivel cero"}</p>
+                {recipe.beginnerGuide.techniques.length > 0 ? (
+                  <div>
+                    <p className="mb-1 font-semibold">Tecnicas basicas</p>
+                    <ul className="space-y-1 text-muted-foreground">
+                      {recipe.beginnerGuide.techniques.map((item, index) => <li key={index}>- {item}</li>)}
+                    </ul>
+                  </div>
+                ) : null}
+                {recipe.beginnerGuide.safetyWarnings.length > 0 ? (
+                  <div>
+                    <p className="mb-1 font-semibold">Ojo con esto</p>
+                    <ul className="space-y-1 text-muted-foreground">
+                      {recipe.beginnerGuide.safetyWarnings.map((item, index) => <li key={index}>- {item}</li>)}
+                    </ul>
+                  </div>
+                ) : null}
+                {recipe.beginnerGuide.weeklyCheapMenuIdeas.length > 0 ? (
+                  <div>
+                    <p className="mb-1 font-semibold">Menu semanal barato</p>
+                    <ul className="space-y-1 text-muted-foreground">
+                      {recipe.beginnerGuide.weeklyCheapMenuIdeas.map((item, index) => <li key={index}>- {item}</li>)}
+                    </ul>
+                  </div>
+                ) : null}
+              </div>
+            </SectionCard>
+          ) : null}
+
+          {hasBudget && recipe.budget ? (
+            <SectionCard title="Presupuesto" icon={<Euro className="h-5 w-5" />}>
+              <div className="space-y-4 text-sm">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="border-y border-border py-3">
+                    <p className="text-muted-foreground">Total aprox.</p>
+                    <p className="text-2xl font-semibold">{recipe.budget.estimatedTotalEuros.toFixed(2)} EUR</p>
+                  </div>
+                  <div className="border-y border-border py-3">
+                    <p className="text-muted-foreground">Por racion</p>
+                    <p className="text-2xl font-semibold">{recipe.budget.estimatedPerServingEuros.toFixed(2)} EUR</p>
+                  </div>
+                </div>
+                {recipe.budget.savingTips.length > 0 ? (
+                  <ul className="space-y-1 text-muted-foreground">
+                    {recipe.budget.savingTips.map((item, index) => <li key={index}>- {item}</li>)}
+                  </ul>
+                ) : null}
+              </div>
+            </SectionCard>
+          ) : null}
+
+          {hasStudentShopping && recipe.studentShopping ? (
+            <SectionCard title="Compra estudiante" icon={<ShoppingBasket className="h-5 w-5" />}>
+              <div className="space-y-3 text-sm">
+                {recipe.studentShopping.buyOnlyIfMissing.length > 0 ? (
+                  <div>
+                    <p className="mb-1 font-semibold">Compra solo si falta</p>
+                    <p className="text-muted-foreground">{recipe.studentShopping.buyOnlyIfMissing.join(", ")}</p>
+                  </div>
+                ) : null}
+                {recipe.studentShopping.pantryBasics.length > 0 ? (
+                  <div>
+                    <p className="mb-1 font-semibold">Basicos que conviene tener</p>
+                    <p className="text-muted-foreground">{recipe.studentShopping.pantryBasics.join(", ")}</p>
+                  </div>
+                ) : null}
+                {recipe.studentShopping.cheapSwaps.length > 0 ? (
+                  <div>
+                    <p className="mb-1 font-semibold">Cambios baratos</p>
+                    <ul className="space-y-1 text-muted-foreground">
+                      {recipe.studentShopping.cheapSwaps.map((item, index) => <li key={index}>- {item}</li>)}
+                    </ul>
+                  </div>
+                ) : null}
+              </div>
+            </SectionCard>
+          ) : null}
+        </div>
+      ) : null}
+
       {recipe.nutritionAnalysis ? (
         <SectionCard title="Analisis nutricional" icon={<Sparkles className="h-5 w-5" />}>
           <NutritionAnalysis />
@@ -279,6 +389,9 @@ export default function RecipeViewPage() {
                 {s.title ? <h4 className="mb-1 font-semibold">{s.title}</h4> : null}
                 <p className="leading-7">{s.instruction || s.text}</p>
                 {s.visualCue && <p className="mt-1 text-sm text-muted-foreground">Señal visual: {s.visualCue}</p>}
+                {s.visualReference && <p className="mt-1 text-sm text-muted-foreground">Referencia visual: {s.visualReference}</p>}
+                {s.beginnerTip && <p className="mt-2 text-sm text-primary">Tip nivel cero: {s.beginnerTip}</p>}
+                {s.commonMistake && <p className="mt-1 text-sm text-destructive">Error comun: {s.commonMistake}</p>}
                 {s.timerSeconds > 0 && <p className="mt-1 text-sm text-primary">{Math.round(s.timerSeconds / 60)} min</p>}
               </div>
             </li>

@@ -38,6 +38,9 @@ class RecipeResponseSchema {
         "steps",
         "keyPoints",
         "nutritionAnalysis",
+        "budget",
+        "studentShopping",
+        "beginnerGuide",
         "variations",
         "imageUrl",
       ],
@@ -62,12 +65,13 @@ class RecipeResponseSchema {
           maxItems: 10,
           items: {
             type: "OBJECT",
-            required: ["name", "quantity", "unit", "substitutions", "baseQuantity"],
+            required: ["name", "quantity", "unit", "substitutions", "budgetSubstitutions", "baseQuantity"],
             properties: {
               name: this.stringSchema(),
               quantity: this.numberSchema(),
               unit: this.stringSchema(),
               substitutions: this.stringArraySchema(3),
+              budgetSubstitutions: this.stringArraySchema(3),
               baseQuantity: this.numberSchema(),
             },
           },
@@ -89,7 +93,7 @@ class RecipeResponseSchema {
           maxItems: 12,
           items: {
             type: "OBJECT",
-            required: ["title", "instruction", "text", "timeMinutes", "visualCue", "timerSeconds", "stepIngredients"],
+            required: ["title", "instruction", "text", "timeMinutes", "visualCue", "timerSeconds", "stepIngredients", "beginnerTip", "commonMistake", "visualReference"],
             properties: {
               title: this.stringSchema(),
               instruction: this.stringSchema(),
@@ -98,6 +102,9 @@ class RecipeResponseSchema {
               visualCue: this.stringSchema(),
               timerSeconds: this.numberSchema(),
               stepIngredients: this.stringArraySchema(6),
+              beginnerTip: this.stringSchema(),
+              commonMistake: this.stringSchema(),
+              visualReference: this.stringSchema(),
             },
           },
         },
@@ -133,6 +140,35 @@ class RecipeResponseSchema {
               },
             },
             disclaimer: this.stringSchema(),
+          },
+        },
+        budget: {
+          type: "OBJECT",
+          required: ["estimatedTotalEuros", "estimatedPerServingEuros", "confidence", "savingTips"],
+          properties: {
+            estimatedTotalEuros: this.numberSchema(),
+            estimatedPerServingEuros: this.numberSchema(),
+            confidence: this.stringSchema(),
+            savingTips: this.stringArraySchema(4),
+          },
+        },
+        studentShopping: {
+          type: "OBJECT",
+          required: ["buyOnlyIfMissing", "pantryBasics", "cheapSwaps"],
+          properties: {
+            buyOnlyIfMissing: this.stringArraySchema(8),
+            pantryBasics: this.stringArraySchema(8),
+            cheapSwaps: this.stringArraySchema(4),
+          },
+        },
+        beginnerGuide: {
+          type: "OBJECT",
+          required: ["level", "techniques", "safetyWarnings", "weeklyCheapMenuIdeas"],
+          properties: {
+            level: this.stringSchema(),
+            techniques: this.stringArraySchema(5),
+            safetyWarnings: this.stringArraySchema(5),
+            weeklyCheapMenuIdeas: this.stringArraySchema(5),
           },
         },
         variations: this.stringArraySchema(3),
@@ -290,6 +326,9 @@ class RecipeJsonCanonicalizer {
       steps: this.steps(source.steps),
       keyPoints: this.keyPoints(source.keyPoints),
       nutritionAnalysis: this.nutritionAnalysis(source.nutritionAnalysis, source.kcal, servings),
+      budget: this.budget(source.budget),
+      studentShopping: this.studentShopping(source.studentShopping),
+      beginnerGuide: this.beginnerGuide(source.beginnerGuide),
       variations: this.stringArray(source.variations, 3),
       imageUrl: this.stringValue(source.imageUrl),
     };
@@ -318,6 +357,7 @@ class RecipeJsonCanonicalizer {
         quantity,
         unit: this.stringValue(item.unit),
         substitutions: this.stringArray(item.substitutions, 3),
+        budgetSubstitutions: this.stringArray(item.budgetSubstitutions, 3),
         baseQuantity: this.nonNegativeNumber(item.baseQuantity, quantity),
       };
       items.push(ingredient);
@@ -358,6 +398,9 @@ class RecipeJsonCanonicalizer {
           visualCue: this.stringValue(item.visualCue),
           timerSeconds: this.nonNegativeNumber(item.timerSeconds, 0),
           stepIngredients: this.stringArray(item.stepIngredients, 6),
+          beginnerTip: this.stringValue(item.beginnerTip),
+          commonMistake: this.stringValue(item.commonMistake),
+          visualReference: this.stringValue(item.visualReference),
         };
         items.push(step);
         if (items.length >= 12) break;
@@ -403,6 +446,35 @@ class RecipeJsonCanonicalizer {
         source.disclaimer,
         "Valores estimados por IA; pueden variar segun marcas, cantidades exactas y metodos de coccion.",
       ),
+    };
+  }
+
+  private budget(value: unknown): JsonRecord {
+    const source = this.isRecord(value) ? value : {};
+    return {
+      estimatedTotalEuros: this.nonNegativeNumber(source.estimatedTotalEuros, 0),
+      estimatedPerServingEuros: this.nonNegativeNumber(source.estimatedPerServingEuros, 0),
+      confidence: this.nonEmptyString(source.confidence, "Estimacion orientativa"),
+      savingTips: this.stringArray(source.savingTips, 4),
+    };
+  }
+
+  private studentShopping(value: unknown): JsonRecord {
+    const source = this.isRecord(value) ? value : {};
+    return {
+      buyOnlyIfMissing: this.stringArray(source.buyOnlyIfMissing, 8),
+      pantryBasics: this.stringArray(source.pantryBasics, 8),
+      cheapSwaps: this.stringArray(source.cheapSwaps, 4),
+    };
+  }
+
+  private beginnerGuide(value: unknown): JsonRecord {
+    const source = this.isRecord(value) ? value : {};
+    return {
+      level: this.nonEmptyString(source.level, "Nivel cero"),
+      techniques: this.stringArray(source.techniques, 5),
+      safetyWarnings: this.stringArray(source.safetyWarnings, 5),
+      weeklyCheapMenuIdeas: this.stringArray(source.weeklyCheapMenuIdeas, 5),
     };
   }
 
@@ -485,7 +557,7 @@ class RecipeJsonCanonicalizer {
 }
 
 class RecipePromptBuilder {
-  private readonly systemPrompt = "Genera recetas reales, claras y cocinables. Respeta raciones, utensilios y restricciones. Devuelve siempre JSON valido sin Markdown. Actua como chef docente para personas que no saben cocinar y como agente nutricional prudente. Cada paso debe tener title corto e instruction detallada; text debe repetir la instruction por compatibilidad. La instruction debe empezar con un verbo e indicar accion, ingrediente o utensilio, intensidad, tiempo y senal de exito. Divide la receta en pasos pequenos, pero evita respuestas largas innecesarias. Explica terminos tecnicos dentro de la instruction. Para pasos con espera o duracion, rellena timeMinutes y timerSeconds; si no hace falta temporizador, usa 0. visualCue debe ser una senal concreta y stepIngredients solo los ingredientes usados en ese paso. Calcula nutritionAnalysis con estimaciones coherentes por racion y totales: macros, fibra, azucar, sodio, puntuacion 0-100, balance, puntos positivos y avisos. stepInsights puede ser [] o contener maximo 3 notas muy utiles. No des consejos medicos ni prometas precision clinica.";
+  private readonly systemPrompt = "Genera recetas reales, claras y cocinables. Respeta raciones, utensilios, presupuesto, nivel de cocina y restricciones. Devuelve siempre JSON valido sin Markdown. Actua como chef docente de nivel cero para personas que no saben cocinar y como agente nutricional prudente. Cada paso debe tener title corto e instruction detallada; text debe repetir la instruction por compatibilidad. La instruction debe empezar con un verbo e indicar accion, ingrediente o utensilio, intensidad, tiempo y senal de exito. Divide la receta en pasos pequenos, pero evita respuestas largas innecesarias. Explica terminos tecnicos dentro de beginnerTip. commonMistake debe advertir errores como fuego demasiado alto, no esperar a que hierva, remover de mas o cortar piezas demasiado grandes. visualReference debe describir como deberia verse el alimento en ese paso, como referencia visual/foto textual. Para pasos con espera o duracion, rellena timeMinutes y timerSeconds; si no hace falta temporizador, usa 0. visualCue debe ser una senal concreta y stepIngredients solo los ingredientes usados en ese paso. Incluye budget, studentShopping y beginnerGuide optimizados para estudiante que vive solo. Calcula nutritionAnalysis con estimaciones coherentes por racion y totales: macros, fibra, azucar, sodio, puntuacion 0-100, balance, puntos positivos y avisos. stepInsights puede ser [] o contener maximo 3 notas muy utiles. No des consejos medicos ni prometas precision clinica.";
 
   private readonly schemaHint = `JSON exacto:
 {
@@ -496,9 +568,9 @@ class RecipePromptBuilder {
   "kcal": 0,
   "servings": 0,
   "baseServings": 0,
-  "ingredients": [ { "name": "", "quantity": 0, "unit": "", "substitutions": [], "baseQuantity": 0 } ],
+  "ingredients": [ { "name": "", "quantity": 0, "unit": "", "substitutions": [], "budgetSubstitutions": [], "baseQuantity": 0 } ],
   "tools": [ { "name": "", "alternative": "" } ],
-  "steps": [ { "title": "", "instruction": "", "text": "", "timeMinutes": 0, "visualCue": "", "timerSeconds": 0, "stepIngredients": [] } ],
+  "steps": [ { "title": "", "instruction": "", "text": "", "timeMinutes": 0, "visualCue": "", "timerSeconds": 0, "stepIngredients": [], "beginnerTip": "", "commonMistake": "", "visualReference": "" } ],
   "keyPoints": { "criticalTechniques": [], "commonMistakes": [], "howToKnowItIsDone": [] },
   "nutritionAnalysis": {
     "perServing": { "kcal": 0, "proteinGrams": 0, "carbsGrams": 0, "fatGrams": 0, "fiberGrams": 0, "sugarGrams": 0, "sodiumMilligrams": 0 },
@@ -510,10 +582,13 @@ class RecipePromptBuilder {
     "stepInsights": [ { "title": "", "instruction": "" } ],
     "disclaimer": ""
   },
+  "budget": { "estimatedTotalEuros": 0, "estimatedPerServingEuros": 0, "confidence": "", "savingTips": [] },
+  "studentShopping": { "buyOnlyIfMissing": [], "pantryBasics": [], "cheapSwaps": [] },
+  "beginnerGuide": { "level": "Nivel cero", "techniques": [], "safetyWarnings": [], "weeklyCheapMenuIdeas": [] },
   "variations": [],
   "imageUrl": ""
 }
-Maximo: 10 ingredientes, 10 pasos, 3 puntos por lista, 3 highlights, 3 cautions, 3 stepInsights y 3 variaciones. imageUrl debe ser "". Cada paso debe tener title visible e instruction detallada para mostrar en la app; text debe ser igual a instruction. nutritionAnalysis debe ser completo pero conciso.`;
+Maximo: 10 ingredientes, 10 pasos, 3 puntos por lista, 4 savingTips, 4 cheapSwaps, 5 menuIdeas, 3 highlights, 3 cautions, 3 stepInsights y 3 variaciones. imageUrl debe ser "". Cada paso debe tener title visible, instruction detallada, beginnerTip, commonMistake y visualReference. nutritionAnalysis debe ser completo pero conciso. Budget y compra son estimaciones orientativas para supermercado barato en Espana.`;
 
   getSystemPrompt(): string {
     return this.systemPrompt;

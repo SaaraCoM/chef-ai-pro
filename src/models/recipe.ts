@@ -41,6 +41,26 @@ export const nutritionAnalysisSchema = z.object({
   disclaimer: z.string().default("Valores estimados por IA; pueden variar segun marcas, cantidades exactas y metodos de coccion."),
 });
 
+export const recipeBudgetSchema = z.object({
+  estimatedTotalEuros: z.number().nonnegative().default(0),
+  estimatedPerServingEuros: z.number().nonnegative().default(0),
+  confidence: z.string().default("Estimacion"),
+  savingTips: z.array(z.string()).default([]),
+});
+
+export const studentShoppingSchema = z.object({
+  buyOnlyIfMissing: z.array(z.string()).default([]),
+  pantryBasics: z.array(z.string()).default([]),
+  cheapSwaps: z.array(z.string()).default([]),
+});
+
+export const beginnerGuideSchema = z.object({
+  level: z.string().default("Nivel cero"),
+  techniques: z.array(z.string()).default([]),
+  safetyWarnings: z.array(z.string()).default([]),
+  weeklyCheapMenuIdeas: z.array(z.string()).default([]),
+});
+
 export const recipeSchema = z.object({
   id: z.string().optional(),
   title: z.string().min(1),
@@ -54,6 +74,9 @@ export const recipeSchema = z.object({
   steps: z.array(recipeStepSchema).default([]),
   keyPoints: recipeKeyPointsSchema,
   nutritionAnalysis: nutritionAnalysisSchema.optional(),
+  budget: recipeBudgetSchema.optional(),
+  studentShopping: studentShoppingSchema.optional(),
+  beginnerGuide: beginnerGuideSchema.optional(),
   variations: z.array(z.string()).default([]),
   imageUrl: z.string().optional(),
   description: z.string().optional(),
@@ -70,4 +93,7 @@ export type RecipeSummary = z.infer<typeof recipeSummarySchema>;
 export type RecipeKeyPoints = z.infer<typeof recipeKeyPointsSchema>;
 export type NutritionValues = z.infer<typeof nutritionValuesSchema>;
 export type NutritionAnalysis = z.infer<typeof nutritionAnalysisSchema>;
+export type RecipeBudget = z.infer<typeof recipeBudgetSchema>;
+export type StudentShopping = z.infer<typeof studentShoppingSchema>;
+export type BeginnerGuide = z.infer<typeof beginnerGuideSchema>;
 export type Recipe = z.infer<typeof recipeSchema>;

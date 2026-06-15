@@ -12,12 +12,18 @@ export interface UserPreferences {
   tools: string[];
   intolerances: string[];
   dietPresets: string[];
+  cookingLevel: "nivel_cero" | "principiante" | "intermedio";
+  weeklyBudgetEuros: number;
+  studentMode: boolean;
 }
 
 export const emptyPreferences = (): UserPreferences => ({
   tools: [],
   intolerances: [],
   dietPresets: [],
+  cookingLevel: "nivel_cero",
+  weeklyBudgetEuros: 25,
+  studentMode: true,
 });
 
 export interface UserProfile {

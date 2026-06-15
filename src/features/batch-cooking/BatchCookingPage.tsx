@@ -77,6 +77,7 @@ export default function BatchCookingPage() {
 
   const restrictions = useMemo(() => profile?.preferences.intolerances ?? [], [profile]);
   const tools = useMemo(() => profile?.preferences.tools ?? [], [profile]);
+  const studentBudget = profile?.preferences.weeklyBudgetEuros ?? 25;
 
   useEffect(() => {
     void (async () => {
@@ -261,7 +262,17 @@ export default function BatchCookingPage() {
               <Input type="number" min={2} max={20} value={meals} onChange={(e) => setMeals(Math.max(2, +e.target.value || 2))} />
             </div>
             <div className="sm:col-span-2">
-              <label className="text-xs text-muted-foreground">Preferencias (opcional)</label>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <label className="text-xs text-muted-foreground">Preferencias (opcional)</label>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setPreferences(`Menu semanal barato y rapido para estudiante. Presupuesto aproximado ${studentBudget} euros. Prioriza arroz, pasta, legumbres, huevos, verduras congeladas, conservas y recetas de 20 minutos con pocos utensilios.`)}
+                >
+                  Modo estudiante barato
+                </Button>
+              </div>
               <Textarea placeholder="Ej. mediterráneo, alto en proteína, sin pescado…" value={preferences} onChange={(e) => setPreferences(e.target.value)} />
             </div>
             <Button onClick={handleGenerate} disabled={loading} className="bg-primary text-primary-foreground hover:bg-primary/90 sm:col-span-2">

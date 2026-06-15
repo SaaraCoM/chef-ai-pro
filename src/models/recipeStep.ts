@@ -21,6 +21,9 @@ export const recipeStepSchema = z.preprocess((value) => {
   visualCue: z.string().default(""),
   timerSeconds: z.number().nonnegative().default(0),
   stepIngredients: z.array(z.string()).default([]),
+  beginnerTip: z.string().default(""),
+  commonMistake: z.string().default(""),
+  visualReference: z.string().default(""),
   imageUrl: z.string().optional(),
 }));
 

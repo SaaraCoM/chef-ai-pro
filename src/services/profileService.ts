@@ -24,6 +24,9 @@ function normalizePreferences(raw: unknown): UserPreferences {
     tools: Array.isArray(p.tools) ? p.tools.filter((x) => typeof x === "string") : [],
     intolerances: Array.isArray(p.intolerances) ? p.intolerances.filter((x) => typeof x === "string") : [],
     dietPresets: Array.isArray(p.dietPresets) ? p.dietPresets.filter((x) => typeof x === "string") : [],
+    cookingLevel: p.cookingLevel === "principiante" || p.cookingLevel === "intermedio" ? p.cookingLevel : "nivel_cero",
+    weeklyBudgetEuros: typeof p.weeklyBudgetEuros === "number" && Number.isFinite(p.weeklyBudgetEuros) ? p.weeklyBudgetEuros : base.weeklyBudgetEuros,
+    studentMode: typeof p.studentMode === "boolean" ? p.studentMode : base.studentMode,
   };
 }
 

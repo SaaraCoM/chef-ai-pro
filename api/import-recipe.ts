@@ -5,13 +5,13 @@ import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from 
 import { assertUserRateLimit, statusForRateLimit } from "../server/rateLimit.js";
 import { sanitizeHttpUrl, sanitizeText } from "../server/inputSanitizer.js";
 
-const SYSTEM_PROMPT = "Convierte recetas externas en JSON valido para NotCooked. No inventes datos si faltan: usa valores razonables y marca cantidades ambiguas con quantity=0 y unit=\"\". Actua tambien como agente nutricional prudente: estima calorias, macros, fibra, azucar y sodio a partir de ingredientes, cantidades, raciones y metodo de coccion. Devuelve solo JSON.";
+const SYSTEM_PROMPT = "Convierte recetas externas en JSON valido para NotCooked. No inventes datos si faltan: usa valores razonables y marca cantidades ambiguas con quantity=0 y unit=\"\". Actua tambien como chef docente de nivel cero para estudiantes que viven solos y como agente nutricional prudente: estima calorias, macros, fibra, azucar y sodio a partir de ingredientes, cantidades, raciones y metodo de coccion. Devuelve solo JSON.";
 
 const SCHEMA = `{
   "title": "",
   "description": "",
-  "ingredients": [{ "name": "", "quantity": 0, "unit": "", "substitutions": [] }],
-  "steps": [{ "text": "", "timeMinutes": 0, "visualCue": "", "timerSeconds": 0, "stepIngredients": [] }],
+  "ingredients": [{ "name": "", "quantity": 0, "unit": "", "substitutions": [], "budgetSubstitutions": [] }],
+  "steps": [{ "text": "", "timeMinutes": 0, "visualCue": "", "timerSeconds": 0, "stepIngredients": [], "beginnerTip": "", "commonMistake": "", "visualReference": "" }],
   "servings": 2,
   "prep_time": 0,
   "cook_time": 0,
@@ -28,6 +28,9 @@ const SCHEMA = `{
     "stepInsights": [{ "title": "", "instruction": "" }],
     "disclaimer": "Valores estimados por IA; pueden variar segun marcas, cantidades exactas y metodos de coccion."
   },
+  "budget": { "estimatedTotalEuros": 0, "estimatedPerServingEuros": 0, "confidence": "", "savingTips": [] },
+  "studentShopping": { "buyOnlyIfMissing": [], "pantryBasics": [], "cheapSwaps": [] },
+  "beginnerGuide": { "level": "Nivel cero", "techniques": [], "safetyWarnings": [], "weeklyCheapMenuIdeas": [] },
   "tags": [],
   "source_url": "",
   "image_url": ""
@@ -122,7 +125,7 @@ function nutritionAnalysis(value: unknown, kcal: unknown, servings: number) {
 
 function normalizeIngredient(value: unknown) {
   if (typeof value === "string") {
-    return { name: value.trim(), quantity: 0, unit: "", substitutions: [] };
+    return { name: value.trim(), quantity: 0, unit: "", substitutions: [], budgetSubstitutions: [] };
   }
 
   const row = value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -131,12 +134,13 @@ function normalizeIngredient(value: unknown) {
     quantity: readNumber(row.quantity, 0),
     unit: readString(row.unit),
     substitutions: readStringArray(row.substitutions),
+    budgetSubstitutions: readStringArray(row.budgetSubstitutions),
   };
 }
 
 function normalizeStep(value: unknown) {
   if (typeof value === "string") {
-    return { text: value.trim(), timeMinutes: 0, visualCue: "", timerSeconds: 0, stepIngredients: [] };
+    return { text: value.trim(), timeMinutes: 0, visualCue: "", timerSeconds: 0, stepIngredients: [], beginnerTip: "", commonMistake: "", visualReference: "" };
   }
 
   const row = value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -146,6 +150,38 @@ function normalizeStep(value: unknown) {
     visualCue: readString(row.visualCue),
     timerSeconds: readNumber(row.timerSeconds, 0),
     stepIngredients: readStringArray(row.stepIngredients),
+    beginnerTip: readString(row.beginnerTip),
+    commonMistake: readString(row.commonMistake),
+    visualReference: readString(row.visualReference),
+  };
+}
+
+function budget(value: unknown) {
+  const source = asRecord(value);
+  return {
+    estimatedTotalEuros: readNumber(source.estimatedTotalEuros, 0),
+    estimatedPerServingEuros: readNumber(source.estimatedPerServingEuros, 0),
+    confidence: readString(source.confidence) || "Estimacion orientativa",
+    savingTips: readStringArray(source.savingTips).slice(0, 4),
+  };
+}
+
+function studentShopping(value: unknown) {
+  const source = asRecord(value);
+  return {
+    buyOnlyIfMissing: readStringArray(source.buyOnlyIfMissing).slice(0, 8),
+    pantryBasics: readStringArray(source.pantryBasics).slice(0, 8),
+    cheapSwaps: readStringArray(source.cheapSwaps).slice(0, 4),
+  };
+}
+
+function beginnerGuide(value: unknown) {
+  const source = asRecord(value);
+  return {
+    level: readString(source.level) || "Nivel cero",
+    techniques: readStringArray(source.techniques).slice(0, 5),
+    safetyWarnings: readStringArray(source.safetyWarnings).slice(0, 5),
+    weeklyCheapMenuIdeas: readStringArray(source.weeklyCheapMenuIdeas).slice(0, 5),
   };
 }
 
@@ -211,6 +247,7 @@ function parseJsonLdRecipe(html: string, sourceUrl: string): Record<string, unkn
         quantity: 0,
         unit: "",
         substitutions: [],
+        budgetSubstitutions: [],
       })).filter((ingredient) => ingredient.name);
 
       const steps = asArray(recipe.recipeInstructions).map((item) => ({
@@ -219,6 +256,9 @@ function parseJsonLdRecipe(html: string, sourceUrl: string): Record<string, unkn
         visualCue: "",
         timerSeconds: 0,
         stepIngredients: [],
+        beginnerTip: "",
+        commonMistake: "",
+        visualReference: "",
       })).filter((step) => step.text);
 
       const imageValue = Array.isArray(recipe.image) ? recipe.image[0] : recipe.image;
@@ -467,6 +507,9 @@ function toRecipe(parsed: Record<string, unknown>) {
     steps,
     keyPoints: { criticalTechniques: [], commonMistakes: [], howToKnowItIsDone: [] },
     nutritionAnalysis: nutritionAnalysis(parsed.nutritionAnalysis, kcal, servings),
+    budget: budget(parsed.budget),
+    studentShopping: studentShopping(parsed.studentShopping),
+    beginnerGuide: beginnerGuide(parsed.beginnerGuide),
     variations: [],
   };
 }
@@ -491,7 +534,12 @@ Reglas nutricionales:
 - Calcula por racion y total usando servings.
 - kcal debe coincidir con nutritionAnalysis.perServing.kcal.
 - Si faltan cantidades exactas, estima de forma prudente y deja una nota en highlights, cautions o disclaimer.
-- No des consejo medico ni afirmes precision clinica.`;
+- No des consejo medico ni afirmes precision clinica.
+Reglas para estudiantes principiantes:
+- Cada paso debe incluir beginnerTip, commonMistake y visualReference cuando uses IA.
+- budget debe estimar coste total y por racion.
+- studentShopping debe indicar que comprar solo si falta, basicos de despensa y cambios baratos.
+- beginnerGuide debe incluir tecnicas basicas, avisos de seguridad y 3-5 ideas de menu semanal barato.`;
 }
 
 function parseImageDataUrl(value: unknown): { mimeType: string; data: string } | null {
@@ -509,7 +557,7 @@ async function parseWithAiGateway(sourceUrl: string, sourceText: string) {
     system: SYSTEM_PROMPT,
     prompt: buildImportPrompt(sourceUrl, sourceText),
     temperature: 0.2,
-    maxOutputTokens: 4096,
+    maxOutputTokens: 6144,
     maxRetries: 1,
   });
 
@@ -544,7 +592,7 @@ async function parseWithGemini(sourceUrl: string, sourceText: string, image?: { 
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
       contents: [{ role: "user", parts }],
-      generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 4096 },
+        generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 6144 },
     }),
   });
 

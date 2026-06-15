@@ -36,6 +36,11 @@ export function IngredientEditor() {
                 Sustituciones: {ing.substitutions.join(", ")}
               </p>
             ) : null}
+            {ing.budgetSubstitutions?.length ? (
+              <p className="mt-0.5 text-xs text-primary">
+                Barato: {ing.budgetSubstitutions.join(", ")}
+              </p>
+            ) : null}
           </div>
           <div className="flex shrink-0 items-center gap-1">
             {ing.substitutions && ing.substitutions.length > 0 && (

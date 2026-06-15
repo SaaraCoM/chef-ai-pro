@@ -51,7 +51,7 @@ function asStringArray(value: unknown): string[] {
 
 function normalizeIngredient(value: unknown) {
   if (typeof value === "string") {
-    return { name: value.trim(), quantity: 0, unit: "", substitutions: [] };
+    return { name: value.trim(), quantity: 0, unit: "", substitutions: [], budgetSubstitutions: [] };
   }
 
   const row = asRecord(value);
@@ -60,6 +60,7 @@ function normalizeIngredient(value: unknown) {
     quantity: asNumber(row.quantity, 0),
     unit: asString(row.unit),
     substitutions: asStringArray(row.substitutions),
+    budgetSubstitutions: asStringArray(row.budgetSubstitutions),
     baseQuantity: row.baseQuantity === undefined ? undefined : asNumber(row.baseQuantity, 0),
   };
 }
@@ -76,7 +77,7 @@ function normalizeTool(value: unknown) {
 function normalizeStep(value: unknown) {
   if (typeof value === "string") {
     const instruction = value.trim();
-    return { title: "", instruction, text: instruction, timeMinutes: 0, visualCue: "", timerSeconds: 0, stepIngredients: [] };
+    return { title: "", instruction, text: instruction, timeMinutes: 0, visualCue: "", timerSeconds: 0, stepIngredients: [], beginnerTip: "", commonMistake: "", visualReference: "" };
   }
 
   const row = asRecord(value);
@@ -89,7 +90,39 @@ function normalizeStep(value: unknown) {
     visualCue: asString(row.visualCue),
     timerSeconds: asNumber(row.timerSeconds, 0),
     stepIngredients: asStringArray(row.stepIngredients),
+    beginnerTip: asString(row.beginnerTip),
+    commonMistake: asString(row.commonMistake),
+    visualReference: asString(row.visualReference),
     imageUrl: asString(row.imageUrl) || undefined,
+  };
+}
+
+function normalizeBudget(value: unknown) {
+  const row = asRecord(value);
+  return {
+    estimatedTotalEuros: asNumber(row.estimatedTotalEuros, 0),
+    estimatedPerServingEuros: asNumber(row.estimatedPerServingEuros, 0),
+    confidence: asString(row.confidence) || "Estimacion orientativa",
+    savingTips: asStringArray(row.savingTips),
+  };
+}
+
+function normalizeStudentShopping(value: unknown) {
+  const row = asRecord(value);
+  return {
+    buyOnlyIfMissing: asStringArray(row.buyOnlyIfMissing),
+    pantryBasics: asStringArray(row.pantryBasics),
+    cheapSwaps: asStringArray(row.cheapSwaps),
+  };
+}
+
+function normalizeBeginnerGuide(value: unknown) {
+  const row = asRecord(value);
+  return {
+    level: asString(row.level) || "Nivel cero",
+    techniques: asStringArray(row.techniques),
+    safetyWarnings: asStringArray(row.safetyWarnings),
+    weeklyCheapMenuIdeas: asStringArray(row.weeklyCheapMenuIdeas),
   };
 }
 
@@ -119,6 +152,9 @@ function normalizeRecipeJson(candidate: unknown): Recipe {
       commonMistakes: asStringArray(keyPoints.commonMistakes),
       howToKnowItIsDone: asStringArray(keyPoints.howToKnowItIsDone),
     },
+    budget: normalizeBudget(raw.budget),
+    studentShopping: normalizeStudentShopping(raw.studentShopping),
+    beginnerGuide: normalizeBeginnerGuide(raw.beginnerGuide),
     variations: asStringArray(raw.variations),
     imageUrl: asString(raw.imageUrl) || asString(raw.image_url) || undefined,
     source: raw.source === "generated" || raw.source === "batch_cooking" || raw.source === "manual" ? raw.source : "imported",

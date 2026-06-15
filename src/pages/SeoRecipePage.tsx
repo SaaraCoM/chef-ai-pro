@@ -54,16 +54,75 @@ const pages: SeoPage[] = [
     intro: "Combina recetas, raciones, restricciones y lista de compra en un flujo pensado para cocinar en casa.",
     ideas: ["Comidas altas en proteína", "Cenas ligeras", "Lista de compra agrupada"],
   },
+  {
+    slug: "recetas-vegetarianas",
+    title: "Recetas vegetarianas con IA | NotCooked",
+    description: "Genera recetas vegetarianas adaptadas a tus ingredientes, utensilios, raciones y objetivos nutricionales.",
+    h1: "Recetas vegetarianas pensadas para lo que tienes",
+    intro: "Combina legumbres, verduras, cereales y lacteos opcionales en recetas claras con pasos y nutricion.",
+    ideas: ["Garbanzos con verduras", "Pasta cremosa de calabacin", "Tortilla vegetal"],
+  },
+  {
+    slug: "recetas-air-fryer",
+    title: "Recetas para air fryer con IA | NotCooked",
+    description: "Crea recetas para air fryer con tiempos claros, ingredientes disponibles y alternativas si no tienes freidora de aire.",
+    h1: "Recetas para air fryer sin calcular a ojo",
+    intro: "Indica que tienes air fryer y NotCooked ajusta tiempos, temperatura, cantidades y pasos para cocinar mejor.",
+    ideas: ["Pollo crujiente", "Patatas especiadas", "Verduras asadas"],
+  },
+  {
+    slug: "cenas-saludables",
+    title: "Cenas saludables con IA | NotCooked",
+    description: "Prepara cenas saludables con ingredientes reales, restricciones alimentarias y analisis nutricional.",
+    h1: "Cenas saludables para cerrar el dia sin improvisar",
+    intro: "Genera cenas ligeras o completas segun tu hambre, tiempo, utensilios y preferencias alimentarias.",
+    ideas: ["Salmon con arroz", "Ensalada templada de garbanzos", "Crema de verduras con huevo"],
+  },
 ];
 
 export default function SeoRecipePage() {
   const { slug = "" } = useParams();
   const page = pages.find((item) => item.slug === slug) ?? pages[0];
   const path = `/guias/${page.slug}`;
+  const jsonLd = [
+    {
+      "@context": "https://schema.org",
+      "@type": "WebPage",
+      name: page.h1,
+      description: page.description,
+      url: `https://notcookedai.vercel.app${path}`,
+      isPartOf: {
+        "@type": "WebSite",
+        name: "NotCooked",
+        url: "https://notcookedai.vercel.app",
+      },
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "ItemList",
+      name: page.h1,
+      itemListElement: page.ideas.map((idea, index) => ({
+        "@type": "ListItem",
+        position: index + 1,
+        name: idea,
+      })),
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "HowTo",
+      name: page.h1,
+      description: page.description,
+      step: [
+        { "@type": "HowToStep", name: "Indica tus ingredientes", text: "Escribe el plato o los ingredientes que tienes disponibles." },
+        { "@type": "HowToStep", name: "Ajusta restricciones", text: "Marca raciones, utensilios y restricciones alimentarias." },
+        { "@type": "HowToStep", name: "Cocina paso a paso", text: "Sigue la receta generada con tiempos, pasos y analisis nutricional." },
+      ],
+    },
+  ];
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <Seo title={page.title} description={page.description} path={path} />
+      <Seo title={page.title} description={page.description} path={path} jsonLd={jsonLd} type="article" />
       <header className="border-b border-border bg-card">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
           <Link to="/" className="flex items-center gap-3">

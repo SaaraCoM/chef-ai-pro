@@ -30,3 +30,14 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Install Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: E2E
+        env:
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:4173
+          VITE_SUPABASE_URL: https://bltvnozquxurpzzmgbfr.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: ci-placeholder
+          VITE_SUPABASE_PROJECT_ID: bltvnozquxurpzzmgbfr
+        run: npm run test:e2e -- --project=chromium

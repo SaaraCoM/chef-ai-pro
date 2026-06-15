@@ -38,13 +38,13 @@ export const nutritionAnalysisSchema = z.object({
   highlights: z.array(z.string()).default([]),
   cautions: z.array(z.string()).default([]),
   stepInsights: z.array(nutritionStepInsightSchema).default([]),
-  disclaimer: z.string().default("Valores estimados por IA; pueden variar segun marcas, cantidades exactas y metodos de coccion."),
+  disclaimer: z.string().default("Valores estimados por IA; pueden variar según marcas, cantidades exactas y métodos de cocción."),
 });
 
 export const recipeBudgetSchema = z.object({
   estimatedTotalEuros: z.number().nonnegative().default(0),
   estimatedPerServingEuros: z.number().nonnegative().default(0),
-  confidence: z.string().default("Estimacion"),
+  confidence: z.string().default("Estimación"),
   savingTips: z.array(z.string()).default([]),
 });
 

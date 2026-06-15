@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { ChefHat, GraduationCap, Leaf, ShieldAlert, WalletCards } from "lucide-react";
 import { COMMON_TOOLS, DIETARY_PRESETS } from "@/core/constants";
 import { SectionCard } from "@/components/SectionCard";
@@ -5,30 +6,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import type { UserPreferences } from "@/models/appUser";
-
-const INTOLERANCE_OPTIONS = [
-  "Gluten",
-  "Lactosa",
-  "Frutos secos",
-  "Cacahuetes",
-  "Huevo",
-  "Soja",
-  "Marisco",
-  "Pescado",
-  "Sésamo",
-  "Mostaza",
-  "Sulfitos",
-  "Apio",
-  "Altramuces",
-  "Moluscos",
-] as const;
+import { COOKING_LEVEL_OPTIONS, INTOLERANCE_OPTIONS } from "./preferenceOptions";
 
 interface Props {
   value: UserPreferences;
   onChange: (next: UserPreferences) => void;
 }
 
-function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button
       type="button"
@@ -52,25 +37,21 @@ function toggle<T extends string>(list: T[], item: T): T[] {
 export function PreferencesEditor({ value, onChange }: Props) {
   return (
     <div className="space-y-6">
-      <SectionCard title="Onboarding de cocina" icon={<GraduationCap className="h-5 w-5" />}>
+      <SectionCard title="Perfil de cocina" icon={<GraduationCap className="h-5 w-5" />}>
         <p className="mb-4 text-sm text-muted-foreground">
-          Esto ayuda a la IA a explicar tecnicas basicas, evitar errores comunes y ajustar presupuesto.
+          Esto cambia cómo NotCooked explica los pasos, prioriza el presupuesto y adapta el modo cocina.
         </p>
         <div className="grid gap-4 md:grid-cols-[1fr_220px]">
           <div>
             <p className="mb-2 text-sm font-semibold">Nivel de cocina</p>
             <div className="flex flex-wrap gap-2">
-              {[
-                ["nivel_cero", "Nivel cero"],
-                ["principiante", "Principiante"],
-                ["intermedio", "Intermedio"],
-              ].map(([id, label]) => (
+              {COOKING_LEVEL_OPTIONS.map((option) => (
                 <Chip
-                  key={id}
-                  active={value.cookingLevel === id}
-                  onClick={() => onChange({ ...value, cookingLevel: id as UserPreferences["cookingLevel"] })}
+                  key={option.id}
+                  active={value.cookingLevel === option.id}
+                  onClick={() => onChange({ ...value, cookingLevel: option.id })}
                 >
-                  {label}
+                  {option.label}
                 </Chip>
               ))}
             </div>
@@ -92,7 +73,7 @@ export function PreferencesEditor({ value, onChange }: Props) {
         </div>
         <div className="mt-4">
           <Chip active={value.studentMode} onClick={() => onChange({ ...value, studentMode: !value.studentMode })}>
-            Optimizar para estudiante: barato, rapido y con pocos utensilios
+            Optimizar para estudiante: barato, rápido y con pocos utensilios
           </Chip>
         </div>
       </SectionCard>

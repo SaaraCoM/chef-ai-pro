@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { CheckCircle2, Loader2, Sparkles, Utensils } from "lucide-react";
+import { CheckCircle2, ChefHat, GraduationCap, Loader2, Sparkles, Utensils, WalletCards } from "lucide-react";
 import { AppLogo } from "@/components/AppLogo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,29 +11,144 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { authRepository } from "@/repositories/authRepository";
 import { friendlyAuthError } from "@/core/errors";
-import { APP_NAME } from "@/core/constants";
+import { APP_NAME, COMMON_TOOLS, DIETARY_PRESETS } from "@/core/constants";
 import { Seo } from "@/components/Seo";
+import { cn } from "@/lib/utils";
+import { profileService } from "@/services/profileService";
+import { preferencesForCookingLevel, type UserPreferences } from "@/models/appUser";
+import { COOKING_LEVEL_OPTIONS, INTOLERANCE_OPTIONS } from "@/features/profile/preferenceOptions";
 
 const schema = z.object({
   displayName: z.string().min(2, "Mínimo 2 caracteres"),
   email: z.string().email("Email no válido"),
   password: z.string().min(6, "Mínimo 6 caracteres"),
+  cookingLevel: z.enum(["nivel_cero", "principiante", "intermedio"]),
+  studentMode: z.boolean(),
+  weeklyBudgetEuros: z.number().min(5).max(250),
+  dietPresets: z.array(z.string()),
+  intolerances: z.array(z.string()),
+  tools: z.array(z.string()),
 });
 
 type Form = z.infer<typeof schema>;
 
+const STEPS = ["Tu cocina", "Preferencias", "Cuenta"] as const;
+
+const PROFILE_PRESETS: Array<{
+  id: UserPreferences["cookingLevel"];
+  title: string;
+  description: string;
+  studentMode: boolean;
+  weeklyBudgetEuros: number;
+  tools: string[];
+}> = [
+  {
+    id: "nivel_cero",
+    title: "Estudiante o nivel cero",
+    description: "Recetas baratas, pasos muy explicados y pocos utensilios.",
+    studentMode: true,
+    weeklyBudgetEuros: 25,
+    tools: ["Microondas", "Sartén", "Olla", "Cuchillo", "Tabla de cortar", "Bol"],
+  },
+  {
+    id: "principiante",
+    title: "Estoy aprendiendo",
+    description: "Guía clara, margen de error y técnicas básicas.",
+    studentMode: false,
+    weeklyBudgetEuros: 35,
+    tools: ["Sartén", "Olla", "Horno", "Cuchillo", "Tabla de cortar", "Bol"],
+  },
+  {
+    id: "intermedio",
+    title: "Sé cocinar",
+    description: "Menos explicación básica y más foco en técnica y ejecución.",
+    studentMode: false,
+    weeklyBudgetEuros: 45,
+    tools: ["Sartén", "Olla", "Horno", "Batidora", "Cuchillo", "Tabla de cortar", "Báscula"],
+  },
+];
+
+function toggle(list: string[], item: string): string[] {
+  return list.includes(item) ? list.filter((value) => value !== item) : [...list, item];
+}
+
+function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "motion-chip rounded-full border px-4 py-2 text-sm font-semibold",
+        active ? "border-primary bg-primary text-primary-foreground shadow-elegant" : "border-border bg-card hover:border-primary/50"
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
 export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
+  const [step, setStep] = useState(0);
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as { from?: { pathname: string } } | null)?.from?.pathname || "/app";
-  const form = useForm<Form>({ resolver: zodResolver(schema), defaultValues: { displayName: "", email: "", password: "" } });
+
+  const form = useForm<Form>({
+    resolver: zodResolver(schema),
+    defaultValues: {
+      displayName: "",
+      email: "",
+      password: "",
+      ...preferencesForCookingLevel("nivel_cero"),
+    },
+  });
+
+  const selectedLevel = form.watch("cookingLevel");
+  const selectedDiet = form.watch("dietPresets");
+  const selectedIntolerances = form.watch("intolerances");
+  const selectedTools = form.watch("tools");
+  const selectedOption = useMemo(
+    () => COOKING_LEVEL_OPTIONS.find((option) => option.id === selectedLevel),
+    [selectedLevel]
+  );
+
+  const applyPreset = (preset: (typeof PROFILE_PRESETS)[number]) => {
+    form.setValue("cookingLevel", preset.id, { shouldDirty: true });
+    form.setValue("studentMode", preset.studentMode, { shouldDirty: true });
+    form.setValue("weeklyBudgetEuros", preset.weeklyBudgetEuros, { shouldDirty: true });
+    form.setValue("tools", preset.tools, { shouldDirty: true });
+  };
+
+  const goNext = async () => {
+    if (step === 2) return;
+    if (step === 1) {
+      const ok = await form.trigger(["weeklyBudgetEuros", "dietPresets", "intolerances", "tools"]);
+      if (!ok) return;
+    }
+    setStep((current) => current + 1);
+  };
+
+  const goBack = () => setStep((current) => Math.max(0, current - 1));
+
+  const preferencesFrom = (data: Form): UserPreferences => ({
+    tools: data.tools,
+    intolerances: data.intolerances,
+    dietPresets: data.dietPresets,
+    cookingLevel: data.cookingLevel,
+    weeklyBudgetEuros: data.weeklyBudgetEuros,
+    studentMode: data.studentMode,
+  });
 
   const onSubmit = async (data: Form) => {
     setLoading(true);
+    const preferences = preferencesFrom(data);
     try {
-      await authRepository.register(data.email, data.password, data.displayName);
-      toast.success("Cuenta creada. Bienvenido a " + APP_NAME);
+      const user = await authRepository.register(data.email, data.password, data.displayName, preferences);
+      if (user) {
+        await profileService.saveInitialPreferences(user.uid, user.email, data.displayName, preferences);
+      }
+      toast.success("Cuenta creada. Tu cocina ya está personalizada.");
       navigate(from, { replace: true });
     } catch (e) {
       toast.error(friendlyAuthError((e as { code?: string; message?: string })?.code ?? (e as Error)?.message));
@@ -43,8 +158,8 @@ export default function RegisterPage() {
   };
 
   return (
-    <main className="workbench grid min-h-screen px-4 py-8 lg:grid-cols-[minmax(0,1fr)_500px] lg:p-8">
-      <Seo title="Crear cuenta - NotCooked" description="Crea tu cuenta en NotCooked y empieza a generar recetas con IA adaptadas a ti." path="/register" />
+    <main className="workbench grid min-h-screen px-4 py-8 lg:grid-cols-[minmax(0,1fr)_540px] lg:p-8">
+      <Seo title="Crear cuenta - NotCooked" description="Crea tu cuenta en NotCooked y personaliza recetas, modo cocina y listas de compra." path="/register" />
 
       <section className="hidden min-h-[calc(100vh-4rem)] flex-col justify-between border-y border-border/80 bg-card/82 p-8 shadow-soft backdrop-blur lg:flex lg:border">
         <Link to="/" className="flex items-center gap-3 font-extrabold">
@@ -56,22 +171,22 @@ export default function RegisterPage() {
           <div className="mb-5 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-foreground text-background">
             <Sparkles className="h-7 w-7" />
           </div>
-          <h1 className="mb-4 text-5xl leading-tight">Empieza a cocinar con más claridad</h1>
+          <h1 className="mb-4 text-5xl leading-tight">Tu app cambia según cómo cocinas</h1>
           <p className="max-w-lg text-lg leading-8 text-muted-foreground">
-            Crea recetas, guarda resultados, genera listas de compra y entra al modo cocinar con pasos guiados.
+            Un estudiante recibe recetas baratas y muy guiadas. Una persona con experiencia ve un modo cocina más técnico, directo y centrado en ejecución.
           </p>
         </div>
 
         <div className="grid max-w-xl gap-3 sm:grid-cols-2">
           <div className="border-y border-primary/20 bg-primary/5 py-4 sm:border sm:p-4">
-            <Utensils className="mb-3 h-5 w-5 text-primary" />
-            <p className="font-bold">Recetas a medida</p>
-            <p className="mt-1 text-sm text-muted-foreground">Plato concreto, ingredientes, raciones y restricciones.</p>
+            <GraduationCap className="mb-3 h-5 w-5 text-primary" />
+            <p className="font-bold">Perfil inicial</p>
+            <p className="mt-1 text-sm text-muted-foreground">Nivel, presupuesto, restricciones y utensilios desde el registro.</p>
           </div>
           <div className="border-y border-accent/20 bg-accent/10 py-4 sm:border sm:p-4">
-            <CheckCircle2 className="mb-3 h-5 w-5 text-accent" />
-            <p className="font-bold">Flujo completo</p>
-            <p className="mt-1 text-sm text-muted-foreground">Genera, ajusta, cocina y guarda en una misma cuenta.</p>
+            <ChefHat className="mb-3 h-5 w-5 text-accent" />
+            <p className="font-bold">Modo cocina adaptado</p>
+            <p className="mt-1 text-sm text-muted-foreground">Más guía para empezar, más precisión si ya sabes cocinar.</p>
           </div>
         </div>
       </section>
@@ -81,35 +196,163 @@ export default function RegisterPage() {
           <div className="mb-7 flex flex-col items-center gap-3 text-center lg:hidden">
             <AppLogo className="h-14 w-14" />
             <h1 className="text-3xl">Crear cuenta</h1>
-            <p className="text-muted-foreground">Empieza a cocinar con IA</p>
+            <p className="text-muted-foreground">Personaliza tu cocina en 3 pasos</p>
           </div>
 
           <form onSubmit={form.handleSubmit(onSubmit)} className="surface-panel space-y-5 rounded-2xl p-6 sm:p-8">
             <div className="hidden text-center lg:block">
               <AppLogo className="mx-auto mb-4 h-14 w-14" />
               <h2 className="text-3xl">Crear cuenta</h2>
-              <p className="mt-2 text-muted-foreground">Empieza a cocinar con IA</p>
+              <p className="mt-2 text-muted-foreground">Personaliza tu experiencia</p>
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="displayName">Nombre</Label>
-              <Input id="displayName" {...form.register("displayName")} />
-              {form.formState.errors.displayName && <p className="text-sm text-destructive">{form.formState.errors.displayName.message}</p>}
+            <div className="grid grid-cols-3 gap-2">
+              {STEPS.map((label, index) => (
+                <div key={label} className={cn("h-2 rounded-full", index <= step ? "bg-primary" : "bg-border")} aria-label={label} />
+              ))}
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input id="email" type="email" autoComplete="email" {...form.register("email")} />
-              {form.formState.errors.email && <p className="text-sm text-destructive">{form.formState.errors.email.message}</p>}
+
+            {step === 0 && (
+              <div className="space-y-4">
+                <div>
+                  <p className="font-bold">¿Qué perfil se parece más a ti?</p>
+                  <p className="mt-1 text-sm text-muted-foreground">Esto decide cómo se comportan las recetas y el modo cocina.</p>
+                </div>
+                <div className="space-y-3">
+                  {PROFILE_PRESETS.map((preset) => (
+                    <button
+                      type="button"
+                      key={preset.id}
+                      onClick={() => applyPreset(preset)}
+                      className={cn(
+                        "w-full rounded-xl border p-4 text-left transition-colors",
+                        selectedLevel === preset.id ? "border-primary bg-primary/5" : "border-border bg-card hover:border-primary/50"
+                      )}
+                    >
+                      <span className="flex items-start gap-3">
+                        <span className={cn("mt-0.5 flex h-5 w-5 items-center justify-center rounded-full border", selectedLevel === preset.id ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/40")}>
+                          {selectedLevel === preset.id ? <CheckCircle2 className="h-3.5 w-3.5" /> : null}
+                        </span>
+                        <span>
+                          <span className="block font-bold">{preset.title}</span>
+                          <span className="mt-1 block text-sm text-muted-foreground">{preset.description}</span>
+                        </span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                {selectedOption && (
+                  <div className="rounded-xl border border-border bg-secondary/60 p-3 text-sm text-muted-foreground">
+                    Perfil activo: <span className="font-semibold text-foreground">{selectedOption.label}</span>. {selectedOption.description}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {step === 1 && (
+              <div className="space-y-5">
+                <div className="space-y-2">
+                  <Label htmlFor="weeklyBudget" className="flex items-center gap-2">
+                    <WalletCards className="h-4 w-4 text-primary" />
+                    Presupuesto semanal aproximado
+                  </Label>
+                  <Input
+                    id="weeklyBudget"
+                    type="number"
+                    min={5}
+                    max={250}
+                    {...form.register("weeklyBudgetEuros", { valueAsNumber: true })}
+                  />
+                </div>
+
+                <div>
+                  <p className="mb-2 text-sm font-semibold">Preferencias alimenticias</p>
+                  <div className="flex flex-wrap gap-2">
+                    {DIETARY_PRESETS.slice(0, 10).map((diet) => (
+                      <Chip
+                        key={diet}
+                        active={selectedDiet.includes(diet)}
+                        onClick={() => form.setValue("dietPresets", toggle(selectedDiet, diet), { shouldDirty: true })}
+                      >
+                        {diet}
+                      </Chip>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <p className="mb-2 text-sm font-semibold">Intolerancias o alergias</p>
+                  <div className="flex flex-wrap gap-2">
+                    {INTOLERANCE_OPTIONS.slice(0, 8).map((item) => (
+                      <Chip
+                        key={item}
+                        active={selectedIntolerances.includes(item)}
+                        onClick={() => form.setValue("intolerances", toggle(selectedIntolerances, item), { shouldDirty: true })}
+                      >
+                        {item}
+                      </Chip>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <p className="mb-2 flex items-center gap-2 text-sm font-semibold">
+                    <Utensils className="h-4 w-4 text-primary" />
+                    Utensilios disponibles
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {COMMON_TOOLS.map((tool) => (
+                      <Chip
+                        key={tool}
+                        active={selectedTools.includes(tool)}
+                        onClick={() => form.setValue("tools", toggle(selectedTools, tool), { shouldDirty: true })}
+                      >
+                        {tool}
+                      </Chip>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {step === 2 && (
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="displayName">Nombre</Label>
+                  <Input id="displayName" {...form.register("displayName")} />
+                  {form.formState.errors.displayName && <p className="text-sm text-destructive">{form.formState.errors.displayName.message}</p>}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="email">Email</Label>
+                  <Input id="email" type="email" autoComplete="email" {...form.register("email")} />
+                  {form.formState.errors.email && <p className="text-sm text-destructive">{form.formState.errors.email.message}</p>}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="password">Contraseña</Label>
+                  <Input id="password" type="password" autoComplete="new-password" {...form.register("password")} />
+                  {form.formState.errors.password && <p className="text-sm text-destructive">{form.formState.errors.password.message}</p>}
+                </div>
+              </div>
+            )}
+
+            <div className="flex gap-3">
+              {step > 0 && (
+                <Button type="button" variant="outline" onClick={goBack} disabled={loading} className="h-11 flex-1">
+                  Atrás
+                </Button>
+              )}
+              {step < 2 ? (
+                <Button type="button" onClick={goNext} className="h-11 flex-1 bg-primary font-bold text-primary-foreground shadow-elegant hover:bg-primary/90">
+                  Continuar
+                </Button>
+              ) : (
+                <Button type="submit" disabled={loading} className="h-11 flex-1 bg-primary font-bold text-primary-foreground shadow-elegant hover:bg-primary/90">
+                  {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                  Crear cuenta
+                </Button>
+              )}
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">Contraseña</Label>
-              <Input id="password" type="password" autoComplete="new-password" {...form.register("password")} />
-              {form.formState.errors.password && <p className="text-sm text-destructive">{form.formState.errors.password.message}</p>}
-            </div>
-            <Button type="submit" disabled={loading} className="h-11 w-full bg-primary font-bold text-primary-foreground shadow-elegant hover:bg-primary/90">
-              {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              Crear cuenta
-            </Button>
+
             <p className="text-center text-sm text-muted-foreground">
               ¿Ya tienes cuenta? <Link to="/login" state={{ from: { pathname: from } }} className="font-semibold text-primary hover:underline">Entrar</Link>
             </p>

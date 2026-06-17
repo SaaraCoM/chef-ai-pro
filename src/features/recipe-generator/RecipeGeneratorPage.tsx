@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -32,6 +32,8 @@ import { cn } from "@/lib/utils";
 import { useRecipeStore } from "../recipe-view/recipeStore";
 import { recipeGeneratorSchema, type RecipeGeneratorForm, type RecipeGeneratorParsed } from "./recipeGeneratorSchema";
 import { useRecipeGenerator } from "./useRecipeGenerator";
+import { tutorialRecipeCache } from "@/features/onboarding/tutorialRecipeCache";
+import { profileService } from "@/services/profileService";
 
 const RECIPE_IDEAS = [
   { ingredient: "Pollo", dish: "curry cremoso" },
@@ -43,13 +45,18 @@ const RECIPE_IDEAS = [
 
 export default function RecipeGeneratorPage() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const setRecipe = useRecipeStore((state) => state.setRecipe);
   const generator = useRecipeGenerator();
   const usage = useUsageLimits();
   const invalidateUsage = useInvalidateUsage();
   const user = useAuthStore((state) => state.user);
   const profile = useAuthStore((state) => state.profile);
+  const setProfile = useAuthStore((state) => state.setProfile);
+  const setHasCompletedOnboarding = useAuthStore((state) => state.setHasCompletedOnboarding);
   const [premiumOpen, setPremiumOpen] = useState(false);
+  const [tutorialGenerating, setTutorialGenerating] = useState(false);
+  const isTutorial = searchParams.get("tutorial") === "recipe";
 
   const form = useForm<RecipeGeneratorForm>({
     resolver: zodResolver(recipeGeneratorSchema),
@@ -91,6 +98,13 @@ export default function RecipeGeneratorPage() {
       if (merged.length > 0) form.setValue("dietaryRestrictions", merged);
     }
   }, [profile, form]);
+
+  useEffect(() => {
+    if (!isTutorial) return;
+    form.setValue("desiredDish", "Arroz con pollo fácil", { shouldDirty: true });
+    form.setValue("mainIngredient", "Pollo", { shouldDirty: true });
+    form.setValue("servings", 2, { shouldDirty: true });
+  }, [form, isTutorial]);
 
   const toggleArray = (field: "availableTools" | "dietaryRestrictions", value: string) => {
     const current = form.getValues(field) ?? [];
@@ -139,6 +153,28 @@ export default function RecipeGeneratorPage() {
       return;
     }
 
+    if (isTutorial) {
+      setTutorialGenerating(true);
+      try {
+        await new Promise((resolve) => window.setTimeout(resolve, 650));
+        const recipe = tutorialRecipeCache.getArrozConPollo();
+        setRecipe(recipe);
+        if (user && profile) {
+          setHasCompletedOnboarding(true);
+          const updated = await profileService.completeOnboarding(user.uid, profile.preferences);
+          if (updated) setProfile(updated);
+        }
+        setSearchParams({}, { replace: true });
+        toast.success("Receta de tutorial cargada");
+        navigate("/recipe");
+      } catch {
+        toast.error("No se pudo cargar la receta del tutorial");
+      } finally {
+        setTutorialGenerating(false);
+      }
+      return;
+    }
+
     if (!usage.canGenerate) {
       setPremiumOpen(true);
       return;
@@ -164,10 +200,10 @@ export default function RecipeGeneratorPage() {
         noIndex
       />
       <PageHeader
-        title="Generar receta con IA"
-        subtitle="Pide un plato concreto o empieza desde un ingrediente. Rellena al menos uno y NotCooked genera la receta."
+        title={isTutorial ? "Tutorial: generar una receta" : "Generar receta con IA"}
+        subtitle={isTutorial ? "Usa esta misma página para aprender el flujo. La receta de ejemplo está preparada y no consume IA." : "Pide un plato concreto o empieza desde un ingrediente. Rellena al menos uno y NotCooked genera la receta."}
         actions={
-          <Button type="button" variant="outline" onClick={surpriseMe} disabled={generator.isPending}>
+          <Button type="button" variant="outline" onClick={surpriseMe} disabled={generator.isPending || tutorialGenerating || isTutorial}>
             <Shuffle className="mr-2 h-4 w-4" />
             Sorpréndeme
           </Button>
@@ -178,10 +214,26 @@ export default function RecipeGeneratorPage() {
         <UsageStatusCard />
       </div>
 
+      {isTutorial ? (
+        <div className="mb-6 rounded-2xl border border-primary/25 bg-primary/5 p-4 shadow-soft sm:p-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="font-extrabold">Primer paso guiado</p>
+              <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                Hemos rellenado el formulario con arroz con pollo. Pulsa el botón inferior para ver cómo NotCooked abre la receta completa.
+              </p>
+            </div>
+            <span className="rounded-full border border-primary/25 bg-card px-3 py-1 text-sm font-bold text-primary">
+              Sin consumir IA
+            </span>
+          </div>
+        </div>
+      ) : null}
+
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
         <SectionCard title="Elige cómo quieres empezar" icon={<Sparkles className="h-5 w-5" />}>
           <div className="grid gap-5 lg:grid-cols-2">
-            <div className="border-y border-primary/25 bg-primary/5 py-4 sm:border sm:p-4">
+            <div className={cn("border-y border-primary/25 bg-primary/5 py-4 sm:border sm:p-4", isTutorial && "ring-2 ring-primary/35 ring-offset-2 ring-offset-background")}>
               <div className="mb-3 flex items-center gap-3">
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-elegant">
                   <Search className="h-5 w-5" />
@@ -197,7 +249,7 @@ export default function RecipeGeneratorPage() {
               </div>
             </div>
 
-            <div className="border-y border-border bg-background py-4 sm:border sm:p-4">
+            <div className={cn("border-y border-border bg-background py-4 sm:border sm:p-4", isTutorial && "ring-2 ring-primary/20 ring-offset-2 ring-offset-background")}>
               <div className="mb-3 flex items-center gap-3">
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-secondary text-primary">
                   <Utensils className="h-5 w-5" />
@@ -323,17 +375,17 @@ export default function RecipeGeneratorPage() {
           />
         </SectionCard>
 
-        {generator.isPending && (
+        {(generator.isPending || tutorialGenerating) && (
           <AIGenerationPanel
-            title="La IA está componiendo tu receta"
-            description="Analizando ingredientes, raciones, técnicas, tiempos y nutrición. Si Gemini está ocupado, mantenemos la solicitud activa para evitar cortes prematuros."
+            title={isTutorial ? "Cargando receta de ejemplo" : "La IA está componiendo tu receta"}
+            description={isTutorial ? "Simulando la generación y recuperando arroz con pollo desde el cache del tutorial." : "Analizando ingredientes, raciones, técnicas, tiempos y nutrición. Si Gemini está ocupado, mantenemos la solicitud activa para evitar cortes prematuros."}
             steps={["Ingredientes", "Pasos", "Nutrición"]}
           />
         )}
 
         <div className="flex justify-end">
-          <PremiumButton type="submit" size="lg" disabled={generator.isPending || usage.loading} className="min-w-[210px]">
-            {generator.isPending ? (
+          <PremiumButton type="submit" size="lg" disabled={generator.isPending || tutorialGenerating || (!isTutorial && usage.loading)} className="min-w-[210px]">
+            {generator.isPending || tutorialGenerating ? (
               <>
                 <Loader2 className="mr-2 h-5 w-5 animate-spin" />
                 Generando...
@@ -341,7 +393,7 @@ export default function RecipeGeneratorPage() {
             ) : (
               <>
                 <Sparkles className="mr-2 h-5 w-5" />
-                Generar receta
+                {isTutorial ? "Generar arroz con pollo" : "Generar receta"}
               </>
             )}
           </PremiumButton>

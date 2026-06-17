@@ -4,6 +4,11 @@ import type { RegistrationSurvey } from "@/models/registrationSurvey";
 
 type SbUser = { id: string; email?: string | null; user_metadata?: Record<string, unknown> } | null | undefined;
 
+export interface RegisterResult {
+  user: AppUser | null;
+  needsEmailConfirmation: boolean;
+}
+
 function toAppUser(u: SbUser): AppUser | null {
   if (!u) return null;
   const displayName = (u.user_metadata?.display_name as string | undefined) ?? null;
@@ -36,17 +41,20 @@ export const authService = {
     displayName: string,
     preferences?: UserPreferences,
     registrationSurvey?: RegistrationSurvey
-  ): Promise<AppUser> {
+  ): Promise<RegisterResult> {
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: {
-        emailRedirectTo: `${window.location.origin}/`,
+        emailRedirectTo: `${window.location.origin}/confirm-email`,
         data: { display_name: displayName, preferences, registration_survey: registrationSurvey },
       },
     });
     if (error) throw Object.assign(new Error(error.message), { code: error.message });
-    return toAppUser(data.user as SbUser)!;
+    return {
+      user: toAppUser(data.user as SbUser),
+      needsEmailConfirmation: !data.session?.access_token,
+    };
   },
 
   async logout() {

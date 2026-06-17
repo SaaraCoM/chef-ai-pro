@@ -239,8 +239,15 @@ export default function RegisterPage() {
     mutationFn: async (data: Form) => {
       const preferences = preferencesFrom(data);
       const survey = surveyFrom(data);
-      const user = await authRepository.register(data.email, data.password, data.displayName, preferences, survey);
+      const result = await authRepository.register(data.email, data.password, data.displayName, preferences, survey);
 
+      if (result.needsEmailConfirmation || !result.user) {
+        sessionStorage.setItem("notcooked-pending-email", data.email);
+        navigate("/confirm-email", { replace: true, state: { email: data.email } });
+        return "pending_confirmation" as const;
+      }
+
+      const user = result.user;
       useAuthStore.getState().setUser(user);
       const [profileResult, surveyResult] = await Promise.allSettled([
         profileService.saveInitialPreferences(user.uid, user.email, data.displayName, preferences),
@@ -264,8 +271,10 @@ export default function RegisterPage() {
 
       useAuthStore.getState().setProfile(profile);
       if (!profile) await useAuthStore.getState().refreshProfile();
+      return "ready" as const;
     },
-    onSuccess: () => {
+    onSuccess: (status) => {
+      if (status === "pending_confirmation") return;
       toast.success("Cuenta creada. Tu cocina ya está personalizada.");
       navigate(from, { replace: true });
     },

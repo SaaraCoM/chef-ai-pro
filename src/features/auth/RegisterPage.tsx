@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import { profileService } from "@/services/profileService";
 import { preferencesForCookingLevel, type UserPreferences } from "@/models/appUser";
 import { COOKING_LEVEL_OPTIONS, INTOLERANCE_OPTIONS } from "@/features/profile/preferenceOptions";
-import { defaultRegistrationSurvey, type RegistrationSurvey } from "@/models/registrationSurvey";
+import { defaultRegistrationSurvey, RegistrationSurveyNormalizer, type RegistrationSurvey } from "@/models/registrationSurvey";
 import { registrationSurveyService } from "@/services/registrationSurveyService";
 
 const schema = z.object({
@@ -40,6 +40,7 @@ const schema = z.object({
 type Form = z.infer<typeof schema>;
 
 const STEPS = ["Tu cocina", "Preferencias", "Encuesta", "Cuenta"] as const;
+const LAST_STEP_INDEX = STEPS.length - 1;
 
 const MAIN_GOAL_OPTIONS: Array<{ id: RegistrationSurvey["mainGoal"]; label: string; description: string }> = [
   { id: "ahorrar", label: "Ahorrar dinero", description: "Priorizar recetas economicas y compra eficiente." },
@@ -197,7 +198,11 @@ export default function RegisterPage() {
   };
 
   const goNext = async () => {
-    if (step === 3) return;
+    if (step === LAST_STEP_INDEX) return;
+    if (step === 0) {
+      const ok = await form.trigger(["cookingLevel", "studentMode"]);
+      if (!ok) return;
+    }
     if (step === 1) {
       const ok = await form.trigger(["weeklyBudgetEuros", "dietPresets", "intolerances", "tools"]);
       if (!ok) return;
@@ -220,13 +225,14 @@ export default function RegisterPage() {
     studentMode: data.studentMode,
   });
 
-  const surveyFrom = (data: Form): RegistrationSurvey => ({
-    mainGoal: data.mainGoal,
-    cookingFrequency: data.cookingFrequency,
-    planningStyle: data.planningStyle,
-    householdSize: data.householdSize,
-    maxCookingTime: data.maxCookingTime,
-  });
+  const surveyFrom = (data: Form): RegistrationSurvey =>
+    RegistrationSurveyNormalizer.normalize({
+      mainGoal: data.mainGoal,
+      cookingFrequency: data.cookingFrequency,
+      planningStyle: data.planningStyle,
+      householdSize: data.householdSize,
+      maxCookingTime: data.maxCookingTime,
+    });
 
   const onSubmit = async (data: Form) => {
     setLoading(true);
@@ -235,14 +241,19 @@ export default function RegisterPage() {
     try {
       const user = await authRepository.register(data.email, data.password, data.displayName, preferences, survey);
       if (user) {
-        await profileService.saveInitialPreferences(user.uid, user.email, data.displayName, preferences);
-        await registrationSurveyService.save({
-          userId: user.uid,
-          email: user.email,
-          displayName: data.displayName,
-          preferences,
-          survey,
-        });
+        const saveResults = await Promise.allSettled([
+          profileService.saveInitialPreferences(user.uid, user.email, data.displayName, preferences),
+          registrationSurveyService.save({
+            userId: user.uid,
+            email: user.email,
+            displayName: data.displayName,
+            preferences,
+            survey,
+          }),
+        ]);
+        if (saveResults.some((result) => result.status === "rejected")) {
+          toast.warning("Cuenta creada. Revisaremos tus preferencias si no se han sincronizado al instante.");
+        }
       }
       toast.success("Cuenta creada. Tu cocina ya está personalizada.");
       navigate(from, { replace: true });
@@ -304,9 +315,17 @@ export default function RegisterPage() {
 
             <div className="grid grid-cols-4 gap-2">
               {STEPS.map((label, index) => (
-                <div key={label} className={cn("h-2 rounded-full", index <= step ? "bg-primary" : "bg-border")} aria-label={label} />
+                <div
+                  key={label}
+                  className={cn("h-2 rounded-full", index <= step ? "bg-primary" : "bg-border")}
+                  aria-current={index === step ? "step" : undefined}
+                  aria-label={`${label}: paso ${index + 1} de ${STEPS.length}`}
+                />
               ))}
             </div>
+            <p className="text-center text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Paso {step + 1} de {STEPS.length}: {STEPS[step]}
+            </p>
 
             {step === 0 && (
               <div className="space-y-4">
@@ -359,6 +378,9 @@ export default function RegisterPage() {
                     max={250}
                     {...form.register("weeklyBudgetEuros", { valueAsNumber: true })}
                   />
+                  {form.formState.errors.weeklyBudgetEuros && (
+                    <p className="text-sm text-destructive">Introduce un presupuesto entre 5 y 250 euros.</p>
+                  )}
                 </div>
 
                 <div>
@@ -478,6 +500,9 @@ export default function RegisterPage() {
                       max={8}
                       {...form.register("householdSize", { valueAsNumber: true })}
                     />
+                    {form.formState.errors.householdSize && (
+                      <p className="text-sm text-destructive">Introduce un numero de personas entre 1 y 8.</p>
+                    )}
                   </div>
 
                   <div>
@@ -526,7 +551,7 @@ export default function RegisterPage() {
                   Atrás
                 </Button>
               )}
-              {step < 3 ? (
+              {step < LAST_STEP_INDEX ? (
                 <Button type="button" onClick={goNext} className="h-11 flex-1 bg-primary font-bold text-primary-foreground shadow-elegant hover:bg-primary/90">
                   Continuar
                 </Button>

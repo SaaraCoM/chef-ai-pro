@@ -20,7 +20,12 @@ CREATE TABLE IF NOT EXISTS public.registration_survey_responses (
   updated_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT registration_survey_responses_user_id_key UNIQUE (user_id),
   CONSTRAINT registration_survey_household_size_check CHECK (household_size BETWEEN 1 AND 8),
-  CONSTRAINT registration_survey_budget_check CHECK (weekly_budget_euros BETWEEN 5 AND 250)
+  CONSTRAINT registration_survey_budget_check CHECK (weekly_budget_euros BETWEEN 5 AND 250),
+  CONSTRAINT registration_survey_cooking_level_check CHECK (cooking_level IN ('nivel_cero', 'principiante', 'intermedio')),
+  CONSTRAINT registration_survey_main_goal_check CHECK (main_goal IN ('ahorrar', 'comer_mejor', 'aprender', 'ganar_tiempo')),
+  CONSTRAINT registration_survey_frequency_check CHECK (cooking_frequency IN ('casi_nunca', 'varias_veces_semana', 'cada_dia')),
+  CONSTRAINT registration_survey_planning_style_check CHECK (planning_style IN ('improviso', 'planifico_basico', 'batch_cooking')),
+  CONSTRAINT registration_survey_max_time_check CHECK (max_cooking_time IN ('menos_15', '15_30', '30_45', 'mas_45'))
 );
 
 ALTER TABLE public.registration_survey_responses ENABLE ROW LEVEL SECURITY;
@@ -77,7 +82,7 @@ begin
     new.raw_user_meta_data->'registration_survey',
     '{"mainGoal":"ahorrar","cookingFrequency":"varias_veces_semana","planningStyle":"planifico_basico","householdSize":1,"maxCookingTime":"15_30"}'::jsonb
   );
-  display_name := coalesce(new.raw_user_meta_data->>'display_name', split_part(new.email, '@', 1));
+  display_name := nullif(trim(coalesce(new.raw_user_meta_data->>'display_name', split_part(new.email, '@', 1))), '');
 
   insert into public.profiles (id, email, display_name, preferences)
   values (new.id, new.email, display_name, preferences)
@@ -108,17 +113,44 @@ begin
     new.id,
     new.email,
     display_name,
-    coalesce(preferences->>'cookingLevel', 'nivel_cero'),
-    coalesce((preferences->>'weeklyBudgetEuros')::integer, 25),
-    coalesce((preferences->>'studentMode')::boolean, true),
-    coalesce(survey->>'mainGoal', 'ahorrar'),
-    coalesce(survey->>'cookingFrequency', 'varias_veces_semana'),
-    coalesce(survey->>'planningStyle', 'planifico_basico'),
-    coalesce((survey->>'householdSize')::integer, 1),
-    coalesce(survey->>'maxCookingTime', '15_30'),
-    coalesce(array(select jsonb_array_elements_text(preferences->'dietPresets')), ARRAY[]::text[]),
-    coalesce(array(select jsonb_array_elements_text(preferences->'intolerances')), ARRAY[]::text[]),
-    coalesce(array(select jsonb_array_elements_text(preferences->'tools')), ARRAY[]::text[]),
+    case
+      when preferences->>'cookingLevel' in ('nivel_cero', 'principiante', 'intermedio') then preferences->>'cookingLevel'
+      else 'nivel_cero'
+    end,
+    case
+      when preferences->>'weeklyBudgetEuros' ~ '^[0-9]+$'
+        then least(250, greatest(5, (preferences->>'weeklyBudgetEuros')::integer))
+      else 25
+    end,
+    case lower(coalesce(preferences->>'studentMode', 'true'))
+      when 'true' then true
+      when 'false' then false
+      else true
+    end,
+    case
+      when survey->>'mainGoal' in ('ahorrar', 'comer_mejor', 'aprender', 'ganar_tiempo') then survey->>'mainGoal'
+      else 'ahorrar'
+    end,
+    case
+      when survey->>'cookingFrequency' in ('casi_nunca', 'varias_veces_semana', 'cada_dia') then survey->>'cookingFrequency'
+      else 'varias_veces_semana'
+    end,
+    case
+      when survey->>'planningStyle' in ('improviso', 'planifico_basico', 'batch_cooking') then survey->>'planningStyle'
+      else 'planifico_basico'
+    end,
+    case
+      when survey->>'householdSize' ~ '^[0-9]+$'
+        then least(8, greatest(1, (survey->>'householdSize')::integer))
+      else 1
+    end,
+    case
+      when survey->>'maxCookingTime' in ('menos_15', '15_30', '30_45', 'mas_45') then survey->>'maxCookingTime'
+      else '15_30'
+    end,
+    coalesce(array(select jsonb_array_elements_text(case when jsonb_typeof(preferences->'dietPresets') = 'array' then preferences->'dietPresets' else '[]'::jsonb end)), ARRAY[]::text[]),
+    coalesce(array(select jsonb_array_elements_text(case when jsonb_typeof(preferences->'intolerances') = 'array' then preferences->'intolerances' else '[]'::jsonb end)), ARRAY[]::text[]),
+    coalesce(array(select jsonb_array_elements_text(case when jsonb_typeof(preferences->'tools') = 'array' then preferences->'tools' else '[]'::jsonb end)), ARRAY[]::text[]),
     preferences,
     survey
   )

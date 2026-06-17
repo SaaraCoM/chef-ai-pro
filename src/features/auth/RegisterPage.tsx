@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { CheckCircle2, ChefHat, GraduationCap, Loader2, Sparkles, Utensils, WalletCards } from "lucide-react";
+import { CheckCircle2, ChefHat, Clock3, GraduationCap, Loader2, Sparkles, Users, Utensils, WalletCards } from "lucide-react";
 import { AppLogo } from "@/components/AppLogo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,6 +17,8 @@ import { cn } from "@/lib/utils";
 import { profileService } from "@/services/profileService";
 import { preferencesForCookingLevel, type UserPreferences } from "@/models/appUser";
 import { COOKING_LEVEL_OPTIONS, INTOLERANCE_OPTIONS } from "@/features/profile/preferenceOptions";
+import { defaultRegistrationSurvey, type RegistrationSurvey } from "@/models/registrationSurvey";
+import { registrationSurveyService } from "@/services/registrationSurveyService";
 
 const schema = z.object({
   displayName: z.string().min(2, "Mínimo 2 caracteres"),
@@ -28,11 +30,42 @@ const schema = z.object({
   dietPresets: z.array(z.string()),
   intolerances: z.array(z.string()),
   tools: z.array(z.string()),
+  mainGoal: z.enum(["ahorrar", "comer_mejor", "aprender", "ganar_tiempo"]),
+  cookingFrequency: z.enum(["casi_nunca", "varias_veces_semana", "cada_dia"]),
+  planningStyle: z.enum(["improviso", "planifico_basico", "batch_cooking"]),
+  householdSize: z.number().min(1).max(8),
+  maxCookingTime: z.enum(["menos_15", "15_30", "30_45", "mas_45"]),
 });
 
 type Form = z.infer<typeof schema>;
 
-const STEPS = ["Tu cocina", "Preferencias", "Cuenta"] as const;
+const STEPS = ["Tu cocina", "Preferencias", "Encuesta", "Cuenta"] as const;
+
+const MAIN_GOAL_OPTIONS: Array<{ id: RegistrationSurvey["mainGoal"]; label: string; description: string }> = [
+  { id: "ahorrar", label: "Ahorrar dinero", description: "Priorizar recetas economicas y compra eficiente." },
+  { id: "comer_mejor", label: "Comer mejor", description: "Mejor equilibrio semanal sin complicar la cocina." },
+  { id: "aprender", label: "Aprender a cocinar", description: "Mas explicaciones y tecnicas basicas paso a paso." },
+  { id: "ganar_tiempo", label: "Ganar tiempo", description: "Recetas rapidas, batch cooking y menos decisiones." },
+];
+
+const COOKING_FREQUENCY_OPTIONS: Array<{ id: RegistrationSurvey["cookingFrequency"]; label: string }> = [
+  { id: "casi_nunca", label: "Casi nunca" },
+  { id: "varias_veces_semana", label: "Varias veces por semana" },
+  { id: "cada_dia", label: "Cada dia" },
+];
+
+const PLANNING_STYLE_OPTIONS: Array<{ id: RegistrationSurvey["planningStyle"]; label: string }> = [
+  { id: "improviso", label: "Improviso" },
+  { id: "planifico_basico", label: "Planifico lo justo" },
+  { id: "batch_cooking", label: "Batch cooking" },
+];
+
+const COOKING_TIME_OPTIONS: Array<{ id: RegistrationSurvey["maxCookingTime"]; label: string }> = [
+  { id: "menos_15", label: "Menos de 15 min" },
+  { id: "15_30", label: "15-30 min" },
+  { id: "30_45", label: "30-45 min" },
+  { id: "mas_45", label: "Mas de 45 min" },
+];
 
 const PROFILE_PRESETS: Array<{
   id: UserPreferences["cookingLevel"];
@@ -87,6 +120,44 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
   );
 }
 
+function SurveyChoice({
+  active,
+  onClick,
+  title,
+  description,
+}: {
+  active: boolean;
+  onClick: () => void;
+  title: string;
+  description?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "w-full rounded-xl border p-3 text-left transition-colors",
+        active ? "border-primary bg-primary/5" : "border-border bg-card hover:border-primary/50"
+      )}
+    >
+      <span className="flex items-start gap-3">
+        <span
+          className={cn(
+            "mt-0.5 flex h-5 w-5 items-center justify-center rounded-full border",
+            active ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/40"
+          )}
+        >
+          {active ? <CheckCircle2 className="h-3.5 w-3.5" /> : null}
+        </span>
+        <span>
+          <span className="block text-sm font-bold">{title}</span>
+          {description ? <span className="mt-1 block text-sm text-muted-foreground">{description}</span> : null}
+        </span>
+      </span>
+    </button>
+  );
+}
+
 export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const [step, setStep] = useState(0);
@@ -101,6 +172,7 @@ export default function RegisterPage() {
       email: "",
       password: "",
       ...preferencesForCookingLevel("nivel_cero"),
+      ...defaultRegistrationSurvey(),
     },
   });
 
@@ -108,6 +180,10 @@ export default function RegisterPage() {
   const selectedDiet = form.watch("dietPresets");
   const selectedIntolerances = form.watch("intolerances");
   const selectedTools = form.watch("tools");
+  const selectedMainGoal = form.watch("mainGoal");
+  const selectedCookingFrequency = form.watch("cookingFrequency");
+  const selectedPlanningStyle = form.watch("planningStyle");
+  const selectedMaxCookingTime = form.watch("maxCookingTime");
   const selectedOption = useMemo(
     () => COOKING_LEVEL_OPTIONS.find((option) => option.id === selectedLevel),
     [selectedLevel]
@@ -121,9 +197,13 @@ export default function RegisterPage() {
   };
 
   const goNext = async () => {
-    if (step === 2) return;
+    if (step === 3) return;
     if (step === 1) {
       const ok = await form.trigger(["weeklyBudgetEuros", "dietPresets", "intolerances", "tools"]);
+      if (!ok) return;
+    }
+    if (step === 2) {
+      const ok = await form.trigger(["mainGoal", "cookingFrequency", "planningStyle", "householdSize", "maxCookingTime"]);
       if (!ok) return;
     }
     setStep((current) => current + 1);
@@ -140,13 +220,29 @@ export default function RegisterPage() {
     studentMode: data.studentMode,
   });
 
+  const surveyFrom = (data: Form): RegistrationSurvey => ({
+    mainGoal: data.mainGoal,
+    cookingFrequency: data.cookingFrequency,
+    planningStyle: data.planningStyle,
+    householdSize: data.householdSize,
+    maxCookingTime: data.maxCookingTime,
+  });
+
   const onSubmit = async (data: Form) => {
     setLoading(true);
     const preferences = preferencesFrom(data);
+    const survey = surveyFrom(data);
     try {
-      const user = await authRepository.register(data.email, data.password, data.displayName, preferences);
+      const user = await authRepository.register(data.email, data.password, data.displayName, preferences, survey);
       if (user) {
         await profileService.saveInitialPreferences(user.uid, user.email, data.displayName, preferences);
+        await registrationSurveyService.save({
+          userId: user.uid,
+          email: user.email,
+          displayName: data.displayName,
+          preferences,
+          survey,
+        });
       }
       toast.success("Cuenta creada. Tu cocina ya está personalizada.");
       navigate(from, { replace: true });
@@ -206,7 +302,7 @@ export default function RegisterPage() {
               <p className="mt-2 text-muted-foreground">Personaliza tu experiencia</p>
             </div>
 
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-4 gap-2">
               {STEPS.map((label, index) => (
                 <div key={label} className={cn("h-2 rounded-full", index <= step ? "bg-primary" : "bg-border")} aria-label={label} />
               ))}
@@ -316,6 +412,95 @@ export default function RegisterPage() {
             )}
 
             {step === 2 && (
+              <div className="space-y-5">
+                <div>
+                  <p className="font-bold">Encuesta inicial</p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Estas respuestas se guardan como una tabla exportable a Excel para entender mejor cada perfil.
+                  </p>
+                </div>
+
+                <div>
+                  <p className="mb-2 text-sm font-semibold">Objetivo principal</p>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {MAIN_GOAL_OPTIONS.map((option) => (
+                      <SurveyChoice
+                        key={option.id}
+                        active={selectedMainGoal === option.id}
+                        title={option.label}
+                        description={option.description}
+                        onClick={() => form.setValue("mainGoal", option.id, { shouldDirty: true })}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <p className="mb-2 text-sm font-semibold">Frecuencia de cocina</p>
+                    <div className="space-y-2">
+                      {COOKING_FREQUENCY_OPTIONS.map((option) => (
+                        <SurveyChoice
+                          key={option.id}
+                          active={selectedCookingFrequency === option.id}
+                          title={option.label}
+                          onClick={() => form.setValue("cookingFrequency", option.id, { shouldDirty: true })}
+                        />
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <p className="mb-2 text-sm font-semibold">Como sueles organizarte</p>
+                    <div className="space-y-2">
+                      {PLANNING_STYLE_OPTIONS.map((option) => (
+                        <SurveyChoice
+                          key={option.id}
+                          active={selectedPlanningStyle === option.id}
+                          title={option.label}
+                          onClick={() => form.setValue("planningStyle", option.id, { shouldDirty: true })}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="householdSize" className="flex items-center gap-2">
+                      <Users className="h-4 w-4 text-primary" />
+                      Personas para las que cocinas
+                    </Label>
+                    <Input
+                      id="householdSize"
+                      type="number"
+                      min={1}
+                      max={8}
+                      {...form.register("householdSize", { valueAsNumber: true })}
+                    />
+                  </div>
+
+                  <div>
+                    <p className="mb-2 flex items-center gap-2 text-sm font-semibold">
+                      <Clock3 className="h-4 w-4 text-primary" />
+                      Tiempo maximo habitual
+                    </p>
+                    <div className="grid gap-2">
+                      {COOKING_TIME_OPTIONS.map((option) => (
+                        <SurveyChoice
+                          key={option.id}
+                          active={selectedMaxCookingTime === option.id}
+                          title={option.label}
+                          onClick={() => form.setValue("maxCookingTime", option.id, { shouldDirty: true })}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {step === 3 && (
               <div className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="displayName">Nombre</Label>
@@ -341,7 +526,7 @@ export default function RegisterPage() {
                   Atrás
                 </Button>
               )}
-              {step < 2 ? (
+              {step < 3 ? (
                 <Button type="button" onClick={goNext} className="h-11 flex-1 bg-primary font-bold text-primary-foreground shadow-elegant hover:bg-primary/90">
                   Continuar
                 </Button>

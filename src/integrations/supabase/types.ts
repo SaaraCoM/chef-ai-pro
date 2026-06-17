@@ -155,6 +155,72 @@ export type Database = {
         }
         Relationships: []
       }
+      registration_survey_responses: {
+        Row: {
+          cooking_frequency: string
+          cooking_level: string
+          created_at: string
+          diet_presets: string[]
+          display_name: string | null
+          email: string | null
+          household_size: number
+          id: string
+          intolerances: string[]
+          main_goal: string
+          max_cooking_time: string
+          planning_style: string
+          raw_preferences: Json
+          raw_survey: Json
+          student_mode: boolean
+          tools: string[]
+          updated_at: string
+          user_id: string
+          weekly_budget_euros: number
+        }
+        Insert: {
+          cooking_frequency: string
+          cooking_level: string
+          created_at?: string
+          diet_presets?: string[]
+          display_name?: string | null
+          email?: string | null
+          household_size: number
+          id?: string
+          intolerances?: string[]
+          main_goal: string
+          max_cooking_time: string
+          planning_style: string
+          raw_preferences?: Json
+          raw_survey?: Json
+          student_mode?: boolean
+          tools?: string[]
+          updated_at?: string
+          user_id: string
+          weekly_budget_euros: number
+        }
+        Update: {
+          cooking_frequency?: string
+          cooking_level?: string
+          created_at?: string
+          diet_presets?: string[]
+          display_name?: string | null
+          email?: string | null
+          household_size?: number
+          id?: string
+          intolerances?: string[]
+          main_goal?: string
+          max_cooking_time?: string
+          planning_style?: string
+          raw_preferences?: Json
+          raw_survey?: Json
+          student_mode?: boolean
+          tools?: string[]
+          updated_at?: string
+          user_id?: string
+          weekly_budget_euros?: number
+        }
+        Relationships: []
+      }
       recipe_cache: {
         Row: {
           created_at: string

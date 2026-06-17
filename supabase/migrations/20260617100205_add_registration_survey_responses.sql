@@ -63,6 +63,25 @@ REVOKE ALL ON public.registration_survey_responses FROM anon;
 GRANT SELECT, INSERT, UPDATE ON public.registration_survey_responses TO authenticated;
 GRANT ALL ON public.registration_survey_responses TO service_role;
 
+ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS profiles_select_own ON public.profiles;
+DROP POLICY IF EXISTS profiles_insert_own ON public.profiles;
+DROP POLICY IF EXISTS profiles_update_own ON public.profiles;
+DROP POLICY IF EXISTS profiles_service_role_all ON public.profiles;
+
+CREATE POLICY profiles_select_own ON public.profiles
+  FOR SELECT TO authenticated USING ((select auth.uid()) = id);
+
+CREATE POLICY profiles_insert_own ON public.profiles
+  FOR INSERT TO authenticated WITH CHECK ((select auth.uid()) = id);
+
+CREATE POLICY profiles_update_own ON public.profiles
+  FOR UPDATE TO authenticated USING ((select auth.uid()) = id) WITH CHECK ((select auth.uid()) = id);
+
+CREATE POLICY profiles_service_role_all ON public.profiles
+  FOR ALL TO service_role USING (true) WITH CHECK (true);
+
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -175,3 +194,50 @@ begin
   return new;
 end;
 $$;
+
+REVOKE EXECUTE ON FUNCTION public.handle_new_user() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+CREATE TRIGGER on_auth_user_created
+  AFTER INSERT ON auth.users
+  FOR EACH ROW
+  EXECUTE FUNCTION public.handle_new_user();
+
+CREATE OR REPLACE FUNCTION public.sync_registration_survey_preferences_to_profile()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+begin
+  insert into public.profiles (id, email, display_name, preferences)
+  values (
+    new.user_id,
+    new.email,
+    nullif(trim(coalesce(new.display_name, split_part(coalesce(new.email, ''), '@', 1))), ''),
+    jsonb_build_object(
+      'tools', to_jsonb(new.tools),
+      'intolerances', to_jsonb(new.intolerances),
+      'dietPresets', to_jsonb(new.diet_presets),
+      'cookingLevel', new.cooking_level,
+      'weeklyBudgetEuros', new.weekly_budget_euros,
+      'studentMode', new.student_mode
+    )
+  )
+  on conflict (id) do update
+    set email = coalesce(public.profiles.email, excluded.email),
+        display_name = coalesce(public.profiles.display_name, excluded.display_name),
+        preferences = excluded.preferences,
+        updated_at = now();
+
+  return new;
+end;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.sync_registration_survey_preferences_to_profile() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS registration_survey_sync_profile_preferences ON public.registration_survey_responses;
+CREATE TRIGGER registration_survey_sync_profile_preferences
+  AFTER INSERT OR UPDATE ON public.registration_survey_responses
+  FOR EACH ROW
+  EXECUTE FUNCTION public.sync_registration_survey_preferences_to_profile();

@@ -11,6 +11,7 @@ interface AuthState {
   isPremium: boolean;
   init: () => void;
   setUser: (u: AppUser | null) => void;
+  setProfile: (profile: UserProfile | null) => void;
   refreshProfile: () => Promise<void>;
 }
 
@@ -38,6 +39,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     });
   },
   setUser: (u) => set({ user: u }),
+  setProfile: (profile) => set({ profile, isPremium: isPremium(profile) }),
   refreshProfile: async () => {
     const u = get().user;
     if (!u) return;

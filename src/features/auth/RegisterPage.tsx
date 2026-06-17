@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -19,6 +20,7 @@ import { preferencesForCookingLevel, type UserPreferences } from "@/models/appUs
 import { COOKING_LEVEL_OPTIONS, INTOLERANCE_OPTIONS } from "@/features/profile/preferenceOptions";
 import { defaultRegistrationSurvey, RegistrationSurveyNormalizer, type RegistrationSurvey } from "@/models/registrationSurvey";
 import { registrationSurveyService } from "@/services/registrationSurveyService";
+import { useAuthStore } from "@/features/auth/authStore";
 
 const schema = z.object({
   displayName: z.string().min(2, "Mínimo 2 caracteres"),
@@ -160,7 +162,6 @@ function SurveyChoice({
 }
 
 export default function RegisterPage() {
-  const [loading, setLoading] = useState(false);
   const [step, setStep] = useState(0);
   const navigate = useNavigate();
   const location = useLocation();
@@ -234,35 +235,38 @@ export default function RegisterPage() {
       maxCookingTime: data.maxCookingTime,
     });
 
-  const onSubmit = async (data: Form) => {
-    setLoading(true);
-    const preferences = preferencesFrom(data);
-    const survey = surveyFrom(data);
-    try {
+  const registerMutation = useMutation({
+    mutationFn: async (data: Form) => {
+      const preferences = preferencesFrom(data);
+      const survey = surveyFrom(data);
       const user = await authRepository.register(data.email, data.password, data.displayName, preferences, survey);
-      if (user) {
-        const saveResults = await Promise.allSettled([
-          profileService.saveInitialPreferences(user.uid, user.email, data.displayName, preferences),
-          registrationSurveyService.save({
-            userId: user.uid,
-            email: user.email,
-            displayName: data.displayName,
-            preferences,
-            survey,
-          }),
-        ]);
-        if (saveResults.some((result) => result.status === "rejected")) {
-          toast.warning("Cuenta creada. Revisaremos tus preferencias si no se han sincronizado al instante.");
-        }
-      }
+
+      useAuthStore.getState().setUser(user);
+      const [profile] = await Promise.all([
+        profileService.saveInitialPreferences(user.uid, user.email, data.displayName, preferences),
+        registrationSurveyService.save({
+          userId: user.uid,
+          email: user.email,
+          displayName: data.displayName,
+          preferences,
+          survey,
+        }),
+      ]);
+
+      useAuthStore.getState().setProfile(profile);
+      if (!profile) await useAuthStore.getState().refreshProfile();
+    },
+    onSuccess: () => {
       toast.success("Cuenta creada. Tu cocina ya está personalizada.");
       navigate(from, { replace: true });
-    } catch (e) {
+    },
+    onError: (e) => {
       toast.error(friendlyAuthError((e as { code?: string; message?: string })?.code ?? (e as Error)?.message));
-    } finally {
-      setLoading(false);
-    }
-  };
+    },
+  });
+
+  const loading = registerMutation.isPending;
+  const onSubmit = (data: Form) => registerMutation.mutate(data);
 
   return (
     <main className="workbench grid min-h-screen px-4 py-8 lg:grid-cols-[minmax(0,1fr)_540px] lg:p-8">

@@ -45,16 +45,16 @@ const STEPS = ["Tu cocina", "Preferencias", "Encuesta", "Cuenta"] as const;
 const LAST_STEP_INDEX = STEPS.length - 1;
 
 const MAIN_GOAL_OPTIONS: Array<{ id: RegistrationSurvey["mainGoal"]; label: string; description: string }> = [
-  { id: "ahorrar", label: "Ahorrar dinero", description: "Priorizar recetas economicas y compra eficiente." },
+  { id: "ahorrar", label: "Ahorrar dinero", description: "Priorizar recetas económicas y compra eficiente." },
   { id: "comer_mejor", label: "Comer mejor", description: "Mejor equilibrio semanal sin complicar la cocina." },
-  { id: "aprender", label: "Aprender a cocinar", description: "Mas explicaciones y tecnicas basicas paso a paso." },
-  { id: "ganar_tiempo", label: "Ganar tiempo", description: "Recetas rapidas, batch cooking y menos decisiones." },
+  { id: "aprender", label: "Aprender a cocinar", description: "Más explicaciones y técnicas básicas paso a paso." },
+  { id: "ganar_tiempo", label: "Ganar tiempo", description: "Recetas rápidas, batch cooking y menos decisiones." },
 ];
 
 const COOKING_FREQUENCY_OPTIONS: Array<{ id: RegistrationSurvey["cookingFrequency"]; label: string }> = [
   { id: "casi_nunca", label: "Casi nunca" },
   { id: "varias_veces_semana", label: "Varias veces por semana" },
-  { id: "cada_dia", label: "Cada dia" },
+  { id: "cada_dia", label: "Cada día" },
 ];
 
 const PLANNING_STYLE_OPTIONS: Array<{ id: RegistrationSurvey["planningStyle"]; label: string }> = [
@@ -67,7 +67,7 @@ const COOKING_TIME_OPTIONS: Array<{ id: RegistrationSurvey["maxCookingTime"]; la
   { id: "menos_15", label: "Menos de 15 min" },
   { id: "15_30", label: "15-30 min" },
   { id: "30_45", label: "30-45 min" },
-  { id: "mas_45", label: "Mas de 45 min" },
+  { id: "mas_45", label: "Más de 45 min" },
 ];
 
 const PROFILE_PRESETS: Array<{
@@ -486,7 +486,7 @@ export default function RegisterPage() {
                   </div>
 
                   <div>
-                    <p className="mb-2 text-sm font-semibold">Como sueles organizarte</p>
+                    <p className="mb-2 text-sm font-semibold">Cómo sueles organizarte</p>
                     <div className="space-y-2">
                       {PLANNING_STYLE_OPTIONS.map((option) => (
                         <SurveyChoice
@@ -514,14 +514,14 @@ export default function RegisterPage() {
                       {...form.register("householdSize", { valueAsNumber: true })}
                     />
                     {form.formState.errors.householdSize && (
-                      <p className="text-sm text-destructive">Introduce un numero de personas entre 1 y 8.</p>
+                      <p className="text-sm text-destructive">Introduce un número de personas entre 1 y 8.</p>
                     )}
                   </div>
 
                   <div>
                     <p className="mb-2 flex items-center gap-2 text-sm font-semibold">
                       <Clock3 className="h-4 w-4 text-primary" />
-                      Tiempo maximo habitual
+                      Tiempo máximo habitual
                     </p>
                     <div className="grid gap-2">
                       {COOKING_TIME_OPTIONS.map((option) => (

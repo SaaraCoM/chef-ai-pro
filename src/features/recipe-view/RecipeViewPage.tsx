@@ -265,7 +265,7 @@ export default function RecipeViewPage() {
                 <p className="font-semibold text-primary">{recipe.beginnerGuide.level || "Nivel cero"}</p>
                 {recipe.beginnerGuide.techniques.length > 0 ? (
                   <div>
-                    <p className="mb-1 font-semibold">Tecnicas basicas</p>
+                    <p className="mb-1 font-semibold">Técnicas básicas</p>
                     <ul className="space-y-1 text-muted-foreground">
                       {recipe.beginnerGuide.techniques.map((item, index) => <li key={index}>- {item}</li>)}
                     </ul>
@@ -292,7 +292,7 @@ export default function RecipeViewPage() {
                     <p className="text-2xl font-semibold">{recipe.budget.estimatedTotalEuros.toFixed(2)} EUR</p>
                   </div>
                   <div className="border-y border-border py-3">
-                    <p className="text-muted-foreground">Por racion</p>
+                    <p className="text-muted-foreground">Por ración</p>
                     <p className="text-2xl font-semibold">{recipe.budget.estimatedPerServingEuros.toFixed(2)} EUR</p>
                   </div>
                 </div>
@@ -382,7 +382,7 @@ export default function RecipeViewPage() {
                 {s.visualCue && <p className="mt-1 text-sm text-muted-foreground">Señal visual: {s.visualCue}</p>}
                 {s.visualReference && <p className="mt-1 text-sm text-muted-foreground">Referencia visual: {s.visualReference}</p>}
                 {s.beginnerTip && <p className="mt-2 text-sm text-primary">Tip nivel cero: {s.beginnerTip}</p>}
-                {s.commonMistake && <p className="mt-1 text-sm text-destructive">Error comun: {s.commonMistake}</p>}
+                {s.commonMistake && <p className="mt-1 text-sm text-destructive">Error común: {s.commonMistake}</p>}
                 {s.timerSeconds > 0 && <p className="mt-1 text-sm text-primary">{Math.round(s.timerSeconds / 60)} min</p>}
               </div>
             </li>

@@ -84,9 +84,9 @@ export default function RecipeGeneratorPage() {
       const merged = [
         ...prefs.dietPresets,
         ...prefs.intolerances.map((item) => `Sin ${item.toLowerCase()}`),
-        `Nivel de cocina: ${prefs.cookingLevel === "nivel_cero" ? "nivel cero con explicaciones basicas" : prefs.cookingLevel}`,
+        `Nivel de cocina: ${prefs.cookingLevel === "nivel_cero" ? "nivel cero con explicaciones básicas" : prefs.cookingLevel}`,
         `Presupuesto semanal aproximado: ${prefs.weeklyBudgetEuros} euros`,
-        ...(prefs.studentMode ? ["Modo estudiante: barato, rapido, pocos utensilios y lista de compra optimizada, sin sugerir plan semanal"] : []),
+        ...(prefs.studentMode ? ["Modo estudiante: barato, rápido, pocos utensilios y lista de compra optimizada, sin sugerir plan semanal"] : []),
       ];
       if (merged.length > 0) form.setValue("dietaryRestrictions", merged);
     }
@@ -159,7 +159,7 @@ export default function RecipeGeneratorPage() {
     <div>
       <Seo
         title="Generar receta con IA - NotCooked"
-        description="Crea recetas personalizadas con IA segun tus ingredientes, utensilios, raciones y restricciones alimentarias."
+        description="Crea recetas personalizadas con IA según tus ingredientes, utensilios, raciones y restricciones alimentarias."
         path="/generate"
         noIndex
       />
@@ -169,7 +169,7 @@ export default function RecipeGeneratorPage() {
         actions={
           <Button type="button" variant="outline" onClick={surpriseMe} disabled={generator.isPending}>
             <Shuffle className="mr-2 h-4 w-4" />
-            Sorprendeme
+            Sorpréndeme
           </Button>
         }
       />
@@ -179,7 +179,7 @@ export default function RecipeGeneratorPage() {
       </div>
 
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-        <SectionCard title="Elige como quieres empezar" icon={<Sparkles className="h-5 w-5" />}>
+        <SectionCard title="Elige cómo quieres empezar" icon={<Sparkles className="h-5 w-5" />}>
           <div className="grid gap-5 lg:grid-cols-2">
             <div className="border-y border-primary/25 bg-primary/5 py-4 sm:border sm:p-4">
               <div className="mb-3 flex items-center gap-3">
@@ -187,13 +187,13 @@ export default function RecipeGeneratorPage() {
                   <Search className="h-5 w-5" />
                 </span>
                 <div>
-                  <p className="font-bold">Quiero una receta especifica</p>
+                  <p className="font-bold">Quiero una receta específica</p>
                   <p className="text-sm leading-5 text-muted-foreground">Escribe el plato: curry, risotto, ramen, tortilla...</p>
                 </div>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="desiredDish">Plato deseado (opcional)</Label>
-                <Input id="desiredDish" placeholder="Ej. risotto de limon, curry cremoso..." {...form.register("desiredDish")} />
+                <Input id="desiredDish" placeholder="Ej. risotto de limón, curry cremoso..." {...form.register("desiredDish")} />
               </div>
             </div>
 
@@ -209,19 +209,19 @@ export default function RecipeGeneratorPage() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="mainIngredient">Ingrediente principal (opcional)</Label>
-                <Input id="mainIngredient" placeholder="Ej. pollo, lentejas, salmon..." {...form.register("mainIngredient")} />
+                <Input id="mainIngredient" placeholder="Ej. pollo, lentejas, salmón..." {...form.register("mainIngredient")} />
               </div>
             </div>
           </div>
 
           <p className="mt-4 border-y border-border/80 bg-secondary/70 px-4 py-3 text-sm font-semibold text-muted-foreground">
-            Puedes usar uno o ambos campos. La generacion sigue funcionando igual: la IA crea la receta y despues la abre en la vista de receta.
+            Puedes usar uno o ambos campos. La generación sigue funcionando igual: la IA crea la receta y después la abre en la vista de receta.
           </p>
 
           <div className="mt-5">
             <p className="mb-2 flex items-center gap-2 text-sm font-bold">
               <Wand2 className="h-4 w-4 text-primary" />
-              Ideas rapidas
+              Ideas rápidas
             </p>
             <div className="flex flex-wrap gap-2">
               {RECIPE_IDEAS.map((idea) => (
@@ -325,9 +325,9 @@ export default function RecipeGeneratorPage() {
 
         {generator.isPending && (
           <AIGenerationPanel
-            title="La IA esta componiendo tu receta"
-            description="Analizando ingredientes, raciones, tecnicas, tiempos y nutricion. Si Gemini esta ocupado, mantenemos la solicitud activa para evitar cortes prematuros."
-            steps={["Ingredientes", "Pasos", "Nutricion"]}
+            title="La IA está componiendo tu receta"
+            description="Analizando ingredientes, raciones, técnicas, tiempos y nutrición. Si Gemini está ocupado, mantenemos la solicitud activa para evitar cortes prematuros."
+            steps={["Ingredientes", "Pasos", "Nutrición"]}
           />
         )}
 
@@ -351,8 +351,8 @@ export default function RecipeGeneratorPage() {
       <PremiumModal
         open={premiumOpen}
         onOpenChange={setPremiumOpen}
-        title="Has alcanzado el limite diario gratuito"
-        description={`Como usuario gratuito puedes generar ${usage.recipesLimit} recetas al dia. Hazte Premium para generar sin limites.`}
+        title="Has alcanzado el límite diario gratuito"
+        description={`Como usuario gratuito puedes generar ${usage.recipesLimit} recetas al día. Hazte Premium para generar sin límites.`}
       />
     </div>
   );

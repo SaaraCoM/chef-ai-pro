@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { SpeedInsights } from "@vercel/speed-insights/react";
 import { BrowserRouter } from "react-router-dom";
 import { AlertTriangle } from "lucide-react";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -20,8 +21,8 @@ function MissingSupabaseConfigView() {
         </div>
         <h1 className="mb-3 text-2xl font-semibold">Falta configurar Supabase</h1>
         <p className="text-sm leading-6 text-muted-foreground">
-          La app no puede arrancar porque esta Preview no tiene las variables publicas de Supabase.
-          Anadelas en Vercel para los entornos Preview y Production y vuelve a desplegar.
+          La app no puede arrancar porque esta Preview no tiene las variables públicas de Supabase.
+          Añádelas en Vercel para los entornos Preview y Production y vuelve a desplegar.
         </p>
         <div className="mt-5 rounded-xl border border-border bg-muted/50 p-4 text-sm">
           <p className="mb-2 font-medium">Variables necesarias:</p>
@@ -53,6 +54,7 @@ function ConfiguredApp() {
         <BrowserRouter>
           <AppRouter />
         </BrowserRouter>
+        <SpeedInsights />
       </TooltipProvider>
     </QueryClientProvider>
   );

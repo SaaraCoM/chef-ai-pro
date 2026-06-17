@@ -733,7 +733,7 @@ function HelpPanel({ recipe, step }: { recipe: Recipe; step: RecipeStep }) {
       setAnswer(response);
       setQuestion("");
     } catch (error) {
-      setAnswer("Ups, hubo un problema conectando con el asistente. Int?ntalo de nuevo m?s tarde.");
+      setAnswer("Ups, hubo un problema conectando con el asistente. Inténtalo de nuevo más tarde.");
     } finally {
       setIsLoading(false);
     }
@@ -752,7 +752,7 @@ function HelpPanel({ recipe, step }: { recipe: Recipe; step: RecipeStep }) {
             onChange={(event) => setQuestion(event.target.value)}
             disabled={isLoading}
             className="min-w-0 flex-1 rounded-xl border border-border bg-white px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-            placeholder="Ej: ?c?mo s? si est? dorado?"
+            placeholder="Ej: ¿cómo sé si está dorado?"
           />
           <button
             type="submit"
@@ -770,7 +770,7 @@ function HelpPanel({ recipe, step }: { recipe: Recipe; step: RecipeStep }) {
         )}
       </form>
 
-      <HelpBlock title="Ahora busca" items={[step.visualCue || "Una textura y color coherentes con la instrucci?n."]} />
+      <HelpBlock title="Ahora busca" items={[step.visualCue || "Una textura y color coherentes con la instrucción."]} />
       {done.length > 0 && <HelpBlock title="Listo cuando" items={done} />}
       {mistakes.length > 0 && <HelpBlock title="Evita" items={mistakes} />}
       {substitutions.length > 0 && <HelpBlock title="Sustituciones" items={substitutions} />}
@@ -782,43 +782,43 @@ function buildStepAssistantAnswer(recipe: Recipe, step: RecipeStep, question: st
   const normalizedQuestion = normalizeText(question);
   const time = step.timerSeconds > 0
     ? `Este paso tiene un tiempo claro: ${formatStepDuration(step.timerSeconds)}.`
-    : "Este paso no necesita temporizador; hazlo con calma y avanza cuando la se?al visual coincida.";
+    : "Este paso no necesita temporizador; hazlo con calma y avanza cuando la señal visual coincida.";
   const visualCue = step.visualCue
-    ? `La se?al m?s importante es: ${step.visualCue}.`
-    : "Mira que el aspecto sea uniforme y coherente con la instrucci?n antes de seguir.";
+    ? `La señal más importante es: ${step.visualCue}.`
+    : "Mira que el aspecto sea uniforme y coherente con la instrucción antes de seguir.";
   const ingredients = step.stepIngredients.length > 0
     ? `Ingredientes de este paso: ${step.stepIngredients.join(", ")}.`
-    : "No parece que tengas que a?adir ingredientes nuevos en este paso.";
+    : "No parece que tengas que añadir ingredientes nuevos en este paso.";
   const tools = getStepTools(recipe, step);
   const toolsLine = tools.length > 0
     ? `Ten a mano: ${tools.join(", ")}.`
-    : "Usa el utensilio m?s c?modo que tengas para controlar bien el paso.";
+    : "Usa el utensilio más cómodo que tengas para controlar bien el paso.";
   const commonMistake = recipe.keyPoints.commonMistakes[0]
     ? `Evita esto: ${recipe.keyPoints.commonMistakes[0]}`
-    : "Si dudas, baja un poco el fuego y revisa m?s a menudo; es m?s f?cil corregir que arreglar algo quemado.";
+    : "Si dudas, baja un poco el fuego y revisa más a menudo; es más fácil corregir que arreglar algo quemado.";
 
   if (!normalizedQuestion) {
     return `${time} ${visualCue} ${ingredients}`;
   }
 
-  if (includesAny(normalizedQuestion, ["tiempo", "cuanto", "cu?nto", "minuto", "temporizador", "esperar"])) {
+  if (includesAny(normalizedQuestion, ["tiempo", "cuanto", "cuánto", "minuto", "temporizador", "esperar"])) {
     return `${time} Si el color, olor o textura llega antes, baja el fuego o retira del calor; no esperes a que se queme. ${visualCue}`;
   }
 
   if (includesAny(normalizedQuestion, ["listo", "punto", "dorado", "hecho", "textura", "color", "olor"])) {
-    return `${visualCue} Si todav?a est? p?lido, duro, l?quido o crudo, dale un poco m?s de tiempo y revisa cada minuto.`;
+    return `${visualCue} Si todavía está pálido, duro, líquido o crudo, dale un poco más de tiempo y revisa cada minuto.`;
   }
 
-  if (includesAny(normalizedQuestion, ["ingrediente", "a?ado", "anado", "poner", "cantidad", "sustituir", "cambiar"])) {
-    return `${ingredients} A??delos poco a poco si el paso implica mezcla, y remueve para repartirlos antes de continuar.`;
+  if (includesAny(normalizedQuestion, ["ingrediente", "añado", "anado", "poner", "cantidad", "sustituir", "cambiar"])) {
+    return `${ingredients} Añádelos poco a poco si el paso implica mezcla, y remueve para repartirlos antes de continuar.`;
   }
 
-  if (includesAny(normalizedQuestion, ["utensilio", "sarten", "sart?n", "olla", "cuchillo", "batidor", "bandeja"])) {
-    return `${toolsLine} Si el recipiente se llena demasiado, usa uno m?s grande para que el calor llegue de forma uniforme.`;
+  if (includesAny(normalizedQuestion, ["utensilio", "sarten", "sartén", "olla", "cuchillo", "batidor", "bandeja"])) {
+    return `${toolsLine} Si el recipiente se llena demasiado, usa uno más grande para que el calor llegue de forma uniforme.`;
   }
 
-  if (includesAny(normalizedQuestion, ["error", "quem", "pega", "salado", "crudo", "seco", "espeso", "liquido", "l?quido"])) {
-    return `${commonMistake} Para corregir, baja el fuego, remueve y avanza por se?ales visuales, no solo por intuici?n.`;
+  if (includesAny(normalizedQuestion, ["error", "quem", "pega", "salado", "crudo", "seco", "espeso", "liquido", "líquido"])) {
+    return `${commonMistake} Para corregir, baja el fuego, remueve y avanza por señales visuales, no solo por intuición.`;
   }
 
   return `${time} ${visualCue} ${ingredients} ${toolsLine}`;

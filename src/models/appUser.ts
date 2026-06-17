@@ -15,6 +15,7 @@ export interface UserPreferences {
   cookingLevel: "nivel_cero" | "principiante" | "intermedio";
   weeklyBudgetEuros: number;
   studentMode: boolean;
+  hasCompletedOnboarding?: boolean;
 }
 
 export const emptyPreferences = (): UserPreferences => ({

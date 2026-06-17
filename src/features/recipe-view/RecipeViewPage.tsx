@@ -47,7 +47,6 @@ export default function RecipeViewPage() {
       recipe.beginnerGuide.level
       || recipe.beginnerGuide.techniques.length > 0
       || recipe.beginnerGuide.safetyWarnings.length > 0
-      || recipe.beginnerGuide.weeklyCheapMenuIdeas.length > 0
     ),
   );
   const hasBudget = Boolean(
@@ -277,14 +276,6 @@ export default function RecipeViewPage() {
                     <p className="mb-1 font-semibold">Ojo con esto</p>
                     <ul className="space-y-1 text-muted-foreground">
                       {recipe.beginnerGuide.safetyWarnings.map((item, index) => <li key={index}>- {item}</li>)}
-                    </ul>
-                  </div>
-                ) : null}
-                {recipe.beginnerGuide.weeklyCheapMenuIdeas.length > 0 ? (
-                  <div>
-                    <p className="mb-1 font-semibold">Menu semanal barato</p>
-                    <ul className="space-y-1 text-muted-foreground">
-                      {recipe.beginnerGuide.weeklyCheapMenuIdeas.map((item, index) => <li key={index}>- {item}</li>)}
                     </ul>
                   </div>
                 ) : null}

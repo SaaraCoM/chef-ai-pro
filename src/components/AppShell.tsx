@@ -2,6 +2,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { Outlet, useLocation } from "react-router-dom";
 import { Navbar } from "./Navbar";
 import { MobileBottomNav } from "./MobileBottomNav";
+import { InteractiveTutorial } from "@/features/onboarding/InteractiveTutorial";
 
 export function AppShell() {
   const location = useLocation();
@@ -35,6 +36,8 @@ export function AppShell() {
       <div className="lg:hidden">
         <MobileBottomNav />
       </div>
+
+      <InteractiveTutorial />
     </div>
   );
 }

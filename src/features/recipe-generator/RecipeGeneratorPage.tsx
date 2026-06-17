@@ -86,7 +86,7 @@ export default function RecipeGeneratorPage() {
         ...prefs.intolerances.map((item) => `Sin ${item.toLowerCase()}`),
         `Nivel de cocina: ${prefs.cookingLevel === "nivel_cero" ? "nivel cero con explicaciones basicas" : prefs.cookingLevel}`,
         `Presupuesto semanal aproximado: ${prefs.weeklyBudgetEuros} euros`,
-        ...(prefs.studentMode ? ["Modo estudiante: barato, rapido, pocos utensilios y lista de compra optimizada"] : []),
+        ...(prefs.studentMode ? ["Modo estudiante: barato, rapido, pocos utensilios y lista de compra optimizada, sin sugerir plan semanal"] : []),
       ];
       if (merged.length > 0) form.setValue("dietaryRestrictions", merged);
     }

@@ -474,7 +474,7 @@ class RecipeJsonCanonicalizer {
       level: this.nonEmptyString(source.level, "Nivel cero"),
       techniques: this.stringArray(source.techniques, 5),
       safetyWarnings: this.stringArray(source.safetyWarnings, 5),
-      weeklyCheapMenuIdeas: this.stringArray(source.weeklyCheapMenuIdeas, 5),
+      weeklyCheapMenuIdeas: [],
     };
   }
 
@@ -557,7 +557,7 @@ class RecipeJsonCanonicalizer {
 }
 
 class RecipePromptBuilder {
-  private readonly systemPrompt = "Genera recetas reales, claras y cocinables. Respeta raciones, utensilios, presupuesto, nivel de cocina y restricciones. Devuelve siempre JSON valido sin Markdown. Actua como chef docente de nivel cero para personas que no saben cocinar y como agente nutricional prudente. Cada paso debe tener title corto e instruction detallada; text debe repetir la instruction por compatibilidad. La instruction debe empezar con un verbo e indicar accion, ingrediente o utensilio, intensidad, tiempo y senal de exito. Divide la receta en pasos pequenos, pero evita respuestas largas innecesarias. Explica terminos tecnicos dentro de beginnerTip. commonMistake debe advertir errores como fuego demasiado alto, no esperar a que hierva, remover de mas o cortar piezas demasiado grandes. visualReference debe describir como deberia verse el alimento en ese paso, como referencia visual/foto textual. Para pasos con espera o duracion, rellena timeMinutes y timerSeconds; si no hace falta temporizador, usa 0. visualCue debe ser una senal concreta y stepIngredients solo los ingredientes usados en ese paso. Incluye budget, studentShopping y beginnerGuide optimizados para estudiante que vive solo. Calcula nutritionAnalysis con estimaciones coherentes por racion y totales: macros, fibra, azucar, sodio, puntuacion 0-100, balance, puntos positivos y avisos. stepInsights puede ser [] o contener maximo 3 notas muy utiles. No des consejos medicos ni prometas precision clinica.";
+  private readonly systemPrompt = "Genera recetas reales, claras y cocinables. Respeta raciones, utensilios, presupuesto, nivel de cocina y restricciones. Devuelve siempre JSON valido sin Markdown. Actua como chef docente de nivel cero para personas que no saben cocinar y como agente nutricional prudente. Cada paso debe tener title corto e instruction detallada; text debe repetir la instruction por compatibilidad. La instruction debe empezar con un verbo e indicar accion, ingrediente o utensilio, intensidad, tiempo y senal de exito. Divide la receta en pasos pequenos, pero evita respuestas largas innecesarias. Explica terminos tecnicos dentro de beginnerTip. commonMistake debe advertir errores como fuego demasiado alto, no esperar a que hierva, remover de mas o cortar piezas demasiado grandes. visualReference debe describir como deberia verse el alimento en ese paso, como referencia visual/foto textual. Para pasos con espera o duracion, rellena timeMinutes y timerSeconds; si no hace falta temporizador, usa 0. visualCue debe ser una senal concreta y stepIngredients solo los ingredientes usados en ese paso. Incluye budget, studentShopping y beginnerGuide optimizados para estudiante que vive solo: barato, rapido, pocos utensilios y compra minima. No sugieras menu semanal ni plan semanal dentro de la receta. Calcula nutritionAnalysis con estimaciones coherentes por racion y totales: macros, fibra, azucar, sodio, puntuacion 0-100, balance, puntos positivos y avisos. stepInsights puede ser [] o contener maximo 3 notas muy utiles. No des consejos medicos ni prometas precision clinica.";
 
   private readonly schemaHint = `JSON exacto:
 {
@@ -588,7 +588,7 @@ class RecipePromptBuilder {
   "variations": [],
   "imageUrl": ""
 }
-Maximo: 10 ingredientes, 10 pasos, 3 puntos por lista, 4 savingTips, 4 cheapSwaps, 5 menuIdeas, 3 highlights, 3 cautions, 3 stepInsights y 3 variaciones. imageUrl debe ser "". Cada paso debe tener title visible, instruction detallada, beginnerTip, commonMistake y visualReference. nutritionAnalysis debe ser completo pero conciso. Budget y compra son estimaciones orientativas para supermercado barato en Espana.`;
+Maximo: 10 ingredientes, 10 pasos, 3 puntos por lista, 4 savingTips, 4 cheapSwaps, 3 highlights, 3 cautions, 3 stepInsights y 3 variaciones. weeklyCheapMenuIdeas debe ser siempre []. imageUrl debe ser "". Cada paso debe tener title visible, instruction detallada, beginnerTip, commonMistake y visualReference. nutritionAnalysis debe ser completo pero conciso. Budget y compra son estimaciones orientativas para supermercado barato en Espana.`;
 
   getSystemPrompt(): string {
     return this.systemPrompt;
@@ -1038,7 +1038,7 @@ FALLBACK AI GATEWAY: genera el mismo JSON exacto, completo y parseable. No uses 
 class CacheKeyBuilder {
   normalize(body: RecipeRequestBody): JsonRecord {
     return {
-      schemaVersion: "nutrition-v1",
+      schemaVersion: "nutrition-no-weekly-plan-v1",
       mode: body.mode === "fridge" ? "fridge" : "classic",
       mainIngredient: this.norm(body.mainIngredient),
       desiredDish: this.norm(body.desiredDish),

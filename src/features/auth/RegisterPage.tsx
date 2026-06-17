@@ -242,7 +242,7 @@ export default function RegisterPage() {
       const user = await authRepository.register(data.email, data.password, data.displayName, preferences, survey);
 
       useAuthStore.getState().setUser(user);
-      const [profile] = await Promise.all([
+      const [profileResult, surveyResult] = await Promise.allSettled([
         profileService.saveInitialPreferences(user.uid, user.email, data.displayName, preferences),
         registrationSurveyService.save({
           userId: user.uid,
@@ -252,6 +252,15 @@ export default function RegisterPage() {
           survey,
         }),
       ]);
+
+      if (surveyResult.status === "rejected") {
+        console.error("No se pudo guardar la encuesta de registro", surveyResult.reason);
+      }
+
+      const profile = profileResult.status === "fulfilled" ? profileResult.value : null;
+      if (profileResult.status === "rejected") {
+        console.error("No se pudo guardar el perfil inicial tras el registro", profileResult.reason);
+      }
 
       useAuthStore.getState().setProfile(profile);
       if (!profile) await useAuthStore.getState().refreshProfile();

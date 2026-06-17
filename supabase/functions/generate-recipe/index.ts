@@ -334,7 +334,7 @@ Actua como chef docente de nivel cero para personas que no saben cocinar y como 
 
 Para cualquier paso que requiera esperar o contar una duracion, rellena timeMinutes y timerSeconds: reposos, horneados, cocciones, hervidos, frituras, sofritos, marinados, refrigerados, enfriados, fermentaciones, infusionados, reducciones, precalentados y preparaciones con tiempo de corte o mezcla relevante. Si el texto dice un rango como 10-12 min, usa el valor alto para timerSeconds. Si no hace falta temporizador, usa 0. visualCue debe decir la senal concreta de exito de ese paso. stepIngredients debe listar solo los ingredientes usados en ese paso.
 
-Incluye budget, studentShopping y beginnerGuide optimizados para estudiante que vive solo: barato, rapido, pocos utensilios, compra minima y menu semanal barato. Calcula nutritionAnalysis con estimaciones coherentes por racion y totales usando ingredientes, cantidades, raciones y metodo de coccion. Incluye macros, fibra, azucar, sodio, puntuacion 0-100, balance de macronutrientes, puntos positivos y avisos. stepInsights puede ser [] o contener maximo 3 notas muy utiles. No des consejos medicos ni prometas precision clinica.`;
+Incluye budget, studentShopping y beginnerGuide optimizados para estudiante que vive solo: barato, rapido, pocos utensilios y compra minima. No sugieras menu semanal ni plan semanal dentro de la receta. Calcula nutritionAnalysis con estimaciones coherentes por racion y totales usando ingredientes, cantidades, raciones y metodo de coccion. Incluye macros, fibra, azucar, sodio, puntuacion 0-100, balance de macronutrientes, puntos positivos y avisos. stepInsights puede ser [] o contener maximo 3 notas muy utiles. No des consejos medicos ni prometas precision clinica.`;
 
   private readonly schemaHint = `JSON exacto:
 {
@@ -377,7 +377,7 @@ Incluye budget, studentShopping y beginnerGuide optimizados para estudiante que 
   "variations": ["string"],
   "imageUrl": ""
 }
-Maximo: 10 ingredientes, 10 pasos, 3 puntos por lista, 4 savingTips, 4 cheapSwaps, 5 menuIdeas, 3 highlights, 3 cautions, 3 stepInsights y 3 variaciones. imageUrl debe ser "". timeMinutes es la duracion del paso cuando haya espera, preparacion cronometrable o coccion; timerSeconds debe ser timeMinutes * 60 en esos casos. Cada paso debe tener title visible, instruction detallada, beginnerTip, commonMistake y visualReference. nutritionAnalysis debe ser completo pero conciso. Budget y compra son estimaciones orientativas para supermercado barato en Espana.`;
+Maximo: 10 ingredientes, 10 pasos, 3 puntos por lista, 4 savingTips, 4 cheapSwaps, 3 highlights, 3 cautions, 3 stepInsights y 3 variaciones. weeklyCheapMenuIdeas debe ser siempre []. imageUrl debe ser "". timeMinutes es la duracion del paso cuando haya espera, preparacion cronometrable o coccion; timerSeconds debe ser timeMinutes * 60 en esos casos. Cada paso debe tener title visible, instruction detallada, beginnerTip, commonMistake y visualReference. nutritionAnalysis debe ser completo pero conciso. Budget y compra son estimaciones orientativas para supermercado barato en Espana.`;
 
   getSystemPrompt(): string {
     return this.systemPrompt;
@@ -701,7 +701,7 @@ class RecipeJsonValidator {
       level: this.nonEmptyString(source.level, "Nivel cero"),
       techniques: this.stringArray(source.techniques, 5),
       safetyWarnings: this.stringArray(source.safetyWarnings, 5),
-      weeklyCheapMenuIdeas: this.stringArray(source.weeklyCheapMenuIdeas, 5),
+      weeklyCheapMenuIdeas: [],
     };
   }
 
@@ -928,7 +928,7 @@ class RecipeJsonValidator {
 class CacheKeyBuilder {
   normalize(body: RecipeRequestBody): JsonRecord {
     return {
-      schemaVersion: "student-beginner-v2",
+      schemaVersion: "student-beginner-no-weekly-plan-v1",
       mode: body.mode === "fridge" ? "fridge" : "classic",
       mainIngredient: this.norm(body.mainIngredient),
       desiredDish: this.norm(body.desiredDish),

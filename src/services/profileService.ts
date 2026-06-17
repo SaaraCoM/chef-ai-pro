@@ -27,6 +27,7 @@ function normalizePreferences(raw: unknown): UserPreferences {
     cookingLevel: p.cookingLevel === "principiante" || p.cookingLevel === "intermedio" ? p.cookingLevel : "nivel_cero",
     weeklyBudgetEuros: typeof p.weeklyBudgetEuros === "number" && Number.isFinite(p.weeklyBudgetEuros) ? p.weeklyBudgetEuros : base.weeklyBudgetEuros,
     studentMode: typeof p.studentMode === "boolean" ? p.studentMode : base.studentMode,
+    hasCompletedOnboarding: p.hasCompletedOnboarding === true,
   };
 }
 
@@ -114,6 +115,10 @@ export const profileService = {
     }
     if (error) throw error;
     return data ? rowToProfile(data as ProfileRow) : null;
+  },
+
+  async completeOnboarding(uid: string, preferences: UserPreferences): Promise<UserProfile | null> {
+    return this.updatePreferences(uid, { ...preferences, hasCompletedOnboarding: true });
   },
 
   async saveInitialPreferences(

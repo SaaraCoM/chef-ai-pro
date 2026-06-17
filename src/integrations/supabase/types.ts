@@ -109,9 +109,11 @@ export type Database = {
       }
       profiles: {
         Row: {
+          avatar_url: string | null
           created_at: string
           display_name: string | null
           email: string | null
+          full_name: string | null
           id: string
           is_creator: boolean
           paypal_subscription_id: string | null
@@ -124,9 +126,11 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          avatar_url?: string | null
           created_at?: string
           display_name?: string | null
           email?: string | null
+          full_name?: string | null
           id: string
           is_creator?: boolean
           paypal_subscription_id?: string | null
@@ -139,9 +143,11 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          avatar_url?: string | null
           created_at?: string
           display_name?: string | null
           email?: string | null
+          full_name?: string | null
           id?: string
           is_creator?: boolean
           paypal_subscription_id?: string | null
@@ -171,6 +177,7 @@ export type Database = {
           planning_style: string
           raw_preferences: Json
           raw_survey: Json
+          responses: Json
           student_mode: boolean
           tools: string[]
           updated_at: string
@@ -192,6 +199,7 @@ export type Database = {
           planning_style: string
           raw_preferences?: Json
           raw_survey?: Json
+          responses?: Json
           student_mode?: boolean
           tools?: string[]
           updated_at?: string
@@ -213,6 +221,7 @@ export type Database = {
           planning_style?: string
           raw_preferences?: Json
           raw_survey?: Json
+          responses?: Json
           student_mode?: boolean
           tools?: string[]
           updated_at?: string

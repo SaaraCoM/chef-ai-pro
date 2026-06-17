@@ -1,103 +1,111 @@
 import { useEffect, useMemo, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { ChefHat, CheckCircle2, Flame, ShoppingBasket, Sparkles, Wand2, X } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { CheckCircle2, ChefHat, Flame, Loader2, Sparkles, Timer, Wand2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { profileService } from "@/services/profileService";
 import { useAuthStore } from "@/features/auth/authStore";
+import { useRecipeStore } from "@/features/recipe-view/recipeStore";
 import { cn } from "@/lib/utils";
+import { tutorialRecipeCache } from "./tutorialRecipeCache";
 
-const steps = [
-  {
-    icon: Wand2,
-    title: "Crea tu primera receta",
-    body: "Empieza en Generar receta. Puedes pedir un plato o escribir lo que tienes en casa.",
-    accent: "bg-primary text-primary-foreground",
-  },
-  {
-    icon: ChefHat,
-    title: "Cocina paso a paso",
-    body: "Cuando abras una receta, entra en modo cocina para seguir tiempos, pistas visuales y acciones claras.",
-    accent: "bg-foreground text-background",
-  },
-  {
-    icon: ShoppingBasket,
-    title: "Convierte recetas en compra",
-    body: "Desde cualquier receta puedes crear una lista de la compra limpia, editable y lista para usar.",
-    accent: "bg-accent text-accent-foreground",
-  },
-  {
-    icon: CheckCircle2,
-    title: "Guarda lo que funciona",
-    body: "Guarda tus recetas favoritas y vuelve a ellas cuando quieras repetir un plato.",
-    accent: "bg-secondary text-primary",
-  },
-] as const;
+const generationStages = ["Leyendo tu petición", "Buscando receta en cache", "Preparando pasos guiados"] as const;
 
-function TutorialPreview({ step }: { step: number }) {
-  const active = steps[step];
-  const Icon = active.icon;
-
+function RecipePromptCard({ isGenerating, activeStage }: { isGenerating: boolean; activeStage: number }) {
   return (
-    <div className="relative min-h-[190px] overflow-hidden rounded-2xl border border-border bg-background p-4">
-      <motion.div
-        key={active.title}
-        initial={{ opacity: 0, y: 18, scale: 0.96 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.24, ease: [0.23, 1, 0.32, 1] }}
-        className="relative z-10 h-full"
-      >
+    <div className="relative overflow-hidden rounded-2xl border border-border bg-background p-4">
+      <div className="mb-4 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <span className={cn("grid h-12 w-12 place-items-center rounded-2xl shadow-elegant", active.accent)}>
-            <Icon className="h-6 w-6" />
+          <span className="grid h-11 w-11 place-items-center rounded-xl bg-primary text-primary-foreground shadow-elegant">
+            <Wand2 className="h-5 w-5" />
           </span>
-          <div className="min-w-0">
-            <p className="text-sm font-bold text-muted-foreground">Paso {step + 1} de {steps.length}</p>
-            <p className="truncate text-lg font-extrabold">{active.title}</p>
+          <div>
+            <p className="text-sm font-bold text-muted-foreground">Generador de recetas</p>
+            <p className="font-extrabold">Petición del tutorial</p>
           </div>
         </div>
+        <span className="rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
+          Demo
+        </span>
+      </div>
 
-        <div className="mt-6 grid gap-3">
-          <div className="h-3 w-5/6 rounded-full bg-primary/20" />
-          <div className="h-3 w-2/3 rounded-full bg-border" />
-          <div className="mt-2 grid grid-cols-3 gap-2">
-            {steps.map((item, index) => (
-              <motion.span
-                key={item.title}
-                animate={{ y: index === step ? -5 : 0, opacity: index === step ? 1 : 0.42 }}
-                className={cn("h-16 rounded-xl border", index === step ? "border-primary bg-primary/10" : "border-border bg-card")}
-              />
-            ))}
-          </div>
-        </div>
-      </motion.div>
+      <div className="rounded-xl border border-border bg-card p-4">
+        <p className="text-sm font-semibold text-muted-foreground">Plato deseado</p>
+        <p className="mt-1 text-xl font-extrabold">Arroz con pollo fácil</p>
+        <p className="mt-3 text-sm leading-6 text-muted-foreground">
+          La receta está preparada para aprender el flujo: revisar ingredientes, abrir los pasos y entrar en modo cocina.
+        </p>
+      </div>
+
+      <div className="mt-4 grid gap-2">
+        {generationStages.map((stage, index) => {
+          const done = isGenerating ? index < activeStage : false;
+          const active = isGenerating && index === activeStage;
+          return (
+            <div
+              key={stage}
+              className={cn(
+                "flex items-center gap-3 rounded-xl border px-3 py-2 text-sm font-semibold transition-colors",
+                active || done ? "border-primary/30 bg-primary/10 text-foreground" : "border-border bg-card text-muted-foreground",
+              )}
+            >
+              <span className={cn("grid h-6 w-6 place-items-center rounded-full", done ? "bg-accent text-accent-foreground" : "bg-secondary text-primary")}>
+                {done ? <CheckCircle2 className="h-4 w-4" /> : active ? <Loader2 className="h-4 w-4 animate-spin" /> : index + 1}
+              </span>
+              {stage}
+            </div>
+          );
+        })}
+      </div>
 
       <motion.span
         aria-hidden
-        className="absolute -right-8 -top-8 h-28 w-28 rounded-full bg-primary/12"
-        animate={{ scale: [1, 1.08, 1], opacity: [0.65, 1, 0.65] }}
-        transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }}
+        className="absolute -right-10 -top-10 h-28 w-28 rounded-full bg-primary/12"
+        animate={{ scale: [1, 1.08, 1], opacity: [0.6, 1, 0.6] }}
+        transition={{ duration: 2.1, repeat: Infinity, ease: "easeInOut" }}
       />
-      <motion.span
-        aria-hidden
-        className="absolute bottom-5 right-7 grid h-10 w-10 place-items-center rounded-full bg-card text-primary shadow-soft"
-        animate={{ y: [0, -7, 0], rotate: [0, 4, 0] }}
-        transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
-      >
-        <Flame className="h-5 w-5" />
-      </motion.span>
     </div>
   );
 }
 
+function RecipeOutcomeCard({ visible }: { visible: boolean }) {
+  return (
+    <motion.div
+      initial={false}
+      animate={visible ? { opacity: 1, y: 0, scale: 1 } : { opacity: 0.7, y: 4, scale: 0.99 }}
+      transition={{ duration: 0.2 }}
+      className="rounded-2xl border border-border bg-card p-4"
+    >
+      <div className="flex items-start gap-3">
+        <span className={cn("grid h-10 w-10 place-items-center rounded-xl", visible ? "bg-accent text-accent-foreground" : "bg-secondary text-primary")}>
+          {visible ? <CheckCircle2 className="h-5 w-5" /> : <Timer className="h-5 w-5" />}
+        </span>
+        <div>
+          <p className="font-extrabold">{visible ? "Receta lista" : "Qué verás después"}</p>
+          <p className="mt-1 text-sm leading-6 text-muted-foreground">
+            {visible
+              ? "Abriremos la receta de arroz con pollo ya cargada para que puedas explorar la pantalla real."
+              : "Ingredientes, presupuesto, pasos con temporizador y botón para empezar a cocinar."}
+          </p>
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
 export function InteractiveTutorial() {
+  const navigate = useNavigate();
   const user = useAuthStore((state) => state.user);
   const profile = useAuthStore((state) => state.profile);
   const hasCompletedOnboarding = useAuthStore((state) => state.hasCompletedOnboarding);
   const setProfile = useAuthStore((state) => state.setProfile);
   const setHasCompletedOnboarding = useAuthStore((state) => state.setHasCompletedOnboarding);
+  const setRecipe = useRecipeStore((state) => state.setRecipe);
   const shouldReduceMotion = useReducedMotion();
   const [open, setOpen] = useState(false);
-  const [step, setStep] = useState(0);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [activeStage, setActiveStage] = useState(0);
+  const [recipeReady, setRecipeReady] = useState(false);
 
   const storageKey = useMemo(() => (user ? `notcooked-onboarding-${user.uid}` : ""), [user]);
 
@@ -107,7 +115,7 @@ export function InteractiveTutorial() {
     setOpen(true);
   }, [user, hasCompletedOnboarding, storageKey]);
 
-  const complete = async () => {
+  const markCompleted = async () => {
     if (storageKey) localStorage.setItem(storageKey, "done");
     setOpen(false);
     setHasCompletedOnboarding(true);
@@ -121,9 +129,31 @@ export function InteractiveTutorial() {
     }
   };
 
-  if (!open) return null;
+  const generateTutorialRecipe = async () => {
+    if (isGenerating) return;
+    setIsGenerating(true);
+    setRecipeReady(false);
 
-  const current = steps[step];
+    for (let index = 0; index < generationStages.length; index += 1) {
+      setActiveStage(index);
+      await new Promise((resolve) => {
+        setTimeout(resolve, shouldReduceMotion ? 80 : 520);
+      });
+    }
+
+    const recipe = tutorialRecipeCache.getArrozConPollo();
+    setRecipe(recipe);
+    setRecipeReady(true);
+
+    await new Promise((resolve) => {
+      setTimeout(resolve, shouldReduceMotion ? 80 : 520);
+    });
+
+    await markCompleted();
+    navigate("/recipe");
+  };
+
+  if (!open) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-end bg-foreground/35 p-3 backdrop-blur-sm sm:items-center sm:justify-center sm:p-6">
@@ -134,62 +164,63 @@ export function InteractiveTutorial() {
         initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 22, scale: 0.98 }}
         animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: shouldReduceMotion ? 0.12 : 0.24, ease: [0.23, 1, 0.32, 1] }}
-        className="w-full max-w-2xl rounded-2xl border border-border bg-card p-4 shadow-soft sm:p-6"
+        className="w-full max-w-3xl rounded-2xl border border-border bg-card p-4 shadow-soft sm:p-6"
       >
         <div className="mb-5 flex items-start justify-between gap-4">
           <div>
             <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-sm font-bold text-primary">
               <Sparkles className="h-4 w-4" />
-              Primeros pasos
+              Tutorial interactivo
             </div>
-            <h2 id="interactive-tutorial-title" className="text-2xl">Aprende NotCooked en un minuto</h2>
-            <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
-              Un recorrido corto por las acciones que te llevan antes a una receta útil.
+            <h2 id="interactive-tutorial-title" className="text-2xl">Genera tu primera receta</h2>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
+              Vamos a crear una receta de ejemplo sin gastar IA. Simulamos la generación y cargamos una receta fija desde cache para que aprendas el flujo real.
             </p>
           </div>
-          <Button type="button" variant="ghost" size="icon" onClick={complete} aria-label="Cerrar tutorial">
+          <Button type="button" variant="ghost" size="icon" onClick={markCompleted} aria-label="Cerrar tutorial" disabled={isGenerating}>
             <X className="h-5 w-5" />
           </Button>
         </div>
 
-        <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_220px]">
-          <TutorialPreview step={step} />
+        <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_260px]">
+          <RecipePromptCard isGenerating={isGenerating} activeStage={activeStage} />
 
-          <div className="flex flex-col justify-between gap-5">
-            <motion.div
-              key={current.title}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.2 }}
-            >
-              <p className="mb-2 text-lg font-extrabold">{current.title}</p>
-              <p className="text-sm leading-6 text-muted-foreground">{current.body}</p>
-            </motion.div>
+          <div className="flex flex-col justify-between gap-4">
+            <div className="space-y-3">
+              <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4">
+                <div className="mb-2 flex items-center gap-2 font-extrabold">
+                  <ChefHat className="h-5 w-5 text-primary" />
+                  Tu objetivo
+                </div>
+                <p className="text-sm leading-6 text-muted-foreground">
+                  Pulsa generar, espera la carga y mira cómo NotCooked abre una receta completa lista para cocinar.
+                </p>
+              </div>
+              <RecipeOutcomeCard visible={recipeReady} />
+            </div>
 
-            <div className="space-y-4">
-              <div className="grid grid-cols-4 gap-2" aria-hidden>
-                {steps.map((item, index) => (
-                  <span key={item.title} className={cn("h-2 rounded-full", index <= step ? "bg-primary" : "bg-border")} />
-                ))}
-              </div>
-              <div className="flex gap-2">
-                <Button type="button" variant="outline" className="flex-1" onClick={complete}>
-                  Saltar
-                </Button>
-                <Button
-                  type="button"
-                  className="flex-1 bg-primary text-primary-foreground hover:bg-primary/90"
-                  onClick={() => {
-                    if (step >= steps.length - 1) {
-                      complete();
-                      return;
-                    }
-                    setStep((currentStep) => currentStep + 1);
-                  }}
-                >
-                  {step >= steps.length - 1 ? "Empezar" : "Siguiente"}
-                </Button>
-              </div>
+            <div className="space-y-3">
+              <Button
+                type="button"
+                className="h-12 w-full bg-primary text-primary-foreground hover:bg-primary/90"
+                onClick={generateTutorialRecipe}
+                disabled={isGenerating}
+              >
+                {isGenerating ? (
+                  <>
+                    <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                    Generando...
+                  </>
+                ) : (
+                  <>
+                    <Flame className="mr-2 h-5 w-5" />
+                    Generar arroz con pollo
+                  </>
+                )}
+              </Button>
+              <Button type="button" variant="outline" className="w-full" onClick={markCompleted} disabled={isGenerating}>
+                Saltar tutorial
+              </Button>
             </div>
           </div>
         </div>

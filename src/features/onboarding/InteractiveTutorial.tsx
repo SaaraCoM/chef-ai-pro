@@ -34,6 +34,7 @@ type TutorialStep = {
   icon: LucideIcon;
   premiumOnly?: boolean;
   loadTutorialRecipe?: boolean;
+  startsGuidedFlow?: boolean;
 };
 
 const freeSteps: TutorialStep[] = [
@@ -44,23 +45,25 @@ const freeSteps: TutorialStep[] = [
     route: "/generate?tutorial=recipe",
     action: "Practicar con arroz con pollo",
     icon: Sparkles,
+    startsGuidedFlow: true,
   },
   {
     title: "Modo cocinar",
     description: "Sigue una receta paso a paso con progreso, temporizadores y botón para terminar de cocinar.",
     detail: "Para enseñarlo sin depender de IA, cargaremos el arroz con pollo del tutorial y abriremos directamente el modo cocinar.",
-    route: "/cook",
-    action: "Abrir modo cocinar",
+    route: "/generate?tutorial=recipe",
+    action: "Abrir tutorial de cocina",
     icon: ChefHat,
-    loadTutorialRecipe: true,
+    startsGuidedFlow: true,
   },
   {
     title: "Importar receta",
     description: "Pega una URL, texto o foto y conviértela en pasos claros para cocinar.",
     detail: "Importar y generar comparten el mismo límite gratuito: 4 recetas al día en total.",
-    route: "/import",
+    route: "/import?tutorial=import",
     action: "Abrir importador",
     icon: Upload,
+    startsGuidedFlow: true,
   },
 ];
 
@@ -169,7 +172,12 @@ export function InteractiveTutorial() {
     if (activeStep.loadTutorialRecipe) {
       setRecipe(tutorialRecipeCache.getArrozConPollo());
     }
-    await markCompleted(mode);
+    if (activeStep.startsGuidedFlow && user) {
+      localStorage.setItem(tutorialStorageKey(user.uid, mode), "done");
+      setMode(null);
+    } else {
+      await markCompleted(mode);
+    }
     navigate(activeStep.route);
   };
 

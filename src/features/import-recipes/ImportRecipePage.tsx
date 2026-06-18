@@ -11,7 +11,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,6 +24,8 @@ import { importRecipeService } from "@/services/importRecipeService";
 import { recipeRepository } from "@/repositories/recipeRepository";
 import { shoppingListService } from "@/services/shoppingListService";
 import { useRecipeStore } from "@/features/recipe-view/recipeStore";
+import { tutorialRecipeCache, TUTORIAL_TIKTOK_URL } from "@/features/onboarding/tutorialRecipeCache";
+import { profileService } from "@/services/profileService";
 import type { Recipe } from "@/models/recipe";
 import { Seo } from "@/components/Seo";
 
@@ -40,7 +42,11 @@ function fileToDataUrl(file: File): Promise<string> {
 
 export default function ImportRecipePage() {
   const user = useAuthStore((state) => state.user);
+  const profile = useAuthStore((state) => state.profile);
+  const setProfile = useAuthStore((state) => state.setProfile);
+  const setHasCompletedOnboarding = useAuthStore((state) => state.setHasCompletedOnboarding);
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const setRecipe = useRecipeStore((state) => state.setRecipe);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
@@ -53,8 +59,11 @@ export default function ImportRecipePage() {
   const [draft, setDraft] = useState<Recipe | null>(null);
   const [imported, setImported] = useState<Recipe[]>([]);
   const [premiumOpen, setPremiumOpen] = useState(false);
+  const [tutorialOpen, setTutorialOpen] = useState(false);
   const usage = useUsageLimits();
   const invalidateUsage = useInvalidateUsage();
+  const isImportTutorial = searchParams.get("tutorial") === "import" || tutorialOpen;
+  const tutorialUrlReady = url.trim().replace(/\/$/, "") === TUTORIAL_TIKTOK_URL.replace(/\/$/, "");
 
   const loadImported = async () => {
     if (!user) return;
@@ -70,6 +79,18 @@ export default function ImportRecipePage() {
     void loadImported();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.uid]);
+
+  useEffect(() => {
+    if (!user) return;
+    const pendingKey = `notcooked-import-tutorial-pending-${user.uid}`;
+    if (searchParams.get("tutorial") === "import" || localStorage.getItem(pendingKey) === "true") {
+      setTutorialOpen(true);
+      setUrl("");
+      setText("");
+      setImageDataUrl("");
+      setImageName("");
+    }
+  }, [searchParams, user]);
 
   const handleImage = async (file: File | undefined) => {
     if (!file) return;
@@ -94,6 +115,36 @@ export default function ImportRecipePage() {
       toast.error("Añade una URL, texto o una foto de la receta");
       return;
     }
+    if (isImportTutorial) {
+      if (!tutorialUrlReady) {
+        toast.info("Pega el enlace de TikTok del tutorial para continuar.");
+        return;
+      }
+      setLoading(true);
+      try {
+        await new Promise((resolve) => window.setTimeout(resolve, 650));
+        const recipe = tutorialRecipeCache.getTikTokImportRecipe();
+        setDraft(recipe);
+        setRecipe(recipe);
+        if (user) {
+          localStorage.removeItem(`notcooked-import-tutorial-pending-${user.uid}`);
+        }
+        if (user && profile) {
+          setHasCompletedOnboarding(true);
+          const updated = await profileService.completeAppTutorial(user.uid, profile.preferences);
+          if (updated) setProfile(updated);
+        }
+        setTutorialOpen(false);
+        setSearchParams({}, { replace: true });
+        toast.success("Receta importada desde cache. Revísala antes de guardar.");
+      } catch {
+        toast.error("No se pudo cargar la importación del tutorial.");
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
     if (!usage.canGenerate) {
       setPremiumOpen(true);
       return;
@@ -170,6 +221,21 @@ export default function ImportRecipePage() {
         <div className="border-y border-border py-5">
           <div className="grid gap-4">
             <UsageStatusCard />
+            {isImportTutorial ? (
+              <div className="tutorial-guide-panel rounded-2xl border border-primary/30 bg-card p-4 shadow-soft">
+                <p className="font-extrabold text-primary">Tutorial: importar una receta</p>
+                <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                  Pega este enlace de TikTok para simular la importación. La receta ya está preparada en cache y no llamará a la IA.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setUrl(TUTORIAL_TIKTOK_URL)}
+                  className="tutorial-button-glow mt-3 rounded-xl border border-primary bg-primary px-4 py-2 text-left text-sm font-black text-primary-foreground"
+                >
+                  {TUTORIAL_TIKTOK_URL}
+                </button>
+              </div>
+            ) : null}
             <Input value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://..." />
             <Textarea
               value={text}
@@ -235,7 +301,7 @@ export default function ImportRecipePage() {
 
             <Button onClick={parse} disabled={loading || usage.loading} className="h-12 rounded-2xl bg-primary text-primary-foreground">
               {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
-              Interpretar receta
+              {isImportTutorial ? "Importar TikTok del tutorial" : "Interpretar receta"}
             </Button>
           </div>
         </div>

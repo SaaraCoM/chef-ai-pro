@@ -1,6 +1,8 @@
 import { recipeSchema, type Recipe } from "@/models/recipe";
 
 const TUTORIAL_RECIPE_CACHE_KEY = "notcooked-tutorial-recipe-cache-v1";
+const TUTORIAL_IMPORT_RECIPE_CACHE_KEY = "notcooked-tutorial-import-recipe-cache-v1";
+export const TUTORIAL_TIKTOK_URL = "https://vm.tiktok.com/ZNR3aAt2G/";
 
 const arrozConPolloTutorialRecipe: Recipe = {
   id: "tutorial-arroz-con-pollo",
@@ -186,5 +188,136 @@ export const tutorialRecipeCache = {
 
   writeCache(recipe: Recipe): void {
     localStorage.setItem(TUTORIAL_RECIPE_CACHE_KEY, JSON.stringify(recipe));
+  },
+
+  getTikTokImportRecipe(): Recipe {
+    const cached = this.readImportCache();
+    if (cached) return cached;
+
+    const recipe = recipeSchema.parse({
+      ...arrozConPolloTutorialRecipe,
+      id: "tutorial-import-tiktok-pasta-pollo",
+      title: "Pasta cremosa de pollo importada",
+      summary: {
+        whatItIs: "Una receta importada de ejemplo desde TikTok, preparada en cache para enseñar el flujo de importación sin llamar a la IA.",
+        difficulty: "Fácil",
+        estimatedTimeMinutes: 25,
+      },
+      assumptions: [
+        "El enlace de TikTok ya fue procesado para el tutorial.",
+        "Puedes revisar y guardar la receta como si viniera de una importación real.",
+      ],
+      kcal: 620,
+      servings: 2,
+      ingredients: [
+        { name: "Pasta corta", quantity: 180, unit: "g", substitutions: ["Macarrones", "Espaguetis"], budgetSubstitutions: ["Pasta marca blanca"], baseQuantity: 180 },
+        { name: "Pechuga de pollo", quantity: 220, unit: "g", substitutions: ["Contramuslo deshuesado", "Pavo"], budgetSubstitutions: ["Pollo en oferta"], baseQuantity: 220 },
+        { name: "Nata ligera", quantity: 120, unit: "ml", substitutions: ["Leche evaporada", "Queso crema con leche"], budgetSubstitutions: ["Leche con una cucharada de queso crema"], baseQuantity: 120 },
+        { name: "Ajo", quantity: 1, unit: "diente", substitutions: ["Ajo en polvo"], budgetSubstitutions: ["Ajo en polvo"], baseQuantity: 1 },
+        { name: "Queso rallado", quantity: 35, unit: "g", substitutions: ["Parmesano", "Queso curado"], budgetSubstitutions: ["Queso rallado básico"], baseQuantity: 35 },
+        { name: "Aceite de oliva", quantity: 1, unit: "cda", substitutions: ["Aceite de girasol"], budgetSubstitutions: ["Aceite de girasol"], baseQuantity: 1 },
+        { name: "Sal", quantity: 1, unit: "pizca", substitutions: [], budgetSubstitutions: [], baseQuantity: 1 },
+      ],
+      tools: [
+        { name: "Olla", alternative: "Cazo grande" },
+        { name: "Sartén", alternative: "Olla baja" },
+        { name: "Cuchillo", alternative: "Tijeras de cocina" },
+        { name: "Cuchara de madera", alternative: "Espátula" },
+      ],
+      steps: [
+        {
+          title: "Cuece la pasta",
+          instruction: "Cuece la pasta en agua con sal hasta que esté al dente y guarda medio vaso del agua de cocción.",
+          text: "Cuece la pasta en agua con sal hasta que esté al dente y guarda medio vaso del agua de cocción.",
+          timeMinutes: 10,
+          timerSeconds: 600,
+          visualCue: "La pasta está tierna pero no se rompe.",
+          stepIngredients: ["Pasta corta", "Sal"],
+          beginnerTip: "Prueba una pieza un minuto antes del tiempo del paquete.",
+          commonMistake: "Tirar toda el agua de cocción impide ajustar la salsa.",
+          visualReference: "Pasta cocida y brillante, sin estar blanda.",
+        },
+        {
+          title: "Dora el pollo",
+          instruction: "Corta el pollo en tiras pequeñas y dóralo en la sartén con aceite durante 5 minutos.",
+          text: "Corta el pollo en tiras pequeñas y dóralo en la sartén con aceite durante 5 minutos.",
+          timeMinutes: 5,
+          timerSeconds: 300,
+          visualCue: "El pollo está dorado por fuera y blanco por dentro.",
+          stepIngredients: ["Pechuga de pollo", "Aceite de oliva"],
+          beginnerTip: "No llenes demasiado la sartén para que el pollo no suelte agua.",
+          commonMistake: "Moverlo sin parar evita que se dore.",
+          visualReference: "Tiras de pollo con bordes dorados.",
+        },
+        {
+          title: "Haz la salsa",
+          instruction: "Añade ajo, nata ligera y queso rallado, baja el fuego y remueve hasta que la salsa espese.",
+          text: "Añade ajo, nata ligera y queso rallado, baja el fuego y remueve hasta que la salsa espese.",
+          timeMinutes: 5,
+          timerSeconds: 300,
+          visualCue: "La salsa cubre la cuchara y burbujea suavemente.",
+          stepIngredients: ["Ajo", "Nata ligera", "Queso rallado"],
+          beginnerTip: "Si queda muy espesa, añade un poco del agua de cocción.",
+          commonMistake: "Hervir fuerte puede cortar la salsa.",
+          visualReference: "Salsa cremosa y uniforme.",
+        },
+        {
+          title: "Mezcla y sirve",
+          instruction: "Añade la pasta a la sartén, mezcla 1 minuto y sirve cuando todo quede cubierto por la salsa.",
+          text: "Añade la pasta a la sartén, mezcla 1 minuto y sirve cuando todo quede cubierto por la salsa.",
+          timeMinutes: 1,
+          timerSeconds: 60,
+          visualCue: "La pasta queda cubierta de salsa y el pollo repartido.",
+          stepIngredients: ["Pasta corta"],
+          beginnerTip: "Mezcla fuera del fuego si ves que la salsa se seca.",
+          commonMistake: "Dejarla mucho tiempo al fuego seca la pasta.",
+          visualReference: "Pasta cremosa con pollo visible.",
+        },
+      ],
+      keyPoints: {
+        criticalTechniques: ["Guardar agua de cocción", "Dorar el pollo", "Bajar el fuego para la salsa"],
+        commonMistakes: ["Salsa demasiado fuerte", "Pasta demasiado cocida", "No probar sal al final"],
+        howToKnowItIsDone: ["La pasta está al dente", "La salsa cubre la pasta", "El pollo está hecho por dentro"],
+      },
+      budget: {
+        estimatedTotalEuros: 4.6,
+        estimatedPerServingEuros: 2.3,
+        confidence: "Estimación del tutorial",
+        savingTips: ["Usa pasta marca blanca", "Cambia nata por leche evaporada", "Compra pollo en oferta"],
+      },
+      studentShopping: {
+        buyOnlyIfMissing: ["Pasta", "Pollo", "Nata ligera"],
+        pantryBasics: ["Aceite", "Sal", "Ajo"],
+        cheapSwaps: ["Nata por leche con queso crema", "Parmesano por queso rallado básico"],
+      },
+      beginnerGuide: {
+        level: "Nivel cero",
+        techniques: ["Cocer pasta", "Dorar pollo", "Ligar salsa"],
+        safetyWarnings: ["Comprueba que el pollo no queda rosado", "Cuidado con el vapor al escurrir la pasta"],
+        weeklyCheapMenuIdeas: [],
+      },
+      variations: ["Con champiñones", "Con espinacas", "Con pavo"],
+      source: "imported",
+      sourceUrl: TUTORIAL_TIKTOK_URL,
+      importedAt: new Date(0).toISOString(),
+      tags: ["tutorial", "importada", "tiktok", "pasta"],
+    });
+    this.writeImportCache(recipe);
+    return recipe;
+  },
+
+  readImportCache(): Recipe | null {
+    try {
+      const raw = localStorage.getItem(TUTORIAL_IMPORT_RECIPE_CACHE_KEY);
+      if (!raw) return null;
+      return recipeSchema.parse(JSON.parse(raw));
+    } catch {
+      localStorage.removeItem(TUTORIAL_IMPORT_RECIPE_CACHE_KEY);
+      return null;
+    }
+  },
+
+  writeImportCache(recipe: Recipe): void {
+    localStorage.setItem(TUTORIAL_IMPORT_RECIPE_CACHE_KEY, JSON.stringify(recipe));
   },
 };

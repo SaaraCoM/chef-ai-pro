@@ -33,7 +33,6 @@ import { useRecipeStore } from "../recipe-view/recipeStore";
 import { recipeGeneratorSchema, type RecipeGeneratorForm, type RecipeGeneratorParsed } from "./recipeGeneratorSchema";
 import { useRecipeGenerator } from "./useRecipeGenerator";
 import { tutorialRecipeCache } from "@/features/onboarding/tutorialRecipeCache";
-import { profileService } from "@/services/profileService";
 
 const RECIPE_IDEAS = [
   { ingredient: "Pollo", dish: "curry cremoso" },
@@ -52,8 +51,6 @@ export default function RecipeGeneratorPage() {
   const invalidateUsage = useInvalidateUsage();
   const user = useAuthStore((state) => state.user);
   const profile = useAuthStore((state) => state.profile);
-  const setProfile = useAuthStore((state) => state.setProfile);
-  const setHasCompletedOnboarding = useAuthStore((state) => state.setHasCompletedOnboarding);
   const [premiumOpen, setPremiumOpen] = useState(false);
   const [tutorialGenerating, setTutorialGenerating] = useState(false);
   const isTutorial = searchParams.get("tutorial") === "recipe";
@@ -170,14 +167,12 @@ export default function RecipeGeneratorPage() {
         await new Promise((resolve) => window.setTimeout(resolve, 650));
         const recipe = tutorialRecipeCache.getArrozConPollo();
         setRecipe(recipe);
-        if (user && profile) {
-          setHasCompletedOnboarding(true);
-          const updated = await profileService.completeAppTutorial(user.uid, profile.preferences);
-          if (updated) setProfile(updated);
+        if (user) {
+          localStorage.setItem(`notcooked-import-tutorial-pending-${user.uid}`, "true");
         }
         setSearchParams({}, { replace: true });
-        toast.success("Receta de tutorial cargada");
-        navigate("/recipe");
+        toast.success("Receta de tutorial cargada. Abrimos el modo cocinar.");
+        navigate("/cook");
       } catch {
         toast.error("No se pudo cargar la receta del tutorial");
       } finally {

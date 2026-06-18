@@ -19,6 +19,8 @@ import type { LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { profileService } from "@/services/profileService";
 import { useAuthStore } from "@/features/auth/authStore";
+import { useRecipeStore } from "@/features/recipe-view/recipeStore";
+import { tutorialRecipeCache } from "@/features/onboarding/tutorialRecipeCache";
 import { cn } from "@/lib/utils";
 
 type TutorialMode = "free" | "premium";
@@ -31,6 +33,7 @@ type TutorialStep = {
   action: string;
   icon: LucideIcon;
   premiumOnly?: boolean;
+  loadTutorialRecipe?: boolean;
 };
 
 const freeSteps: TutorialStep[] = [
@@ -41,6 +44,15 @@ const freeSteps: TutorialStep[] = [
     route: "/generate?tutorial=recipe",
     action: "Practicar con arroz con pollo",
     icon: Sparkles,
+  },
+  {
+    title: "Modo cocinar",
+    description: "Sigue una receta paso a paso con progreso, temporizadores y botón para terminar de cocinar.",
+    detail: "Para enseñarlo sin depender de IA, cargaremos el arroz con pollo del tutorial y abriremos directamente el modo cocinar.",
+    route: "/cook",
+    action: "Abrir modo cocinar",
+    icon: ChefHat,
+    loadTutorialRecipe: true,
   },
   {
     title: "Importar receta",
@@ -61,15 +73,6 @@ const premiumSteps: TutorialStep[] = [
     route: "/fridge",
     action: "Abrir nevera",
     icon: Refrigerator,
-    premiumOnly: true,
-  },
-  {
-    title: "Modo cocinar",
-    description: "Convierte cada receta en una guía paso a paso con progreso y temporizadores.",
-    detail: "Desde una receta abre el modo cocina para cocinar sin perder el hilo.",
-    route: "/generate?tutorial=recipe",
-    action: "Probar modo cocina",
-    icon: ChefHat,
     premiumOnly: true,
   },
   {
@@ -113,6 +116,7 @@ export function InteractiveTutorial() {
   const hasCompletedOnboarding = useAuthStore((state) => state.hasCompletedOnboarding);
   const setProfile = useAuthStore((state) => state.setProfile);
   const setHasCompletedOnboarding = useAuthStore((state) => state.setHasCompletedOnboarding);
+  const setRecipe = useRecipeStore((state) => state.setRecipe);
   const shouldReduceMotion = useReducedMotion();
   const [mode, setMode] = useState<TutorialMode | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -162,6 +166,9 @@ export function InteractiveTutorial() {
 
   const openStep = async () => {
     if (!activeStep || !mode) return;
+    if (activeStep.loadTutorialRecipe) {
+      setRecipe(tutorialRecipeCache.getArrozConPollo());
+    }
     await markCompleted(mode);
     navigate(activeStep.route);
   };
@@ -189,12 +196,12 @@ export function InteractiveTutorial() {
               {mode === "premium" ? "Tutorial Premium" : "Tutorial inicial"}
             </div>
             <h2 id="interactive-tutorial-title" className="text-2xl font-black">
-              {mode === "premium" ? "Todos los modos desbloqueados" : "Empieza con los modos gratuitos"}
+              {mode === "premium" ? "Todos los modos desbloqueados" : "Empieza con los modos principales"}
             </h2>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
               {mode === "premium"
                 ? "Recorre las funciones principales antes de cocinar. Puedes abrir cualquier modo cuando quieras."
-                : "Como usuario gratuito puedes generar o importar hasta 4 recetas al día en total. Te enseñamos los dos caminos disponibles."}
+                : "Como usuario gratuito puedes generar o importar hasta 4 recetas al día en total. También aprenderás a cocinar paso a paso una receta de ejemplo."}
             </p>
           </div>
           <Button

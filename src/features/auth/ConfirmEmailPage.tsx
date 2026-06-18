@@ -11,6 +11,9 @@ import { supabase } from "@/integrations/supabase/client";
 
 const PENDING_EMAIL_KEY = "notcooked-pending-email";
 const EMAIL_CONFIRMED_EVENT_KEY = "notcooked-email-confirmed-event";
+const EXCHANGED_CONFIRMATION_CODE_KEY = "notcooked-exchanged-confirmation-code";
+const LAST_CONFIRMATION_RESEND_KEY = "notcooked-last-confirmation-resend";
+const RESEND_COOLDOWN_MS = 60_000;
 
 export default function ConfirmEmailPage() {
   const navigate = useNavigate();
@@ -40,13 +43,16 @@ export default function ConfirmEmailPage() {
       const params = new URLSearchParams(window.location.search);
       const code = params.get("code");
       if (!code) return;
+      if (sessionStorage.getItem(EXCHANGED_CONFIRMATION_CODE_KEY) === code) return;
 
       setChecking(true);
       try {
+        sessionStorage.setItem(EXCHANGED_CONFIRMATION_CODE_KEY, code);
         const { error } = await supabase.auth.exchangeCodeForSession(code);
         if (error) throw error;
         goToTutorial();
       } catch (error) {
+        sessionStorage.removeItem(EXCHANGED_CONFIRMATION_CODE_KEY);
         toast.error((error as Error).message || "No se pudo confirmar el email.");
       } finally {
         setChecking(false);
@@ -90,7 +96,6 @@ export default function ConfirmEmailPage() {
     };
 
     silentCheck();
-    const interval = window.setInterval(silentCheck, 1800);
     const { data: subscription } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!session?.access_token) return;
       goToTutorial();
@@ -98,7 +103,6 @@ export default function ConfirmEmailPage() {
 
     return () => {
       cancelled = true;
-      window.clearInterval(interval);
       subscription.subscription.unsubscribe();
     };
   }, [checkSession, goToTutorial]);
@@ -119,6 +123,13 @@ export default function ConfirmEmailPage() {
       return;
     }
 
+    const lastResend = Number(localStorage.getItem(LAST_CONFIRMATION_RESEND_KEY) ?? "0");
+    const remainingMs = RESEND_COOLDOWN_MS - (Date.now() - lastResend);
+    if (remainingMs > 0) {
+      toast.info(`Espera ${Math.ceil(remainingMs / 1000)} segundos antes de reenviar otro email.`);
+      return;
+    }
+
     setSending(true);
     try {
       const { error } = await supabase.auth.resend({
@@ -132,6 +143,7 @@ export default function ConfirmEmailPage() {
       if (error) throw error;
 
       sessionStorage.setItem(PENDING_EMAIL_KEY, cleanEmail);
+      localStorage.setItem(LAST_CONFIRMATION_RESEND_KEY, String(Date.now()));
       setLastSentAt(new Date());
       toast.success("Email de confirmación reenviado.");
     } catch (error) {

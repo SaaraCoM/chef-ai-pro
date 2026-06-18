@@ -18,7 +18,9 @@ export function friendlyAuthError(code?: string): string {
   if (c.includes("password") && c.includes("short")) return "La contraseña debe tener al menos 6 caracteres.";
   if (c.includes("weak_password") || c.includes("pwned")) return "Contraseña demasiado débil o comprometida. Usa otra.";
   if (c.includes("invalid email")) return "Email no válido.";
-  if (c.includes("rate limit") || c.includes("too many")) return "Demasiados intentos. Inténtalo más tarde.";
+  if (c.includes("rate limit") || c.includes("too many")) {
+    return "Supabase ha limitado temporalmente los registros o emails de confirmación. Espera unos minutos o configura SMTP propio en Supabase Auth.";
+  }
   if (c.includes("email not confirmed")) return "Confirma tu email antes de entrar.";
   return code ? `Error de autenticación: ${code}` : "Error de autenticación. Inténtalo de nuevo.";
 }

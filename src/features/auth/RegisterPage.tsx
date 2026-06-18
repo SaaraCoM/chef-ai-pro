@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
@@ -163,6 +163,7 @@ function SurveyChoice({
 
 export default function RegisterPage() {
   const [step, setStep] = useState(0);
+  const submitLockedRef = useRef(false);
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as { from?: { pathname: string } } | null)?.from?.pathname || "/app";
@@ -274,17 +275,23 @@ export default function RegisterPage() {
       return "ready" as const;
     },
     onSuccess: (status) => {
+      submitLockedRef.current = false;
       if (status === "pending_confirmation") return;
       toast.success("Cuenta creada. Tu cocina ya está personalizada.");
       navigate(from, { replace: true });
     },
     onError: (e) => {
+      submitLockedRef.current = false;
       toast.error(friendlyAuthError((e as { code?: string; message?: string })?.code ?? (e as Error)?.message));
     },
   });
 
   const loading = registerMutation.isPending;
-  const onSubmit = (data: Form) => registerMutation.mutate(data);
+  const onSubmit = (data: Form) => {
+    if (submitLockedRef.current) return;
+    submitLockedRef.current = true;
+    registerMutation.mutate(data);
+  };
 
   return (
     <main className="workbench grid min-h-screen px-4 py-8 lg:grid-cols-[minmax(0,1fr)_540px] lg:p-8">

@@ -3,6 +3,7 @@ import type { AppUser, UserPreferences } from "@/models/appUser";
 import type { RegistrationSurvey } from "@/models/registrationSurvey";
 
 type SbUser = { id: string; email?: string | null; user_metadata?: Record<string, unknown> } | null | undefined;
+type SupabaseAuthError = Error & { code?: string; status?: number };
 
 export interface RegisterResult {
   user: AppUser | null;
@@ -13,6 +14,13 @@ function toAppUser(u: SbUser): AppUser | null {
   if (!u) return null;
   const displayName = (u.user_metadata?.display_name as string | undefined) ?? null;
   return { uid: u.id, email: u.email ?? null, displayName };
+}
+
+function throwAuthError(error: { message: string; code?: string; status?: number }): never {
+  const authError = new Error(error.message) as SupabaseAuthError;
+  authError.code = error.code ?? error.message;
+  authError.status = error.status;
+  throw authError;
 }
 
 export const authService = {
@@ -31,7 +39,7 @@ export const authService = {
 
   async login(email: string, password: string): Promise<AppUser> {
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) throw Object.assign(new Error(error.message), { code: error.message });
+    if (error) throwAuthError(error);
     return toAppUser(data.user as SbUser)!;
   },
 
@@ -50,7 +58,7 @@ export const authService = {
         data: { display_name: displayName, preferences, registration_survey: registrationSurvey },
       },
     });
-    if (error) throw Object.assign(new Error(error.message), { code: error.message });
+    if (error) throwAuthError(error);
     return {
       user: toAppUser(data.user as SbUser),
       needsEmailConfirmation: !data.session?.access_token,

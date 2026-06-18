@@ -72,6 +72,13 @@ export default function RecipeGeneratorPage() {
       mode: "classic",
     },
   });
+  const desiredDishValue = form.watch("desiredDish") ?? "";
+  const tutorialDishReady = desiredDishValue
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .includes("arroz con pollo");
 
   useEffect(() => {
     if (!profile) return;
@@ -101,8 +108,8 @@ export default function RecipeGeneratorPage() {
 
   useEffect(() => {
     if (!isTutorial) return;
-    form.setValue("desiredDish", "Arroz con pollo fácil", { shouldDirty: true });
-    form.setValue("mainIngredient", "Pollo", { shouldDirty: true });
+    form.setValue("desiredDish", "", { shouldDirty: false });
+    form.setValue("mainIngredient", "", { shouldDirty: false });
     form.setValue("servings", 2, { shouldDirty: true });
   }, [form, isTutorial]);
 
@@ -154,6 +161,10 @@ export default function RecipeGeneratorPage() {
     }
 
     if (isTutorial) {
+      if (!tutorialDishReady) {
+        toast.info("Escribe arroz con pollo para continuar el tutorial.");
+        return;
+      }
       setTutorialGenerating(true);
       try {
         await new Promise((resolve) => window.setTimeout(resolve, 650));
@@ -201,7 +212,7 @@ export default function RecipeGeneratorPage() {
       />
       <PageHeader
         title={isTutorial ? "Tutorial: generar una receta" : "Generar receta con IA"}
-        subtitle={isTutorial ? "Usa esta misma página para aprender el flujo. La receta de ejemplo está preparada y no consume IA." : "Pide un plato concreto o empieza desde un ingrediente. Rellena al menos uno y NotCooked genera la receta."}
+        subtitle={isTutorial ? "Aprende usando la interfaz real. Escribe el plato, revisa las raciones y genera una receta preparada desde cache." : "Pide un plato concreto o empieza desde un ingrediente. Rellena al menos uno y NotCooked genera la receta."}
         actions={
           <Button type="button" variant="outline" onClick={surpriseMe} disabled={generator.isPending || tutorialGenerating || isTutorial}>
             <Shuffle className="mr-2 h-4 w-4" />
@@ -215,17 +226,25 @@ export default function RecipeGeneratorPage() {
       </div>
 
       {isTutorial ? (
-        <div className="mb-6 rounded-2xl border border-primary/25 bg-primary/5 p-4 shadow-soft sm:p-5">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="tutorial-guide-panel mb-6 rounded-2xl border border-primary/30 bg-card p-4 shadow-soft sm:p-5">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <p className="font-extrabold">Primer paso guiado</p>
+              <p className="font-extrabold">Tutorial guiado</p>
               <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                Hemos rellenado el formulario con arroz con pollo. Pulsa el botón inferior para ver cómo NotCooked abre la receta completa.
+                Sigue el foco naranja. Primero escribe <strong>arroz con pollo</strong>, luego pulsa el botón iluminado. No se llama a la IA: la receta sale del cache del tutorial.
               </p>
             </div>
-            <span className="rounded-full border border-primary/25 bg-card px-3 py-1 text-sm font-bold text-primary">
-              Sin consumir IA
-            </span>
+            <div className="grid gap-2 text-sm sm:grid-cols-3 lg:min-w-[430px]">
+              <span className={cn("rounded-full border px-3 py-2 font-bold", !tutorialDishReady ? "border-primary bg-primary text-primary-foreground" : "border-accent bg-accent/10 text-accent")}>
+                1. Escribe arroz con pollo
+              </span>
+              <span className={cn("rounded-full border px-3 py-2 font-bold", tutorialDishReady ? "border-primary/40 bg-primary/10 text-primary" : "border-border bg-muted text-muted-foreground")}>
+                2. Revisa 2 raciones
+              </span>
+              <span className={cn("rounded-full border px-3 py-2 font-bold", tutorialDishReady ? "border-primary bg-primary text-primary-foreground tutorial-button-glow" : "border-border bg-muted text-muted-foreground")}>
+                3. Genera
+              </span>
+            </div>
           </div>
         </div>
       ) : null}
@@ -233,7 +252,13 @@ export default function RecipeGeneratorPage() {
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
         <SectionCard title="Elige cómo quieres empezar" icon={<Sparkles className="h-5 w-5" />}>
           <div className="grid gap-5 lg:grid-cols-2">
-            <div className={cn("border-y border-primary/25 bg-primary/5 py-4 sm:border sm:p-4", isTutorial && "ring-2 ring-primary/35 ring-offset-2 ring-offset-background")}>
+            <div className={cn("relative border-y border-primary/25 bg-primary/5 py-4 sm:border sm:p-4", isTutorial && !tutorialDishReady && "tutorial-spotlight")}>
+              {isTutorial && !tutorialDishReady ? (
+                <div className="tutorial-callout mb-4 rounded-2xl border border-primary/30 bg-card px-4 py-3 text-sm shadow-elegant">
+                  <p className="font-extrabold text-primary">Escribe el plato exacto</p>
+                  <p className="mt-1 text-muted-foreground">Teclea <strong>arroz con pollo</strong> en este campo para desbloquear el siguiente paso.</p>
+                </div>
+              ) : null}
               <div className="mb-3 flex items-center gap-3">
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-elegant">
                   <Search className="h-5 w-5" />
@@ -245,7 +270,13 @@ export default function RecipeGeneratorPage() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="desiredDish">Plato deseado (opcional)</Label>
-                <Input id="desiredDish" placeholder="Ej. risotto de limón, curry cremoso..." {...form.register("desiredDish")} />
+                <Input
+                  id="desiredDish"
+                  placeholder={isTutorial ? "Escribe: arroz con pollo" : "Ej. risotto de limón, curry cremoso..."}
+                  autoFocus={isTutorial}
+                  className={cn(isTutorial && !tutorialDishReady && "border-primary bg-primary/5 text-lg font-extrabold shadow-elegant")}
+                  {...form.register("desiredDish")}
+                />
               </div>
             </div>
 
@@ -384,19 +415,32 @@ export default function RecipeGeneratorPage() {
         )}
 
         <div className="flex justify-end">
-          <PremiumButton type="submit" size="lg" disabled={generator.isPending || tutorialGenerating || (!isTutorial && usage.loading)} className="min-w-[210px]">
-            {generator.isPending || tutorialGenerating ? (
-              <>
-                <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                Generando...
-              </>
-            ) : (
-              <>
-                <Sparkles className="mr-2 h-5 w-5" />
-                {isTutorial ? "Generar arroz con pollo" : "Generar receta"}
-              </>
-            )}
-          </PremiumButton>
+          <div className="relative">
+            {isTutorial && tutorialDishReady && !tutorialGenerating ? (
+              <div className="tutorial-callout mb-3 rounded-2xl border border-primary/30 bg-card px-4 py-3 text-sm shadow-elegant">
+                <p className="font-extrabold text-primary">Ahora pulsa aquí</p>
+                <p className="mt-1 text-muted-foreground">Simularemos la generación y abriremos la receta fija del tutorial.</p>
+              </div>
+            ) : null}
+            <PremiumButton
+              type="submit"
+              size="lg"
+              disabled={generator.isPending || tutorialGenerating || (!isTutorial && usage.loading)}
+              className={cn("min-w-[210px]", isTutorial && tutorialDishReady && "tutorial-button-glow")}
+            >
+              {generator.isPending || tutorialGenerating ? (
+                <>
+                  <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                  Generando...
+                </>
+              ) : (
+                <>
+                  <Sparkles className="mr-2 h-5 w-5" />
+                  {isTutorial ? "Generar arroz con pollo" : "Generar receta"}
+                </>
+              )}
+            </PremiumButton>
+          </div>
         </div>
       </form>
 

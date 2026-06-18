@@ -65,6 +65,7 @@ export default function RecipeViewPage() {
       || recipe.studentShopping.cheapSwaps.length > 0
     ),
   );
+  const isTutorialRecipe = recipe?.id === "tutorial-arroz-con-pollo" || recipe?.tags?.includes("tutorial");
 
   const invalidateSavedRecipes = () => {
     if (!user) return;
@@ -171,6 +172,10 @@ export default function RecipeViewPage() {
 
   const handleGenerateImage = async () => {
     if (!recipe || (recipe.imageUrl && !imageLoadFailed) || genImg) return;
+    if (isTutorialRecipe) {
+      toast.info("En el tutorial no se pueden generar imágenes. Esta receta se carga desde cache para no consumir IA.");
+      return;
+    }
     setGenImg(true);
     try {
       const url = await recipeImageService.forRecipe(recipe);
@@ -242,9 +247,14 @@ export default function RecipeViewPage() {
             <div className="flex flex-col items-center gap-3 text-muted-foreground">
               <div className="flex items-center gap-2">
               {genImg ? <Loader2 className="h-5 w-5 animate-spin" /> : <ImageIcon className="h-5 w-5" />}
-              <span>{genImg ? "Generando imagen del plato…" : "Imagen no disponible"}</span>
+              <span>{genImg ? "Generando imagen del plato…" : isTutorialRecipe ? "Las imágenes no están disponibles en el tutorial" : "Imagen no disponible"}</span>
               </div>
-              {!genImg && (
+              {isTutorialRecipe ? (
+                <p className="max-w-md px-6 text-center text-sm leading-6">
+                  Esta receta se recupera desde cache y no llama a la IA. Cuando generes tus propias recetas, podrás crear imágenes del plato.
+                </p>
+              ) : null}
+              {!genImg && !isTutorialRecipe && (
                 <Button type="button" variant="outline" size="sm" onClick={handleGenerateImage}>
                   <ImageIcon className="mr-2 h-4 w-4" />
                   Generar imagen

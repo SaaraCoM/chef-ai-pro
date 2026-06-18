@@ -36,6 +36,16 @@ import { cookAssistantService } from "@/services/cookAssistantService";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import { useRecipeStore } from "../recipe-view/recipeStore";
 import { useAuthStore } from "@/features/auth/authStore";
@@ -60,6 +70,7 @@ export default function CookModePage() {
   const [handsFree, setHandsFree] = useState(false);
   const [voiceEnabled, setVoiceEnabled] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [finishConfirmOpen, setFinishConfirmOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const narrator = useRobotNarrator();
 
@@ -75,6 +86,7 @@ export default function CookModePage() {
   const score = completed.length * 100 + Object.values(bowlItems).reduce((sum, items) => sum + items.length * 10, 0);
   const missingCount = Math.max(0, stepIngredients.length - selectedBowlItems.length);
   const professionalMode = profile?.preferences.cookingLevel === "intermedio";
+  const hasCompletedAllSteps = steps.length > 0 && completed.length >= steps.length;
   const modeLabel = professionalMode ? "Modo profesional" : "Modo guiado";
   const levelLabel = professionalMode
     ? "Ejecuci?n t?cnica"
@@ -157,6 +169,22 @@ export default function CookModePage() {
     setCompleted((current) => current.includes(stepIdx) ? current : [...current, stepIdx]);
   };
 
+  const finishCooking = () => {
+    setFinishConfirmOpen(false);
+    setNotice("");
+    setHelpOpen(false);
+    narrator.cancel();
+    navigate("/recipe");
+  };
+
+  const requestFinishCooking = () => {
+    if (hasCompletedAllSteps) {
+      finishCooking();
+      return;
+    }
+    setFinishConfirmOpen(true);
+  };
+
   const setCurrentNote = (value: string) => {
     setNotes((current) => ({ ...current, [stepIdx]: value }));
   };
@@ -212,6 +240,14 @@ export default function CookModePage() {
                 icon={<Hand className="h-4 w-4" />}
                 label="Texto grande"
               />
+              <button
+                type="button"
+                onClick={requestFinishCooking}
+                className="motion-chip inline-flex items-center gap-2 rounded-2xl border border-primary/30 bg-primary px-3 py-2 text-sm font-bold text-primary-foreground shadow-sm hover:bg-primary/90"
+              >
+                <BadgeCheck className="h-4 w-4" />
+                Terminar de cocinar
+              </button>
             </div>
           </div>
         </div>
@@ -282,6 +318,21 @@ export default function CookModePage() {
           </div>
         )}
       </div>
+
+      <AlertDialog open={finishConfirmOpen} onOpenChange={setFinishConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>seguro que quieres terminar</AlertDialogTitle>
+            <AlertDialogDescription>
+              Aún quedan pasos sin marcar como completados. Puedes seguir cocinando o terminar ahora y volver a la receta.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Seguir cocinando</AlertDialogCancel>
+            <AlertDialogAction onClick={finishCooking}>Terminar de cocinar</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

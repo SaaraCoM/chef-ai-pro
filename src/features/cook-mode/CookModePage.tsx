@@ -89,14 +89,14 @@ export default function CookModePage() {
   const hasCompletedAllSteps = steps.length > 0 && completed.length >= steps.length;
   const modeLabel = professionalMode ? "Modo profesional" : "Modo guiado";
   const levelLabel = professionalMode
-    ? "Ejecuci?n t?cnica"
+    ? "Ejecución técnica"
     : profile?.preferences.studentMode
       ? "Perfil estudiante"
       : "Aprendizaje guiado";
 
   const narrationText = useMemo(() => {
     if (!recipe || !step) return "";
-    const visualCue = step.visualCue ? `${professionalMode ? "Punto de control" : "Pista de ?xito"}: ${step.visualCue}.` : "";
+    const visualCue = step.visualCue ? `${professionalMode ? "Punto de control" : "Pista de éxito"}: ${step.visualCue}.` : "";
     const timer = step.timerSeconds > 0 ? `Temporizador recomendado: ${formatStepDuration(step.timerSeconds)}.` : "";
     return `Reto ${stepIdx + 1} de ${recipe.steps.length}. ${buildStepTitle(step.text, stepIdx)}. ${step.text}. ${visualCue} ${timer}`;
   }, [professionalMode, recipe, step, stepIdx]);

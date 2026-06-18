@@ -1,0 +1,37 @@
+[
+  {
+    "id": "chef-ai-pro",
+    "nombre": "NotCooked",
+    "descripcion": "Aplicacion web de recetas con IA para generar, ajustar, guardar, exportar y cocinar recetas paso a paso.",
+    "stack": [
+      "React 18",
+      "TypeScript",
+      "Vite",
+      "Tailwind CSS",
+      "shadcn/ui",
+      "Supabase",
+      "Gemini",
+      "Stripe",
+      "Vitest",
+      "Playwright",
+      "Vercel"
+    ],
+    "estado": "en_desarrollo",
+    "funcionalidades_principales": [
+      "Registro y autenticacion con Supabase",
+      "Encuesta inicial de onboarding",
+      "Generacion de recetas con IA",
+      "Modo cocinar paso a paso",
+      "Exportacion a PDF",
+      "Recetas guardadas",
+      "Funciones premium"
+    ],
+    "rutas_relevantes": {
+      "frontend": "src",
+      "api": "api",
+      "server": "server",
+      "supabase": "supabase",
+      "tests_e2e": "e2e"
+    }
+  }
+]

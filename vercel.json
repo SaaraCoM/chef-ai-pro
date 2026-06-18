@@ -6,6 +6,9 @@
   "functions": {
     "api/generate-recipe.ts": {
       "maxDuration": 60
+    },
+    "api/contact.ts": {
+      "maxDuration": 10
     }
   },
   "rewrites": [

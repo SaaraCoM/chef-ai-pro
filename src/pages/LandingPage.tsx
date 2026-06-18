@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Seo } from "@/components/Seo";
 import { AppLogo } from "@/components/AppLogo";
+import { AppFooter } from "@/components/AppFooter";
 import { Button } from "@/components/ui/button";
 import { APP_NAME, APP_TAGLINE } from "@/core/constants";
 
@@ -93,6 +94,7 @@ export default function LandingPage() {
           <nav className="hidden items-center gap-6 text-sm font-semibold text-muted-foreground md:flex">
             <a href="#flujo" className="hover:text-foreground">Flujo</a>
             <a href="#funciones" className="hover:text-foreground">Funciones</a>
+            <a href="#contacto" className="hover:text-foreground">Contacto</a>
             <Link to="/pricing" className="hover:text-foreground">Precios</Link>
           </nav>
           <div className="flex items-center gap-2">
@@ -232,6 +234,7 @@ export default function LandingPage() {
           </div>
         </section>
       </main>
+      <AppFooter />
     </div>
   );
 }

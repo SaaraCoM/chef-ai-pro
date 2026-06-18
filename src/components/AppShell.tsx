@@ -1,5 +1,6 @@
 import { motion, useReducedMotion } from "framer-motion";
 import { Outlet, useLocation } from "react-router-dom";
+import { AppFooter } from "./AppFooter";
 import { Navbar } from "./Navbar";
 import { MobileBottomNav } from "./MobileBottomNav";
 
@@ -30,6 +31,7 @@ export function AppShell() {
         >
           <Outlet />
         </motion.main>
+        <AppFooter className="pb-20 lg:pb-0" />
       </div>
 
       <div className="lg:hidden">

@@ -28,6 +28,8 @@ function normalizePreferences(raw: unknown): UserPreferences {
     weeklyBudgetEuros: typeof p.weeklyBudgetEuros === "number" && Number.isFinite(p.weeklyBudgetEuros) ? p.weeklyBudgetEuros : base.weeklyBudgetEuros,
     studentMode: typeof p.studentMode === "boolean" ? p.studentMode : base.studentMode,
     hasCompletedOnboarding: p.hasCompletedOnboarding === true,
+    appTutorialCompleted: p.appTutorialCompleted === true,
+    premiumTutorialCompleted: p.premiumTutorialCompleted === true,
   };
 }
 
@@ -119,6 +121,18 @@ export const profileService = {
 
   async completeOnboarding(uid: string, preferences: UserPreferences): Promise<UserProfile | null> {
     return this.updatePreferences(uid, { ...preferences, hasCompletedOnboarding: true });
+  },
+
+  async completeAppTutorial(uid: string, preferences: UserPreferences): Promise<UserProfile | null> {
+    return this.updatePreferences(uid, { ...preferences, appTutorialCompleted: true });
+  },
+
+  async completePremiumTutorial(uid: string, preferences: UserPreferences): Promise<UserProfile | null> {
+    return this.updatePreferences(uid, {
+      ...preferences,
+      appTutorialCompleted: true,
+      premiumTutorialCompleted: true,
+    });
   },
 
   async saveInitialPreferences(

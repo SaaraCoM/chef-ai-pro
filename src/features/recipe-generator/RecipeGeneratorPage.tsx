@@ -172,7 +172,7 @@ export default function RecipeGeneratorPage() {
         setRecipe(recipe);
         if (user && profile) {
           setHasCompletedOnboarding(true);
-          const updated = await profileService.completeOnboarding(user.uid, profile.preferences);
+          const updated = await profileService.completeAppTutorial(user.uid, profile.preferences);
           if (updated) setProfile(updated);
         }
         setSearchParams({}, { replace: true });

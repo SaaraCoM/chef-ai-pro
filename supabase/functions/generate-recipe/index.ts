@@ -1169,7 +1169,7 @@ class AuthService {
 }
 
 class UsagePolicy {
-  private readonly freeDailyRecipes = 5;
+  private readonly freeDailyRecipes = 4;
 
   async assertCanGenerate(admin: SupabaseClient, userId: string, mode: RecipeMode): Promise<{ isPremium: boolean; today: string }> {
     const { data: profile } = await admin
@@ -1190,7 +1190,7 @@ class UsagePolicy {
       .maybeSingle();
 
     if ((usageRow?.recipes_generated_today ?? 0) >= this.freeDailyRecipes) {
-      throw new HttpError("Has alcanzado el limite diario gratuito. Hazte Premium para recetas ilimitadas.", 403);
+      throw new HttpError("Has alcanzado el limite diario gratuito: puedes generar o importar hasta 4 recetas al dia. Hazte Premium para recetas ilimitadas.", 403);
     }
 
     if (mode === "fridge") {

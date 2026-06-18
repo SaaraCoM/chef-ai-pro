@@ -17,6 +17,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuthStore } from "@/features/auth/authStore";
+import { PremiumModal } from "@/features/freemium/PremiumModal";
+import { UsageStatusCard } from "@/features/freemium/UsageStatusCard";
+import { useInvalidateUsage, useUsageLimits } from "@/features/freemium/useUsageLimits";
 import { importRecipeService } from "@/services/importRecipeService";
 import { recipeRepository } from "@/repositories/recipeRepository";
 import { shoppingListService } from "@/services/shoppingListService";
@@ -49,6 +52,9 @@ export default function ImportRecipePage() {
   const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState<Recipe | null>(null);
   const [imported, setImported] = useState<Recipe[]>([]);
+  const [premiumOpen, setPremiumOpen] = useState(false);
+  const usage = useUsageLimits();
+  const invalidateUsage = useInvalidateUsage();
 
   const loadImported = async () => {
     if (!user) return;
@@ -88,6 +94,10 @@ export default function ImportRecipePage() {
       toast.error("Añade una URL, texto o una foto de la receta");
       return;
     }
+    if (!usage.canGenerate) {
+      setPremiumOpen(true);
+      return;
+    }
     setLoading(true);
     try {
       const recipe = await importRecipeService.parse({
@@ -96,8 +106,12 @@ export default function ImportRecipePage() {
         imageDataUrl: imageDataUrl || undefined,
       });
       setDraft(recipe);
+      invalidateUsage();
       toast.success("Receta interpretada. Revísala antes de guardar.");
     } catch (error) {
+      if (error instanceof Error && error.message.toLowerCase().includes("limite diario")) {
+        setPremiumOpen(true);
+      }
       toast.error(error instanceof Error ? error.message : "No se ha podido leer automáticamente la receta.");
     } finally {
       setLoading(false);
@@ -155,6 +169,7 @@ export default function ImportRecipePage() {
 
         <div className="border-y border-border py-5">
           <div className="grid gap-4">
+            <UsageStatusCard />
             <Input value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://..." />
             <Textarea
               value={text}
@@ -218,7 +233,7 @@ export default function ImportRecipePage() {
               <img src={imageDataUrl} alt="Previsualización de receta importada" className="max-h-64 w-full object-cover" />
             ) : null}
 
-            <Button onClick={parse} disabled={loading} className="h-12 rounded-2xl bg-primary text-primary-foreground">
+            <Button onClick={parse} disabled={loading || usage.loading} className="h-12 rounded-2xl bg-primary text-primary-foreground">
               {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
               Interpretar receta
             </Button>
@@ -290,11 +305,25 @@ export default function ImportRecipePage() {
                 <div className="font-semibold">{recipe.title}</div>
                 <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{recipe.summary.whatItIs}</p>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <Button size="sm" variant="outline" onClick={() => openRecipe(recipe)}><ChefHat className="mr-2 h-4 w-4" /> Cocinar</Button>
-                  <Button size="sm" variant="outline" onClick={() => void createShoppingList(recipe)}><ShoppingBasket className="mr-2 h-4 w-4" /> Compra</Button>
-                  <Button size="sm" variant="outline" onClick={() => navigate("/planner")}><CalendarPlus className="mr-2 h-4 w-4" /> Planner</Button>
+                  <Button size="sm" variant="outline" onClick={() => openRecipe(recipe)}>
+                    <ChefHat className="mr-2 h-4 w-4" />
+                    Cocinar
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => void createShoppingList(recipe)}>
+                    <ShoppingBasket className="mr-2 h-4 w-4" />
+                    Compra
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => navigate("/planner")}>
+                    <CalendarPlus className="mr-2 h-4 w-4" />
+                    Planner
+                  </Button>
                   {recipe.sourceUrl && (
-                    <Button size="sm" variant="ghost" asChild><a href={recipe.sourceUrl} target="_blank" rel="noreferrer"><ExternalLink className="mr-2 h-4 w-4" /> Fuente</a></Button>
+                    <Button size="sm" variant="ghost" asChild>
+                      <a href={recipe.sourceUrl} target="_blank" rel="noreferrer">
+                        <ExternalLink className="mr-2 h-4 w-4" />
+                        Fuente
+                      </a>
+                    </Button>
                   )}
                 </div>
               </article>
@@ -302,6 +331,13 @@ export default function ImportRecipePage() {
           </div>
         )}
       </section>
+
+      <PremiumModal
+        open={premiumOpen}
+        onOpenChange={setPremiumOpen}
+        title="Límite gratuito alcanzado"
+        description={`Como usuario gratuito puedes generar o importar ${usage.recipesLimit} recetas al día en total. Hazte Premium para usar ambos modos sin límite.`}
+      />
     </div>
   );
 }

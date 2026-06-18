@@ -16,6 +16,8 @@ export interface UserPreferences {
   weeklyBudgetEuros: number;
   studentMode: boolean;
   hasCompletedOnboarding?: boolean;
+  appTutorialCompleted?: boolean;
+  premiumTutorialCompleted?: boolean;
 }
 
 export const emptyPreferences = (): UserPreferences => ({

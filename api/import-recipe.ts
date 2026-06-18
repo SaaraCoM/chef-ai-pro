@@ -5,6 +5,8 @@ import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from 
 import { assertUserRateLimit, statusForRateLimit } from "../server/rateLimit.js";
 import { sanitizeHttpUrl, sanitizeText } from "../server/inputSanitizer.js";
 
+const FREE_DAILY_RECIPE_ACTION_LIMIT = 4;
+
 const SYSTEM_PROMPT = "Convierte recetas externas en JSON valido para NotCooked. No inventes datos si faltan: usa valores razonables y marca cantidades ambiguas con quantity=0 y unit=\"\". Actua tambien como chef docente de nivel cero para estudiantes que viven solos y como agente nutricional prudente: estima calorias, macros, fibra, azucar y sodio a partir de ingredientes, cantidades, raciones y metodo de coccion. Devuelve solo JSON.";
 
 const SCHEMA = `{
@@ -652,6 +654,54 @@ async function requireUser(req: any): Promise<string> {
   return data.user.id;
 }
 
+async function assertCanUseDailyRecipeAction(userId: string): Promise<{ isPremium: boolean; today: string }> {
+  const admin = createClient(getSupabaseUrl(), getSupabaseServiceRoleKey());
+  const { data: profile } = await admin
+    .from("profiles")
+    .select("plan, is_creator")
+    .eq("id", userId)
+    .maybeSingle();
+
+  const isPremium = profile?.is_creator === true || profile?.plan === "premium";
+  const today = new Date().toISOString().slice(0, 10);
+  if (isPremium) return { isPremium, today };
+
+  const { data: usageRow } = await admin
+    .from("usage_limits")
+    .select("recipes_generated_today")
+    .eq("user_id", userId)
+    .eq("date", today)
+    .maybeSingle();
+
+  if ((usageRow?.recipes_generated_today ?? 0) >= FREE_DAILY_RECIPE_ACTION_LIMIT) {
+    throw new Error("Has alcanzado el limite diario gratuito: puedes generar o importar hasta 4 recetas al dia. Hazte Premium para recetas ilimitadas.");
+  }
+
+  return { isPremium, today };
+}
+
+async function incrementDailyRecipeAction(userId: string, today: string): Promise<void> {
+  const admin = createClient(getSupabaseUrl(), getSupabaseServiceRoleKey());
+  const { data: usageRow } = await admin
+    .from("usage_limits")
+    .select("recipes_generated_today, fridge_feature_used")
+    .eq("user_id", userId)
+    .eq("date", today)
+    .maybeSingle();
+
+  await admin
+    .from("usage_limits")
+    .upsert(
+      {
+        user_id: userId,
+        date: today,
+        recipes_generated_today: (usageRow?.recipes_generated_today ?? 0) + 1,
+        fridge_feature_used: usageRow?.fridge_feature_used ?? false,
+      },
+      { onConflict: "user_id,date" },
+    );
+}
+
 function readBody(req: any): Record<string, unknown> {
   if (!req.body) return {};
   if (typeof req.body === "string") {
@@ -683,6 +733,7 @@ export default async function handler(req: any, res: any) {
     }
     const userId = await requireUser(req);
     await assertUserRateLimit(userId, "api:import-recipe");
+    const quota = await assertCanUseDailyRecipeAction(userId);
 
     const body = readBody(req);
     const rawUrl = typeof body.url === "string" ? body.url : "";
@@ -723,7 +774,11 @@ export default async function handler(req: any, res: any) {
       return;
     }
 
-    res.status(200).json({ recipe: await parseWithProviderFallback(sourceUrl, sourceText, image) });
+    const recipe = await parseWithProviderFallback(sourceUrl, sourceText, image);
+    if (!quota.isPremium) {
+      await incrementDailyRecipeAction(userId, quota.today);
+    }
+    res.status(200).json({ recipe });
   } catch (error) {
     const rateLimitStatus = statusForRateLimit(error);
     if (rateLimitStatus) {
@@ -732,6 +787,10 @@ export default async function handler(req: any, res: any) {
     }
     if (error instanceof Error && error.message.toLowerCase().includes("unauthorized")) {
       res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+    if (error instanceof Error && error.message.toLowerCase().includes("limite diario")) {
+      res.status(429).json({ error: error.message });
       return;
     }
     res.status(500).json({ error: error instanceof Error ? error.message : "Fallo al importar receta" });

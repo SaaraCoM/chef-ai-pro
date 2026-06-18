@@ -56,7 +56,7 @@ export default function PricingPage() {
             if (!cancelled) {
               toast.success("Pago verificado. Tu cuenta Premium esta activa.");
               setSearchParams({}, { replace: true });
-              navigate("/", { replace: true });
+              navigate("/app", { replace: true });
             }
             return;
           }

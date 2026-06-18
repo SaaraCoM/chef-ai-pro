@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Crown, Sparkles, BookMarked } from "lucide-react";
+import { BookMarked, Crown, Sparkles } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,7 @@ export function UsageStatusCard() {
           </span>
           <div className="text-sm">
             <p className="font-medium">Plan Premium activo</p>
-            <p className="text-muted-foreground">Generación y guardado ilimitados.</p>
+            <p className="text-muted-foreground">Generación, importación y guardado ilimitados.</p>
           </div>
         </CardContent>
       </Card>
@@ -33,7 +33,7 @@ export function UsageStatusCard() {
         <div>
           <div className="mb-1.5 flex items-center justify-between text-sm">
             <span className="flex items-center gap-1.5 font-medium">
-              <Sparkles className="h-4 w-4 text-primary" /> Recetas hoy
+              <Sparkles className="h-4 w-4 text-primary" /> Generar o importar hoy
             </span>
             <span className="tabular-nums text-muted-foreground">
               {u.recipesToday} / {u.recipesLimit}
@@ -53,7 +53,10 @@ export function UsageStatusCard() {
           <Progress value={savedPct} className="h-2" />
         </div>
         <Button asChild variant="outline" size="sm" className="w-full">
-          <Link to="/pricing"><Crown className="mr-2 h-4 w-4" /> Sube a Premium para ilimitado</Link>
+          <Link to="/pricing">
+            <Crown className="mr-2 h-4 w-4" />
+            Sube a Premium para ilimitado
+          </Link>
         </Button>
       </CardContent>
     </Card>

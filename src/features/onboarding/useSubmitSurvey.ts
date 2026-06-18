@@ -2,7 +2,6 @@ import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database, Json } from "@/integrations/supabase/types";
-import { useAuthStore } from "@/features/auth/authStore";
 import type { SurveyFormData } from "@/features/onboarding/surveySchema";
 
 type JsonObject = Record<string, Json>;
@@ -25,12 +24,12 @@ function buildPreferences(currentPreferences: unknown, survey: SurveyFormData): 
       discoverySources: survey.discoverySources,
     },
     hasCompletedOnboarding: true,
+    surveyCompleted: true,
   };
 }
 
 export function useSubmitSurvey() {
   const navigate = useNavigate();
-  const setHasCompletedOnboarding = useAuthStore((state) => state.setHasCompletedOnboarding);
 
   return useMutation({
     mutationFn: async (survey: SurveyFormData): Promise<void> => {
@@ -80,7 +79,6 @@ export function useSubmitSurvey() {
       if (updateError) throw updateError;
     },
     onSuccess: () => {
-      setHasCompletedOnboarding(true);
       navigate("/app", { replace: true });
     },
     onError: (error) => {
@@ -90,4 +88,3 @@ export function useSubmitSurvey() {
     },
   });
 }
-

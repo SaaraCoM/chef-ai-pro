@@ -3,6 +3,19 @@ import { rateLimitResponse } from "../_shared/rateLimit.ts";
 import { sanitizeHttpUrl, sanitizeText } from "../_shared/inputSanitizer.ts";
 import { RequestBodyError, readJsonObjectBody } from "../_shared/requestBody.ts";
 
+const FREE_DAILY_RECIPE_ACTION_LIMIT = 4;
+
+type SupabaseQuery = {
+  select(columns: string): SupabaseQuery;
+  eq(column: string, value: unknown): SupabaseQuery;
+  maybeSingle(): Promise<{ data: unknown; error?: { message?: string } | null }>;
+  upsert(values: Record<string, unknown>, options?: Record<string, unknown>): Promise<{ error?: { message?: string } | null }>;
+};
+
+type SupabaseAdminClient = {
+  from(table: string): SupabaseQuery;
+};
+
 function getSupabaseAuthKey(): string {
   return Deno.env.get("SUPABASE_ANON_KEY")
     ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY")
@@ -554,6 +567,55 @@ function parseImageDataUrl(value: unknown): { mimeType: string; data: string } |
   return { mimeType: match[1].toLowerCase(), data };
 }
 
+async function assertCanUseDailyRecipeAction(admin: SupabaseAdminClient, userId: string): Promise<{ isPremium: boolean; today: string }> {
+  const { data: profile } = await admin
+    .from("profiles")
+    .select("plan, is_creator")
+    .eq("id", userId)
+    .maybeSingle();
+
+  const profileRow = profile as { is_creator?: boolean; plan?: string } | null;
+  const isPremium = profileRow?.is_creator === true || profileRow?.plan === "premium";
+  const today = new Date().toISOString().slice(0, 10);
+  if (isPremium) return { isPremium, today };
+
+  const { data: usageRow } = await admin
+    .from("usage_limits")
+    .select("recipes_generated_today")
+    .eq("user_id", userId)
+    .eq("date", today)
+    .maybeSingle();
+
+  const usage = usageRow as { recipes_generated_today?: number } | null;
+  if ((usage?.recipes_generated_today ?? 0) >= FREE_DAILY_RECIPE_ACTION_LIMIT) {
+    throw new Error("Has alcanzado el limite diario gratuito: puedes generar o importar hasta 4 recetas al dia. Hazte Premium para recetas ilimitadas.");
+  }
+
+  return { isPremium, today };
+}
+
+async function incrementDailyRecipeAction(admin: SupabaseAdminClient, userId: string, today: string): Promise<void> {
+  const { data: usageRow } = await admin
+    .from("usage_limits")
+    .select("recipes_generated_today, fridge_feature_used")
+    .eq("user_id", userId)
+    .eq("date", today)
+    .maybeSingle();
+
+  const { error } = await admin
+    .from("usage_limits")
+    .upsert(
+      {
+        user_id: userId,
+        date: today,
+        recipes_generated_today: ((usageRow as { recipes_generated_today?: number } | null)?.recipes_generated_today ?? 0) + 1,
+        fridge_feature_used: (usageRow as { fridge_feature_used?: boolean } | null)?.fridge_feature_used ?? false,
+      },
+      { onConflict: "user_id,date" },
+    );
+  if (error) console.error("import-recipe: usage upsert failed", { message: error.message });
+}
+
 Deno.serve(async (req) => {
   const headers = corsHeadersFor(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers });
@@ -587,6 +649,7 @@ Deno.serve(async (req) => {
     );
     const limited = await rateLimitResponse(admin, u.user.id, "edge:import-recipe", headers);
     if (limited) return limited;
+    const quota = await assertCanUseDailyRecipeAction(admin, u.user.id);
 
     const body = await readJsonObjectBody(req);
     const rawUrl = typeof body?.url === "string" ? body.url : "";
@@ -712,7 +775,12 @@ Reglas para estudiantes principiantes:
       });
     }
 
-    return new Response(JSON.stringify({ recipe: toRecipe(parsed) }), {
+    const recipe = toRecipe(parsed);
+    if (!quota.isPremium) {
+      await incrementDailyRecipeAction(admin, u.user.id, quota.today);
+    }
+
+    return new Response(JSON.stringify({ recipe }), {
       status: 200,
       headers: { ...headers, "Content-Type": "application/json" },
     });
@@ -720,6 +788,12 @@ Reglas para estudiantes principiantes:
     if (error instanceof RequestBodyError) {
       return new Response(JSON.stringify({ error: error.message, details: error.details }), {
         status: error.status,
+        headers: { ...headers, "Content-Type": "application/json" },
+      });
+    }
+    if (error instanceof Error && error.message.toLowerCase().includes("limite diario")) {
+      return new Response(JSON.stringify({ error: error.message }), {
+        status: 429,
         headers: { ...headers, "Content-Type": "application/json" },
       });
     }

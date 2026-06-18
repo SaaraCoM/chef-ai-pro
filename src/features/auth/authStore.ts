@@ -6,7 +6,7 @@ import { isPremium } from "@/models/appUser";
 
 function hasCompletedOnboarding(profile: UserProfile | null): boolean {
   if (!profile?.preferences || typeof profile.preferences !== "object") return false;
-  return (profile.preferences as { hasCompletedOnboarding?: unknown }).hasCompletedOnboarding === true;
+  return (profile.preferences as { appTutorialCompleted?: unknown }).appTutorialCompleted === true;
 }
 
 interface AuthState {

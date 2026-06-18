@@ -677,8 +677,8 @@ class SupabaseRecipeGuard {
       .eq("date", today)
       .maybeSingle();
 
-    if ((usageRow?.recipes_generated_today ?? 0) >= 5) {
-      throw new Error("Has alcanzado el limite diario gratuito. Hazte Premium para recetas ilimitadas.");
+    if ((usageRow?.recipes_generated_today ?? 0) >= 4) {
+      throw new Error("Has alcanzado el limite diario gratuito: puedes generar o importar hasta 4 recetas al dia. Hazte Premium para recetas ilimitadas.");
     }
 
     if (mode === "fridge") {

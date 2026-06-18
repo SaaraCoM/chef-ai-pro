@@ -1,4 +1,4 @@
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useMemo, useRef, useState } from "react";
 import { CheckCircle2, Loader2, Mail, Send } from "lucide-react";
 import { AppLogo } from "@/components/AppLogo";
 import { Button } from "@/components/ui/button";
@@ -44,6 +44,7 @@ export function AppFooter({ className }: AppFooterProps) {
   const [isContactOpen, setIsContactOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [form, setForm] = useState<ContactFormState>(initialFormState);
+  const formRef = useRef<HTMLDivElement | null>(null);
 
   const canSubmit = useMemo(() => {
     return form.name.trim().length > 0 && form.email.trim().length > 0 && form.message.trim().length > 0;
@@ -98,6 +99,13 @@ export function AppFooter({ className }: AppFooterProps) {
     }
   };
 
+  const openContactForm = () => {
+    setIsContactOpen(true);
+    window.requestAnimationFrame(() => {
+      formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  };
+
   return (
     <footer id="contacto" className={cn("border-t border-border/80 bg-card/92 text-foreground", className)}>
       <div className="mx-auto grid w-full max-w-[1440px] gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[1fr_auto] lg:px-10">
@@ -129,14 +137,14 @@ export function AppFooter({ className }: AppFooterProps) {
             <Mail className="h-4 w-4" />
             {CONTACT_EMAIL}
           </a>
-          <Button type="button" onClick={() => setIsContactOpen((value) => !value)} className="font-black">
+          <Button type="button" onClick={openContactForm} className="font-black">
             Contactar
           </Button>
         </div>
       </div>
 
       {isContactOpen ? (
-        <div className="border-t border-border/80 bg-background/70">
+        <div ref={formRef} className="border-t border-border/80 bg-background/70">
           <form
             onSubmit={submitContact}
             className="mx-auto grid w-full max-w-[1440px] gap-4 px-4 py-6 sm:px-6 lg:grid-cols-2 lg:px-10"

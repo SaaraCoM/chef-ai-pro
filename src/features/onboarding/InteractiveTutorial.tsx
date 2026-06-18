@@ -65,6 +65,14 @@ const freeSteps: TutorialStep[] = [
     icon: Upload,
     startsGuidedFlow: true,
   },
+  {
+    title: "Lista de compra",
+    description: "Agrupa ingredientes y márcalos cuando hagas la compra.",
+    detail: "La lista de compra es gratuita y se alimenta de recetas guardadas, importadas o generadas.",
+    route: "/shopping-list",
+    action: "Ver compra",
+    icon: ShoppingBasket,
+  },
 ];
 
 const premiumSteps: TutorialStep[] = [
@@ -76,15 +84,6 @@ const premiumSteps: TutorialStep[] = [
     route: "/fridge",
     action: "Abrir nevera",
     icon: Refrigerator,
-    premiumOnly: true,
-  },
-  {
-    title: "Lista de compra",
-    description: "Agrupa ingredientes y márcalos cuando hagas la compra.",
-    detail: "La compra se alimenta de recetas guardadas, planner y ajustes de raciones.",
-    route: "/shopping-list",
-    action: "Ver compra",
-    icon: ShoppingBasket,
     premiumOnly: true,
   },
   {
@@ -209,7 +208,7 @@ export function InteractiveTutorial() {
             <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
               {mode === "premium"
                 ? "Recorre las funciones principales antes de cocinar. Puedes abrir cualquier modo cuando quieras."
-                : "Como usuario gratuito puedes generar o importar hasta 4 recetas al día en total. También aprenderás a cocinar paso a paso una receta de ejemplo."}
+                : "Como usuario gratuito puedes generar o importar hasta 4 recetas al día en total. También aprenderás a cocinar paso a paso una receta de ejemplo y a usar tu lista de compra."}
             </p>
           </div>
           <Button

@@ -1,5 +1,5 @@
 import { guardCors } from "../server/cors.js";
-import { generateText } from "ai";
+import { createGateway, generateText } from "ai";
 import { createClient } from "@supabase/supabase-js";
 import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "../server/supabaseEnv.js";
 import { assertUserRateLimit, statusForRateLimit } from "../server/rateLimit.js";
@@ -957,8 +957,11 @@ class AiGatewayRecipeProvider {
       this.assertGatewayConfigured();
       this.warnIfLocalGatewayEnvIsMissing();
       const model = this.getModel();
+      const provider = createGateway({
+        apiKey: process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_AI_GATEWAY_API_KEY,
+      });
       const { text } = await generateText({
-        model,
+        model: provider.languageModel(model),
         system: this.promptBuilder.getSystemPrompt(),
         prompt: `${this.promptBuilder.buildUserPrompt(req)}
 

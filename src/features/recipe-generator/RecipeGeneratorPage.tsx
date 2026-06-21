@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -54,6 +54,7 @@ export default function RecipeGeneratorPage() {
   const profile = useAuthStore((state) => state.profile);
   const [premiumOpen, setPremiumOpen] = useState(false);
   const [tutorialGenerating, setTutorialGenerating] = useState(false);
+  const submittingRef = useRef(false);
   const isTutorial = searchParams.get("tutorial") === "recipe";
 
   const form = useForm<RecipeGeneratorForm>({
@@ -154,14 +155,27 @@ export default function RecipeGeneratorPage() {
   };
 
   const onSubmit = async (raw: RecipeGeneratorForm) => {
-    const data = recipeGeneratorSchema.parse(raw) as RecipeGeneratorParsed;
+    if (submittingRef.current || generator.isPending || tutorialGenerating) return;
+    submittingRef.current = true;
+
+    let data: RecipeGeneratorParsed;
+    try {
+      data = recipeGeneratorSchema.parse(raw) as RecipeGeneratorParsed;
+    } catch {
+      submittingRef.current = false;
+      toast.error("Revisa los campos de la receta.");
+      return;
+    }
+
     if (!data.mainIngredient.trim() && !data.desiredDish.trim()) {
+      submittingRef.current = false;
       toast.error("Indica al menos un ingrediente principal o un plato deseado.");
       return;
     }
 
     if (isTutorial) {
       if (!tutorialDishReady) {
+        submittingRef.current = false;
         toast.info("Escribe arroz con pollo para continuar el tutorial.");
         return;
       }
@@ -180,11 +194,13 @@ export default function RecipeGeneratorPage() {
         toast.error("No se pudo cargar la receta del tutorial");
       } finally {
         setTutorialGenerating(false);
+        submittingRef.current = false;
       }
       return;
     }
 
     if (!usage.canGenerate) {
+      submittingRef.current = false;
       setPremiumOpen(true);
       return;
     }
@@ -197,6 +213,8 @@ export default function RecipeGeneratorPage() {
       navigate("/recipe");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "No se pudo generar la receta");
+    } finally {
+      submittingRef.current = false;
     }
   };
 

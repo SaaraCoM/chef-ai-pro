@@ -1,5 +1,5 @@
 import { guardCors } from "../server/cors.js";
-import { createGateway, generateImage } from "ai";
+import { createGateway, gateway, generateImage } from "ai";
 import { createClient } from "@supabase/supabase-js";
 import { AiGatewayEnvironment } from "../server/aiGatewayEnv.js";
 import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "../server/supabaseEnv.js";
@@ -76,15 +76,12 @@ class AiGatewayImageProvider {
     this.gatewayEnv.ensureAliases();
     this.gatewayEnv.assertConfigured();
     this.gatewayEnv.warnIfLocalGatewayEnvIsMissing();
-    const provider = createGateway({
-      apiKey: this.gatewayEnv.getApiKey() || undefined,
-    });
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 22000);
 
     try {
       const result = await generateImage({
-        model: provider.imageModel(this.getModel()),
+        model: this.getImageModel(),
         prompt,
         n: 1,
         size: "1024x1024",
@@ -103,6 +100,13 @@ class AiGatewayImageProvider {
     return process.env.AI_GATEWAY_IMAGE_MODEL
       || process.env.DEEPSEEK_IMAGE_MODEL
       || "openai/gpt-image-1-mini";
+  }
+
+  private getImageModel() {
+    const model = this.getModel();
+    const apiKey = this.gatewayEnv.getApiKey();
+    if (apiKey) return createGateway({ apiKey }).imageModel(model);
+    return gateway.imageModel(model);
   }
 }
 

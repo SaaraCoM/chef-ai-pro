@@ -1,5 +1,5 @@
 import { guardCors } from "../server/cors.js";
-import { createGateway, generateText } from "ai";
+import { createGateway, gateway, generateText } from "ai";
 import { createClient } from "@supabase/supabase-js";
 import { AiGatewayEnvironment } from "../server/aiGatewayEnv.js";
 import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "../server/supabaseEnv.js";
@@ -560,11 +560,13 @@ async function parseWithAiGateway(sourceUrl: string, sourceText: string) {
   gatewayEnv.ensureAliases();
   gatewayEnv.assertConfigured();
   gatewayEnv.warnIfLocalGatewayEnvIsMissing();
-  const provider = createGateway({
-    apiKey: gatewayEnv.getApiKey() || undefined,
-  });
+  const model = getImportModel();
+  const apiKey = gatewayEnv.getApiKey();
+  const languageModel = apiKey
+    ? createGateway({ apiKey }).languageModel(model)
+    : gateway.languageModel(model);
   const { text } = await generateText({
-    model: provider.languageModel(getImportModel()),
+    model: languageModel,
     system: SYSTEM_PROMPT,
     prompt: buildImportPrompt(sourceUrl, sourceText),
     temperature: 0.2,

@@ -1,5 +1,5 @@
 import { guardCors } from "../server/cors.js";
-import { createGateway, generateText } from "ai";
+import { createGateway, gateway, generateText } from "ai";
 import { createClient } from "@supabase/supabase-js";
 import { AiGatewayEnvironment } from "../server/aiGatewayEnv.js";
 import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "../server/supabaseEnv.js";
@@ -967,11 +967,8 @@ class AiGatewayRecipeProvider {
       this.gatewayEnv.assertConfigured();
       this.gatewayEnv.warnIfLocalGatewayEnvIsMissing();
       const model = this.getModel();
-      const provider = createGateway({
-        apiKey: this.gatewayEnv.getApiKey() || undefined,
-      });
       const { text } = await generateText({
-        model: provider.languageModel(model),
+        model: this.getLanguageModel(model),
         system: this.promptBuilder.getSystemPrompt(),
         prompt: `${this.promptBuilder.buildUserPrompt(req)}
 
@@ -996,6 +993,12 @@ FALLBACK AI GATEWAY: genera el mismo JSON exacto, completo y parseable. No uses 
     return process.env.AI_GATEWAY_TEXT_MODEL
       || process.env.AI_GATEWAY_MODEL
       || "deepseek/deepseek-v3.2";
+  }
+
+  private getLanguageModel(model: string) {
+    const apiKey = this.gatewayEnv.getApiKey();
+    if (apiKey) return createGateway({ apiKey }).languageModel(model);
+    return gateway.languageModel(model);
   }
 
   private extractJson(text: string): string {

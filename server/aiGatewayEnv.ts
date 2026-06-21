@@ -20,11 +20,11 @@ export class AiGatewayEnvironment {
 
   assertConfigured(): void {
     if (this.hasGatewayAccess()) return;
-    throw new Error("Falta AI_GATEWAY_API_KEY, VERCEL_AI_GATEWAY_API_KEY o VERCEL_AI_API en Vercel para usar AI Gateway.");
+    throw new Error("Falta OIDC de Vercel o AI_GATEWAY_API_KEY/VERCEL_AI_GATEWAY_API_KEY/VERCEL_AI_API para usar AI Gateway.");
   }
 
   warnIfLocalGatewayEnvIsMissing(): void {
     if (process.env.VERCEL || process.env.VERCEL_OIDC_TOKEN || this.getApiKey()) return;
-    console.warn("AI Gateway may need VERCEL_OIDC_TOKEN. Run `vc env pull .env.local` for local tests.");
+    console.warn("AI Gateway local necesita VERCEL_OIDC_TOKEN. Ejecuta `vercel link` y `vercel env pull` para desarrollo local.");
   }
 }

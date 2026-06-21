@@ -1,5 +1,5 @@
 import { guardCors } from "../server/cors.js";
-import { createGateway, generateText } from "ai";
+import { createGateway, gateway, generateText } from "ai";
 import { createClient } from "@supabase/supabase-js";
 import { AiGatewayEnvironment } from "../server/aiGatewayEnv.js";
 import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "../server/supabaseEnv.js";
@@ -260,11 +260,8 @@ class AiGatewayBatchCookingProvider {
     this.gatewayEnv.ensureAliases();
     this.gatewayEnv.assertConfigured();
     this.gatewayEnv.warnIfLocalGatewayEnvIsMissing();
-    const provider = createGateway({
-      apiKey: this.gatewayEnv.getApiKey() || undefined,
-    });
     const { text } = await generateText({
-      model: provider.languageModel(this.getModel()),
+      model: this.getLanguageModel(),
       system: this.promptBuilder.getSystemPrompt(),
       prompt: this.promptBuilder.buildUserPrompt(req),
       temperature: 0.25,
@@ -281,6 +278,13 @@ class AiGatewayBatchCookingProvider {
       || process.env.AI_GATEWAY_TEXT_MODEL
       || process.env.AI_GATEWAY_MODEL
       || "deepseek/deepseek-v3.2";
+  }
+
+  private getLanguageModel() {
+    const model = this.getModel();
+    const apiKey = this.gatewayEnv.getApiKey();
+    if (apiKey) return createGateway({ apiKey }).languageModel(model);
+    return gateway.languageModel(model);
   }
 }
 

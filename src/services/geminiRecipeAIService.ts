@@ -178,6 +178,11 @@ class GeminiRecipeAIService {
     try {
       recipe = await this.generateWithEdgeFunction(req, accessToken);
     } catch (error) {
+      if (this.isProviderRateLimit(error)) {
+        recipe = await this.generateWithVercelApi(req, accessToken, true);
+        return this.withoutPersistenceId(this.withValidImageUrl(recipe));
+      }
+
       if (!this.shouldUseVercelFallback(error)) throw error;
       try {
         recipe = await this.generateWithVercelApi(req, accessToken);
@@ -354,7 +359,7 @@ class GeminiRecipeAIService {
     const code = error instanceof AppError ? error.code ?? "" : "";
     const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
     const status = this.statusFromErrorDetails(error);
-    if (status === 429 || message.includes("provider status 429") || message.includes("demasiadas solicitudes")) {
+    if (status === 429) {
       return false;
     }
 
@@ -369,6 +374,17 @@ class GeminiRecipeAIService {
   private isVercelCorsFailure(error: unknown): boolean {
     const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
     return message.includes("origen no permitido") || message.includes("origin not allowed");
+  }
+
+  private isProviderRateLimit(error: unknown): boolean {
+    const status = this.statusFromErrorDetails(error);
+    if (status !== 429) return false;
+
+    const text = `${error instanceof Error ? error.message : String(error)} ${this.safeDetails(error instanceof AppError ? error.cause : undefined)}`.toLowerCase();
+    return text.includes("provider status 429")
+      || text.includes("gemini")
+      || text.includes("proveedor de ia")
+      || text.includes("demasiadas solicitudes a gemini");
   }
 
   private statusFromErrorDetails(error: unknown): number | null {

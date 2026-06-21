@@ -953,6 +953,7 @@ class AiGatewayRecipeProvider {
 
   async generate(req: RecipeRequestBody): Promise<unknown> {
     try {
+      this.ensureGatewayApiKeyAlias();
       this.warnIfLocalGatewayEnvIsMissing();
       const model = this.getModel();
       const { text } = await generateText({
@@ -986,6 +987,12 @@ FALLBACK AI GATEWAY: genera el mismo JSON exacto, completo y parseable. No uses 
   private warnIfLocalGatewayEnvIsMissing(): void {
     if (process.env.VERCEL || process.env.VERCEL_OIDC_TOKEN || process.env.AI_GATEWAY_API_KEY) return;
     console.warn("AI Gateway fallback may need VERCEL_OIDC_TOKEN. Run `vc env pull .env.local` for local tests.");
+  }
+
+  private ensureGatewayApiKeyAlias(): void {
+    if (!process.env.AI_GATEWAY_API_KEY && process.env.VERCEL_AI_GATEWAY_API_KEY) {
+      process.env.AI_GATEWAY_API_KEY = process.env.VERCEL_AI_GATEWAY_API_KEY;
+    }
   }
 
   private extractJson(text: string): string {
@@ -1228,7 +1235,7 @@ class GenerateRecipeHandler {
   }
 
   private hasAiGatewayEnv(): boolean {
-    return !!(process.env.VERCEL_OIDC_TOKEN || process.env.AI_GATEWAY_API_KEY);
+    return !!(process.env.VERCEL_OIDC_TOKEN || process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_AI_GATEWAY_API_KEY);
   }
 
   private assertConfigured(): void {

@@ -190,7 +190,8 @@ class GeminiRecipeAIService {
 
       if (!this.shouldUseVercelFallback(error)) throw error;
       try {
-        recipe = await this.generateWithVercelApi(req, accessToken);
+        const isProviderError = error instanceof AppError && (error.code === "ai/provider-unavailable" || error.code === "ai/model-json");
+        recipe = await this.generateWithVercelApi(req, accessToken, isProviderError);
       } catch (fallbackError) {
         if (this.isVercelCorsFailure(fallbackError)) {
           throw new AppError(
@@ -394,8 +395,7 @@ class GeminiRecipeAIService {
     return text.includes("provider status 429")
       || text.includes("gemini")
       || text.includes("proveedor de ia")
-      || text.includes("demasiadas solicitudes a gemini")
-      || text.includes("demasiadas peticiones. espera");
+      || text.includes("demasiadas solicitudes a gemini");
   }
 
   private statusFromErrorDetails(error: unknown): number | null {

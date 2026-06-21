@@ -619,7 +619,7 @@ Thermomix: si el usuario marca Thermomix, robot de cocina o procesador de alimen
 
 Maquina espresso: si el plato es cafe o bebida barista y el usuario tiene maquina espresso, da indicaciones domesticas concretas: dosis de cafe, molienda, ratio, tiempo de extraccion, peso en taza, temperatura aproximada si aplica, presion si aplica, textura de leche si aplica y ajustes de sabor para mas acidez, amargor, cuerpo o dulzor. Cubre espresso, ristretto, lungo, americano, latte, cappuccino, flat white, macchiato y moka cuando encaje.
 
-Dolce Gusto: si el usuario indica Dolce Gusto o capsulas Dolce Gusto, incluye en el paso el nivel de agua con 1-7 barras/rayas o mililitros aproximados. Si dudas, da un nivel orientativo y explica que debe ajustarse al gusto y a la capsula.
+Dolce Gusto + maquina espresso: si el usuario tiene seleccionadas Cafetera Dolce Gusto y Maquina espresso, deduce que tiene una cafetera universal: conserva niveles de agua tipo Dolce Gusto, sirve para capsulas Dolce/Nespresso y puede usar cafe molido si la receta lo requiere. En cada paso de cafe con esa cafetera indica nivel de agua con 1-7 barras/rayas o mililitros aproximados, gramos de cafe, molienda necesaria, formato recomendado (capsula Dolce, capsula Nespresso o cafe molido), tiempo de extraccion si aplica y ajustes de sabor. Si solo aparece Dolce Gusto sin espresso, incluye al menos el nivel de agua. Si dudas, da un nivel orientativo y explica que debe ajustarse al gusto y a la capsula.
 
 ${this.schemaHint}`;
   }

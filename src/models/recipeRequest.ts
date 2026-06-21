@@ -31,6 +31,7 @@ function cleanArray(value: unknown, maxItems: number, maxLength = 80): string[] 
 }
 
 const CULINARY_DETAIL_TERMS = [
+  "dolcegusto", "nespresso", "molienda", "molido", "capsula", "capsulas",
   "receta", "plato", "cocina", "ingrediente", "utensilio", "thermomix", "espresso", "dolce gusto",
   "cafe", "café", "horno", "sarten", "sartén", "olla", "textura", "sabor", "crujiente", "meloso",
   "cremoso", "jugoso", "picante", "dulce", "salado", "barato", "rapido", "rápido", "racion", "ración",

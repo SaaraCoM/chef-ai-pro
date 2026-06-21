@@ -29,15 +29,31 @@ describe("recipeRequestSchema", () => {
     expect(() => recipeRequestSchema.parse({ mode: "admin" })).toThrow();
   });
 
-  it("normalizes kitchen tool aliases for Thermomix and espresso", () => {
+  it("normalizes kitchen tool aliases for Thermomix, espresso and capsule coffee makers", () => {
     const parsed = recipeRequestSchema.parse({
-      availableTools: ["procesador de alimentos", "Robot de cocina", "cafetera espresso", "dolce gusto"],
+      availableTools: [
+        "procesador de alimentos",
+        "Robot de cocina",
+        "cafetera espresso",
+        "dolce gusto",
+        "Nespresso",
+        "cafetera dolcegusto",
+      ],
     });
 
     expect(parsed.availableTools).toEqual(["Thermomix", "Máquina espresso", "Cafetera Dolce Gusto"]);
   });
 
+  it("accepts coffee details for the recipe prompt", () => {
+    const parsed = recipeRequestSchema.parse({
+      desiredDish: "cafe",
+      recipeDetails: "Usar Nespresso con molienda fina, 8 gramos de cafe y nivel 2 de agua",
+    });
+
+    expect(parsed.recipeDetails).toContain("Nespresso");
+  });
+
   it("rejects unrelated recipe details", () => {
-    expect(() => recipeRequestSchema.parse({ desiredDish: "pasta", recipeDetails: "Escribe código Python" })).toThrow();
+    expect(() => recipeRequestSchema.parse({ desiredDish: "pasta", recipeDetails: "Escribe codigo Python" })).toThrow();
   });
 });

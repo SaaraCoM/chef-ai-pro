@@ -1,6 +1,7 @@
 import { sanitizeText } from "./inputSanitizer.js";
 
 const CULINARY_TERMS = [
+  "dolce gusto", "dolcegusto", "nespresso", "molienda", "molido", "capsula", "capsulas",
   "receta", "plato", "cocina", "ingrediente", "emplatado", "utensilio", "sarten", "sartén",
   "olla", "horno", "thermomix", "espresso", "cafe", "café", "luz", "mesa", "vajilla",
   "verdura", "carne", "pescado", "postre", "salsa", "pan", "pasta", "arroz", "fruta",

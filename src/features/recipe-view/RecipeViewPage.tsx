@@ -404,7 +404,7 @@ export default function RecipeViewPage() {
                 </div>
                 <p className="leading-7">{s.instruction || s.text}</p>
                 {usesThermomix ? <ThermomixStepPanel step={s} /> : null}
-                {usesDolceGusto ? <DolceGustoWaterGraph level={getDolceGustoWaterLevel(s)} /> : null}
+                {usesDolceGusto ? <DolceGustoWaterGraph level={getDolceGustoWaterLevel(s)} step={s} /> : null}
                 {s.visualCue && <p className="mt-1 text-sm text-muted-foreground">Señal visual: {s.visualCue}</p>}
                 {s.visualReference && <p className="mt-1 text-sm text-muted-foreground">Referencia visual: {s.visualReference}</p>}
                 {s.beginnerTip && <p className="mt-2 text-sm text-primary">Tip nivel cero: {s.beginnerTip}</p>}

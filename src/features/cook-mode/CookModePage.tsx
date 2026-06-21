@@ -561,7 +561,7 @@ function StepGameSlide(props: {
             </div>
             <p className={cn("text-gray-600 leading-relaxed", handsFree ? "text-xl" : "text-base")}>{step.text}</p>
             {usesThermomix ? <ThermomixStepPanel step={step} compact /> : null}
-            {usesDolceGusto ? <DolceGustoWaterGraph level={getDolceGustoWaterLevel(step)} compact /> : null}
+            {usesDolceGusto ? <DolceGustoWaterGraph level={getDolceGustoWaterLevel(step)} step={step} compact /> : null}
           </div>
 
           <div className="flex gap-4">

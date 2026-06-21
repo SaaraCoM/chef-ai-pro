@@ -24,6 +24,13 @@ interface DolceGustoWaterLevel {
   confidence: "explicit" | "estimated";
 }
 
+interface CoffeeMachineSettings {
+  grams: string;
+  grind: string;
+  brewTime: string;
+  format: string;
+}
+
 interface ThermomixSettings {
   mode: string;
   speed: string;
@@ -68,11 +75,37 @@ export function stepUsesThermomix(recipe: Recipe, step: RecipeStep): boolean {
 }
 
 export function stepUsesDolceGusto(recipe: Recipe, step: RecipeStep): boolean {
-  const text = normalizeText(`${stepText(step)} ${recipeToolText(recipe)}`);
-  return text.includes("dolce gusto")
+  const text = normalizeText(stepText(step));
+  const tools = normalizeText(recipeToolText(recipe));
+  const recipeHasDolceGusto = tools.includes("dolce gusto")
+    || tools.includes("dolcegusto")
+    || tools.includes("nespresso")
+    || tools.includes("cafetera de capsulas")
+    || tools.includes("capsula");
+  const recipeHasEspresso = tools.includes("maquina espresso")
+    || tools.includes("cafetera espresso")
+    || tools.includes("espresso");
+  const recipeHasUniversalCoffeeMaker = recipeHasDolceGusto && recipeHasEspresso;
+
+  if (text.includes("dolce gusto")
     || text.includes("dolcegusto")
+    || text.includes("nespresso")
     || text.includes("capsula dolce")
-    || text.includes("capsula de cafe");
+    || text.includes("capsula de cafe")
+    || text.includes("cafetera de capsulas")) {
+    return true;
+  }
+
+  return recipeHasUniversalCoffeeMaker && (
+    text.includes("espresso")
+    || text.includes("expreso")
+    || text.includes("cafe")
+    || text.includes("molienda")
+    || text.includes("molido")
+    || text.includes("gramos de cafe")
+    || text.includes("barras")
+    || text.includes("nivel de agua")
+  );
 }
 
 export function getThermomixSettings(step: RecipeStep): ThermomixSettings {
@@ -122,6 +155,17 @@ export function getDolceGustoWaterLevel(step: RecipeStep): DolceGustoWaterLevel 
   return estimateWaterLevel(text);
 }
 
+export function getCoffeeMachineSettings(step: RecipeStep): CoffeeMachineSettings {
+  const originalText = stepText(step);
+  const text = normalizeText(originalText);
+  return {
+    grams: readCoffeeGrams(originalText),
+    grind: readCoffeeGrind(originalText, text),
+    brewTime: readCoffeeBrewTime(originalText),
+    format: readCoffeeFormat(text),
+  };
+}
+
 function readThermomixMode(originalText: string, text: string): string {
   const explicitMode = originalText.match(/\b(?:modo|funcion|función)\s+([a-záéíóúüñ\s-]{3,22})/i);
   if (explicitMode) return cleanMetricValue(explicitMode[1]);
@@ -135,6 +179,33 @@ function readThermomixMode(originalText: string, text: string): string {
   return "Funcion";
 }
 
+function readCoffeeGrams(originalText: string): string {
+  const grams = originalText.match(/\b(\d+(?:[.,]\d+)?)\s*(?:g|gramos?)\s*(?:de\s*)?(?:cafe|café|cafe molido|café molido)?\b/i);
+  return grams ? `${grams[1].replace(",", ".")} g` : "Segun capsula";
+}
+
+function readCoffeeGrind(originalText: string, text: string): string {
+  const explicit = originalText.match(/\bmolienda\s+(fina|media|gruesa|medio-fina|media-fina|fina-media)\b/i)
+    ?? originalText.match(/\bmolido\s+(fino|medio|grueso|medio-fino|media-fina|fina-media)\b/i);
+  if (explicit) return cleanMetricValue(explicit[1]);
+  if (text.includes("capsula") || text.includes("nespresso") || text.includes("dolce gusto")) return "Capsula";
+  if (text.includes("espresso") || text.includes("expreso")) return "Fina";
+  return "Media";
+}
+
+function readCoffeeBrewTime(originalText: string): string {
+  const extraction = originalText.match(/\b(\d+(?:[.,]\d+)?)\s*(segundos?|seg|s)\s*(?:de\s*)?(?:extraccion|extracción)\b/i)
+    ?? originalText.match(/\bextrae\s*(?:durante\s*)?(\d+(?:[.,]\d+)?)\s*(segundos?|seg|s)\b/i);
+  return extraction ? cleanMetricValue(`${extraction[1]} ${extraction[2]}`) : "A gusto";
+}
+
+function readCoffeeFormat(text: string): string {
+  if (text.includes("nespresso")) return "Nespresso";
+  if (text.includes("capsula")) return "Capsula";
+  if (text.includes("molido") || text.includes("molienda")) return "Cafe molido";
+  return "Universal";
+}
+
 function readThermomixSpeed(originalText: string): string {
   const speed = originalText.match(/\bvelocidad\s*([0-9]+(?:[.,][0-9]+)?|espiga|cuchara|progresiva\s*[0-9\s-]+)/i);
   return speed ? cleanMetricValue(speed[1]) : "Sin indicar";
@@ -143,7 +214,7 @@ function readThermomixSpeed(originalText: string): string {
 function readThermomixTemperature(originalText: string, text: string): string {
   if (text.includes("varoma")) return "Varoma";
   const temperature = originalText.match(/\b(\d{2,3})\s*(?:º|°)?\s*c\b/i);
-  return temperature ? `${temperature[1]} ºC` : "Sin calor";
+  return temperature ? `${temperature[1]} C` : "Sin calor";
 }
 
 function readThermomixTime(originalText: string): string {
@@ -205,14 +276,32 @@ function ThermomixModeIcon({ icon }: { icon: ThermomixSettings["icon"] }) {
   return <Utensils className={className} />;
 }
 
-function ThermomixMetric({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
+function MachineMetric({
+  icon,
+  label,
+  value,
+  tone = "emerald",
+}: {
+  icon: ReactNode;
+  label: string;
+  value: string;
+  tone?: "emerald" | "sky";
+}) {
   return (
-    <div className="min-w-0 rounded-xl border border-emerald-200 bg-white/85 p-3 shadow-sm">
-      <div className="mb-1 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-emerald-700">
+    <div className={cn(
+      "min-w-0 rounded-xl bg-white/85 p-3 shadow-sm",
+      tone === "emerald" ? "border border-emerald-200" : "border border-sky-200",
+    )}>
+      <div className={cn(
+        "mb-1 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide",
+        tone === "emerald" ? "text-emerald-700" : "text-sky-700",
+      )}>
         {icon}
         <span>{label}</span>
       </div>
-      <div className="truncate text-sm font-black text-emerald-950" title={value}>{value}</div>
+      <div className={cn("truncate text-sm font-black", tone === "emerald" ? "text-emerald-950" : "text-sky-950")} title={value}>
+        {value}
+      </div>
     </div>
   );
 }
@@ -251,10 +340,10 @@ export function ThermomixStepPanel({ step, compact = false }: { step: RecipeStep
         </div>
       </div>
       <div className={cn("grid gap-2", compact ? "grid-cols-2" : "sm:grid-cols-4")}>
-        <ThermomixMetric icon={<Cog className="h-3.5 w-3.5" />} label="Modo" value={settings.mode} />
-        <ThermomixMetric icon={<Gauge className="h-3.5 w-3.5" />} label="Velocidad" value={settings.speed} />
-        <ThermomixMetric icon={<Thermometer className="h-3.5 w-3.5" />} label="Temperatura" value={settings.temperature} />
-        <ThermomixMetric icon={<Timer className="h-3.5 w-3.5" />} label="Tiempo" value={settings.time} />
+        <MachineMetric icon={<Cog className="h-3.5 w-3.5" />} label="Modo" value={settings.mode} />
+        <MachineMetric icon={<Gauge className="h-3.5 w-3.5" />} label="Velocidad" value={settings.speed} />
+        <MachineMetric icon={<Thermometer className="h-3.5 w-3.5" />} label="Temperatura" value={settings.temperature} />
+        <MachineMetric icon={<Timer className="h-3.5 w-3.5" />} label="Tiempo" value={settings.time} />
       </div>
       {(settings.reverse || settings.butterfly) ? (
         <div className="mt-3 flex flex-wrap gap-2">
@@ -276,8 +365,18 @@ export function ThermomixStepPanel({ step, compact = false }: { step: RecipeStep
   );
 }
 
-export function DolceGustoWaterGraph({ level, compact = false }: { level: DolceGustoWaterLevel; compact?: boolean }) {
+export function DolceGustoWaterGraph({
+  level,
+  step,
+  compact = false,
+}: {
+  level: DolceGustoWaterLevel;
+  step?: RecipeStep;
+  compact?: boolean;
+}) {
   const bars = Array.from({ length: 7 }, (_, index) => index + 1);
+  const coffee = step ? getCoffeeMachineSettings(step) : null;
+
   return (
     <div className={cn(
       "rounded-2xl border border-sky-200 bg-sky-50/90 text-sky-950",
@@ -286,13 +385,21 @@ export function DolceGustoWaterGraph({ level, compact = false }: { level: DolceG
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 font-bold">
           <Coffee className="h-4 w-4" />
-          Dolce Gusto: nivel de agua
+          Cafetera universal: cafe y agua
         </div>
         <div className="flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-xs font-bold text-sky-800">
           <Droplets className="h-3.5 w-3.5" />
           {level.label}
         </div>
       </div>
+      {coffee ? (
+        <div className={cn("mb-3 grid gap-2", compact ? "grid-cols-2" : "sm:grid-cols-4")}>
+          <MachineMetric tone="sky" icon={<Coffee className="h-3.5 w-3.5" />} label="Cafe" value={coffee.grams} />
+          <MachineMetric tone="sky" icon={<Gauge className="h-3.5 w-3.5" />} label="Molienda" value={coffee.grind} />
+          <MachineMetric tone="sky" icon={<Timer className="h-3.5 w-3.5" />} label="Extraccion" value={coffee.brewTime} />
+          <MachineMetric tone="sky" icon={<Sparkles className="h-3.5 w-3.5" />} label="Formato" value={coffee.format} />
+        </div>
+      ) : null}
       <div className="flex h-16 items-end gap-1.5" aria-label={`Nivel de agua Dolce Gusto: ${level.bars} de 7 barras`}>
         {bars.map((bar) => (
           <div

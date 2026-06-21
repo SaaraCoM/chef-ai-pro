@@ -107,12 +107,32 @@ function normalizeRecipe(candidate: Recipe, req: RecipeRequest): Recipe {
   }
 
   const recipe = recipeTimingNormalizer.normalize(validation.data);
+  assertRecipeHasUsefulContent(recipe);
   recipe.baseServings = recipe.servings;
   recipe.ingredients = recipe.ingredients.map((ingredient) => ({
     ...ingredient,
     baseQuantity: ingredient.quantity,
   }));
   return recipe;
+}
+
+export function assertRecipeHasUsefulContent(recipe: Recipe): void {
+  const hasIngredient = recipe.ingredients.some((ingredient) => {
+    const name = ingredient.name.trim().toLowerCase();
+    return name.length > 0 && name !== "ingrediente";
+  });
+  const hasStep = recipe.steps.some((step) => {
+    const text = step.text.trim().toLowerCase();
+    return text.length >= 20 && text !== "prepara la receta siguiendo las cantidades indicadas.";
+  });
+
+  if (!hasIngredient || !hasStep) {
+    throw new AppError(
+      "La IA devolvio una receta incompleta. Prueba de nuevo con una peticion un poco mas concreta.",
+      "ai/incomplete-recipe",
+      { hasIngredient, hasStep },
+    );
+  }
 }
 
 function adaptRecipeCandidate(candidate: Recipe, req: RecipeRequest): Recipe {
@@ -524,7 +544,7 @@ class GeminiRecipeAIService {
     if (text.includes("provider status 429") || text.includes("demasiadas solicitudes")) {
       return "Demasiadas solicitudes a Gemini 2.5 Flash. Espera un momento e intentalo de nuevo.";
     }
-    if (text.includes("json invalido") || text.includes("json incompleto")) {
+    if (text.includes("json invalido") || text.includes("json incompleto") || text.includes("receta incompleta")) {
       return "La IA devolvio una receta incompleta. He reforzado el reintento automatico; prueba de nuevo con una peticion un poco mas concreta.";
     }
     if (text.includes("faltan variables de supabase")) {

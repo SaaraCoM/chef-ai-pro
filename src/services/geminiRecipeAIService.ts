@@ -353,6 +353,11 @@ class GeminiRecipeAIService {
   private shouldUseVercelFallback(error: unknown): boolean {
     const code = error instanceof AppError ? error.code ?? "" : "";
     const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+    const status = this.statusFromErrorDetails(error);
+    if (status === 429 || message.includes("provider status 429") || message.includes("demasiadas solicitudes")) {
+      return false;
+    }
+
     return code === "ai/edge-unreachable"
       || code === "ai/edge-server"
       || code === "ai/provider-unavailable"
@@ -364,6 +369,14 @@ class GeminiRecipeAIService {
   private isVercelCorsFailure(error: unknown): boolean {
     const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
     return message.includes("origen no permitido") || message.includes("origin not allowed");
+  }
+
+  private statusFromErrorDetails(error: unknown): number | null {
+    if (!(error instanceof AppError)) return null;
+    const cause = error.cause;
+    if (!cause || typeof cause !== "object" || Array.isArray(cause)) return null;
+    const status = (cause as { status?: unknown }).status;
+    return typeof status === "number" && Number.isFinite(status) ? status : null;
   }
 
   private toGenerationError(error: unknown, body?: unknown, status?: number): AppError {

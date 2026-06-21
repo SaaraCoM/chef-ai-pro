@@ -3,13 +3,35 @@ import type { Recipe } from "@/models/recipe";
 import type { RecipeStep } from "@/models/recipeStep";
 import { recipeImageStorageService } from "@/services/recipeImageStorageService";
 
-async function callEdgeImage(prompt: string): Promise<string | null> {
+interface ImageCallResult {
+  imageUrl: string | null;
+  rateLimited: boolean;
+}
+
+function isRateLimitedError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const row = error as {
+    message?: unknown;
+    name?: unknown;
+    status?: unknown;
+    context?: { status?: unknown };
+  };
+  const status = typeof row.status === "number" ? row.status : row.context?.status;
+  const text = `${String(row.name ?? "")} ${String(row.message ?? "")}`.toLowerCase();
+  return status === 429
+    || text.includes("429")
+    || text.includes("rate_limited")
+    || text.includes("too many")
+    || text.includes("demasiadas");
+}
+
+async function callEdgeImage(prompt: string): Promise<ImageCallResult> {
   try {
     const { data, error } = await supabase.functions.invoke("generate-recipe-image", { body: { prompt } });
-    if (error) return null;
-    return (data?.imageUrl as string) ?? null;
+    if (error) return { imageUrl: null, rateLimited: isRateLimitedError(error) };
+    return { imageUrl: (data?.imageUrl as string) ?? null, rateLimited: false };
   } catch {
-    return null;
+    return { imageUrl: null, rateLimited: false };
   }
 }
 
@@ -37,8 +59,8 @@ async function callVercelImage(prompt: string): Promise<string | null> {
 }
 
 async function callImage(prompt: string): Promise<string | null> {
-  const edgeImage = await callEdgeImage(prompt);
-  const imageUrl = edgeImage ?? await callVercelImage(prompt);
+  const edge = await callEdgeImage(prompt);
+  const imageUrl = edge.imageUrl ?? (edge.rateLimited ? null : await callVercelImage(prompt));
   if (!imageUrl) return null;
   return recipeImageStorageService.persist(imageUrl);
 }

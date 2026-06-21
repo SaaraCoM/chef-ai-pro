@@ -1155,9 +1155,8 @@ class GenerateRecipeHandler {
   private readonly promptBuilder = new RecipePromptBuilder();
   private readonly reader = new RecipeRequestReader();
   private readonly guard = new SupabaseRecipeGuard();
-  private readonly provider = new GeminiRecipeProvider(this.promptBuilder);
-  private readonly aiGatewayProvider = new AiGatewayRecipeProvider(this.promptBuilder);
-  private readonly gatewayEnv = new AiGatewayEnvironment();
+  private readonly geminiFallbackProvider = new GeminiRecipeProvider(this.promptBuilder);
+  private readonly provider = new AiGatewayRecipeProvider(this.promptBuilder);
   private readonly cache = new RecipeCache();
   private readonly detailsValidator = new CulinaryDetailsValidator();
 
@@ -1201,52 +1200,39 @@ class GenerateRecipeHandler {
   }
 
   private async generateWithProviderFallback(body: RecipeRequestBody): Promise<unknown> {
-    if (body.aiProvider === "ai_gateway" && this.allowForcedAiGateway()) {
-      return this.aiGatewayProvider.generate(body);
-    }
-
     try {
       return await this.provider.generate(body);
-    } catch (geminiError) {
-      if (!this.shouldUseAiGatewayFallback(geminiError)) throw geminiError;
+    } catch (gatewayError) {
+      if (!this.shouldUseGeminiFallback(gatewayError)) throw gatewayError;
 
-      console.error("Gemini failed; using AI Gateway fallback", {
-        error: geminiError instanceof Error ? geminiError.message : geminiError,
+      console.error("AI Gateway failed; using Gemini fallback", {
+        error: gatewayError instanceof Error ? gatewayError.message : gatewayError,
       });
 
       try {
-        return await this.aiGatewayProvider.generate(body);
-      } catch (gatewayError) {
-        console.error("AI Gateway fallback failed", {
-          error: gatewayError instanceof Error ? gatewayError.message : gatewayError,
+        return await this.geminiFallbackProvider.generate(body);
+      } catch (geminiError) {
+        console.error("Gemini fallback failed", {
+          error: geminiError instanceof Error ? geminiError.message : geminiError,
         });
-        const geminiMessage = geminiError instanceof Error ? geminiError.message : "Gemini fallo";
         const gatewayMessage = gatewayError instanceof Error ? gatewayError.message : "AI Gateway fallo";
-        throw new Error(`${geminiMessage} Fallback AI Gateway tambien fallo: ${gatewayMessage}`);
+        const geminiMessage = geminiError instanceof Error ? geminiError.message : "Gemini fallo";
+        throw new Error(`${gatewayMessage} Fallback Gemini tambien fallo: ${geminiMessage}`);
       }
     }
   }
 
-  private shouldUseAiGatewayFallback(error: unknown): boolean {
+  private shouldUseGeminiFallback(error: unknown): boolean {
     const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
-    if (message.includes("falta gemini_api_key") && !this.hasAiGatewayEnv()) return false;
-    return message.includes("gemini")
+    return message.includes("ai gateway")
+      || message.includes("gateway")
       || message.includes("provider")
       || message.includes("proveedor")
       || message.includes("saturado")
       || message.includes("demasiadas solicitudes")
       || message.includes("json invalido")
       || message.includes("tardando demasiado")
-      || message.includes("falta gemini_api_key")
       || message.includes("no se pudo contactar");
-  }
-
-  private hasAiGatewayEnv(): boolean {
-    return this.gatewayEnv.hasGatewayAccess();
-  }
-
-  private allowForcedAiGateway(): boolean {
-    return process.env.ALLOW_FORCE_AI_GATEWAY === "true";
   }
 
   private assertConfigured(): void {

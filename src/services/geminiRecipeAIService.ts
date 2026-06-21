@@ -175,34 +175,25 @@ class GeminiRecipeAIService {
 
   private async generateRecipeOnce(req: RecipeRequest, accessToken: string): Promise<Recipe> {
     let recipe: Recipe;
-    if (this.shouldPreferAiGateway()) {
-      recipe = await this.generateWithVercelApi(req, accessToken);
-      return this.withoutPersistenceId(this.withValidImageUrl(recipe));
-    }
-
     try {
-      recipe = await this.generateWithEdgeFunction(req, accessToken);
-    } catch (error) {
-      if (this.isProviderRateLimit(error)) {
-        recipe = await this.generateWithVercelApi(req, accessToken);
-        return this.withoutPersistenceId(this.withValidImageUrl(recipe));
-      }
+      recipe = await this.generateWithVercelApi(req, accessToken);
+    } catch (vercelError) {
+      if (this.isDailyQuotaError(vercelError)) throw vercelError;
 
-      if (!this.shouldUseVercelFallback(error)) throw error;
       try {
-        recipe = await this.generateWithVercelApi(req, accessToken);
-      } catch (fallbackError) {
-        if (this.isVercelCorsFailure(fallbackError)) {
+        recipe = await this.generateWithEdgeFunction(req, accessToken);
+      } catch (edgeError) {
+        if (this.isVercelCorsFailure(vercelError)) {
           throw new AppError(
             "La Edge Function generate-recipe de Supabase no esta desplegada o esta desactualizada, y el fallback de Vercel esta bloqueando este dominio por CORS. Despliega generate-recipe en Supabase y configura CORS_ALLOWED_ORIGINS o APP_URL en Vercel con el dominio exacto de la app.",
             "ai/cors-and-edge",
-            { edgeError: error, fallbackError },
+            { vercelError, edgeError },
           );
         }
         throw new AppError(
-          `No se pudo generar la receta. Supabase: ${this.errorText(error)} Vercel: ${this.errorText(fallbackError)}`,
+          `No se pudo generar la receta. Vercel: ${this.errorText(vercelError)} Gemini: ${this.errorText(edgeError)}`,
           "ai/generation-failed",
-          { edgeError: error, fallbackError },
+          { vercelError, edgeError },
         );
       }
     }
@@ -238,11 +229,6 @@ class GeminiRecipeAIService {
       if (normalized) unique.add(normalized);
     }
     return Array.from(unique).sort();
-  }
-
-  private shouldPreferAiGateway(): boolean {
-    const value = (import.meta.env.VITE_AI_GENERATION_PROVIDER ?? "").toLowerCase().trim();
-    return value === "vercel_api";
   }
 
   private withValidImageUrl(recipe: Recipe): Recipe {
@@ -369,14 +355,16 @@ class GeminiRecipeAIService {
     const code = error instanceof AppError ? error.code ?? "" : "";
     const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
     const status = this.statusFromErrorDetails(error);
-    if (status === 429) {
+    if (this.isDailyQuotaError(error)) {
       return false;
     }
 
-    return code === "ai/edge-unreachable"
+    return this.isProviderRateLimit(error)
+      || code === "ai/edge-unreachable"
       || code === "ai/edge-server"
       || code === "ai/provider-unavailable"
       || code === "ai/model-json"
+      || (status === 429 && !this.isDailyQuotaError(error))
       || message.includes("failed to send a request to the edge function")
       || message.includes("function not found");
   }
@@ -388,13 +376,34 @@ class GeminiRecipeAIService {
 
   private isProviderRateLimit(error: unknown): boolean {
     const status = this.statusFromErrorDetails(error);
-    if (status !== 429) return false;
-
     const text = `${error instanceof Error ? error.message : String(error)} ${this.safeDetails(error instanceof AppError ? error.cause : undefined)}`.toLowerCase();
-    return text.includes("provider status 429")
-      || text.includes("gemini")
-      || text.includes("proveedor de ia")
-      || text.includes("demasiadas solicitudes a gemini");
+    if (this.isDailyQuotaText(text)) return false;
+
+    return (status === 429 && (
+      text.includes("gemini")
+      || text.includes("provider")
+      || text.includes("proveedor")
+      || text.includes("demasiadas solicitudes")
+    ))
+      || text.includes("provider status 429")
+      || text.includes("demasiadas solicitudes a gemini")
+      || text.includes("too many requests to gemini")
+      || text.includes("quota")
+      || (text.includes("gemini") && text.includes("429"))
+      || (text.includes("gemini") && text.includes("demasiadas solicitudes"));
+  }
+
+  private isDailyQuotaError(error: unknown): boolean {
+    const text = `${error instanceof Error ? error.message : String(error)} ${this.safeDetails(error instanceof AppError ? error.cause : undefined)}`.toLowerCase();
+    return this.isDailyQuotaText(text);
+  }
+
+  private isDailyQuotaText(text: string): boolean {
+    return text.includes("limite diario gratuito")
+      || text.includes("límite diario gratuito")
+      || text.includes("hasta 4 recetas al dia")
+      || text.includes("hasta 4 recetas al día")
+      || text.includes("recipes_generated_today");
   }
 
   private statusFromErrorDetails(error: unknown): number | null {

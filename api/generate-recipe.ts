@@ -313,7 +313,7 @@ class RecipeJsonCanonicalizer {
   private readonly timingNormalizer = new StepTimingNormalizer();
 
   normalize(candidate: unknown, req: RecipeRequestBody): JsonRecord {
-    const source = this.isRecord(candidate) ? candidate : {};
+    const source = this.unwrapRecipe(candidate);
     const requestedServings = this.positiveInteger(req.servings, 2);
     const servings = this.positiveInteger(source.servings, requestedServings);
 
@@ -338,6 +338,14 @@ class RecipeJsonCanonicalizer {
     };
 
     return this.timingNormalizer.normalizeRecipe(recipe) as JsonRecord;
+  }
+
+  private unwrapRecipe(candidate: unknown): JsonRecord {
+    if (!this.isRecord(candidate)) return {};
+    if (this.isRecord(candidate.recipe)) return candidate.recipe;
+    if (this.isRecord(candidate.data)) return candidate.data;
+    if (this.isRecord(candidate.result)) return candidate.result;
+    return candidate;
   }
 
   private summary(value: unknown): JsonRecord {
@@ -731,8 +739,8 @@ class SupabaseRecipeGuard {
 
 class GeminiRecipeProvider {
   private readonly canonicalizer = new RecipeJsonCanonicalizer();
-  private readonly maxAttempts = 3;
-  private readonly retryDelaysMs = [700, 1600];
+  private readonly maxAttempts = 2;
+  private readonly retryDelaysMs = [500];
 
   constructor(private readonly promptBuilder: RecipePromptBuilder) {}
 
@@ -818,14 +826,14 @@ class GeminiRecipeProvider {
       generationConfig: {
         responseMimeType: "application/json",
         temperature: strictJson ? 0.15 : 0.35,
-        maxOutputTokens: 8192,
+        maxOutputTokens: 6144,
       },
     };
   }
 
   private async requestProvider(url: string, payload: unknown): Promise<Response> {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 52000);
+    const timeout = setTimeout(() => controller.abort(), 20000);
 
     try {
       return await fetch(url, {
@@ -969,16 +977,16 @@ class AiGatewayRecipeProvider {
 
 FALLBACK AI GATEWAY: genera el mismo JSON exacto, completo y parseable. No uses Markdown, no expliques nada y no añadas campos fuera del esquema.`,
         temperature: 0.2,
-        maxOutputTokens: 8192,
+        maxOutputTokens: 6144,
         maxRetries: 0,
-        timeout: 55000,
+        timeout: 26000,
       });
 
       return this.canonicalizer.normalize(this.parseRecipeJson(text), req);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       if (message.toLowerCase().includes("delay was aborted")) {
-        throw new Error("El fallback de IA ha tardado demasiado. Configura GEMINI_API_KEY en Vercel o despliega la Edge Function generate-recipe en Supabase.");
+        throw new Error("AI Gateway ha tardado demasiado. La peticion se ha cancelado antes del limite de Vercel.");
       }
       throw error;
     }
@@ -1190,7 +1198,7 @@ class GenerateRecipeHandler {
   }
 
   private async generateWithProviderFallback(body: RecipeRequestBody): Promise<unknown> {
-    if (body.aiProvider === "ai_gateway") {
+    if (body.aiProvider === "ai_gateway" && this.allowForcedAiGateway()) {
       return this.aiGatewayProvider.generate(body);
     }
 
@@ -1232,6 +1240,10 @@ class GenerateRecipeHandler {
 
   private hasAiGatewayEnv(): boolean {
     return this.gatewayEnv.hasGatewayAccess();
+  }
+
+  private allowForcedAiGateway(): boolean {
+    return process.env.ALLOW_FORCE_AI_GATEWAY === "true";
   }
 
   private assertConfigured(): void {

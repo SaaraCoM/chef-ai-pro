@@ -3,6 +3,8 @@ import type { Recipe } from "@/models/recipe";
 import type { Ingredient } from "@/models/ingredient";
 import { recipeTimingService } from "@/services/recipeTimingService";
 
+export const GENERATED_RECIPE_SESSION_KEY = "notcooked-current-generated-recipe";
+
 function roundQty(q: number): number {
   if (q >= 100) return Math.round(q);
   if (q >= 10) return Math.round(q * 10) / 10;
@@ -22,7 +24,10 @@ interface RecipeState {
 export const useRecipeStore = create<RecipeState>((set, get) => ({
   current: null,
   setRecipe: (r) => {
-    if (!r) return set({ current: null });
+    if (!r) {
+      sessionStorage.removeItem(GENERATED_RECIPE_SESSION_KEY);
+      return set({ current: null });
+    }
     const baseServings = r.baseServings ?? r.servings;
     const ingredients = r.ingredients.map((i) => ({
       ...i,
@@ -37,7 +42,9 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
         text: step.text || instruction,
       };
     });
-    set({ current: recipeTimingService.normalizeRecipe({ ...r, baseServings, ingredients, steps }) });
+    const normalized = recipeTimingService.normalizeRecipe({ ...r, baseServings, ingredients, steps });
+    sessionStorage.setItem(GENERATED_RECIPE_SESSION_KEY, JSON.stringify(normalized));
+    set({ current: normalized });
   },
   patch: (p) => set((s) => (s.current ? { current: { ...s.current, ...p } } : s)),
   setServings: (n) => {

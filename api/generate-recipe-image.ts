@@ -79,16 +79,24 @@ class AiGatewayImageProvider {
     const provider = createGateway({
       apiKey: this.gatewayEnv.getApiKey() || undefined,
     });
-    const result = await generateImage({
-      model: provider.imageModel(this.getModel()),
-      prompt,
-      n: 1,
-      size: "1024x1024",
-      maxRetries: 1,
-    });
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 22000);
 
-    if (!result.image?.base64) throw new Error("No image returned");
-    return `data:${result.image.mediaType || "image/png"};base64,${result.image.base64}`;
+    try {
+      const result = await generateImage({
+        model: provider.imageModel(this.getModel()),
+        prompt,
+        n: 1,
+        size: "1024x1024",
+        maxRetries: 0,
+        abortSignal: controller.signal,
+      });
+
+      if (!result.image?.base64) throw new Error("No image returned");
+      return `data:${result.image.mediaType || "image/png"};base64,${result.image.base64}`;
+    } finally {
+      clearTimeout(timeout);
+    }
   }
 
   private getModel(): string {

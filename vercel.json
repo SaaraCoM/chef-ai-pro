@@ -7,6 +7,15 @@
     "api/generate-recipe.ts": {
       "maxDuration": 60
     },
+    "api/import-recipe.ts": {
+      "maxDuration": 60
+    },
+    "api/generate-batch-cooking.ts": {
+      "maxDuration": 60
+    },
+    "api/generate-recipe-image.ts": {
+      "maxDuration": 60
+    },
     "api/contact.ts": {
       "maxDuration": 10
     }

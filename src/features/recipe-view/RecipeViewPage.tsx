@@ -9,7 +9,7 @@ import { SectionCard } from "@/components/SectionCard";
 import { PremiumButton } from "@/components/PremiumButton";
 import { LoadingView } from "@/components/LoadingView";
 import { EmptyState } from "@/components/EmptyState";
-import { useRecipeStore } from "./recipeStore";
+import { GENERATED_RECIPE_SESSION_KEY, useRecipeStore } from "./recipeStore";
 import { useAuthStore } from "@/features/auth/authStore";
 import { recipeRepository } from "@/repositories/recipeRepository";
 import { RecipeDetails } from "./RecipeDetails";
@@ -84,6 +84,17 @@ export default function RecipeViewPage() {
   useEffect(() => {
     setImageLoadFailed(false);
   }, [recipe?.imageUrl]);
+
+  useEffect(() => {
+    if (recipe) return;
+    const stored = sessionStorage.getItem(GENERATED_RECIPE_SESSION_KEY);
+    if (!stored) return;
+    try {
+      setRecipe(JSON.parse(stored));
+    } catch {
+      sessionStorage.removeItem(GENERATED_RECIPE_SESSION_KEY);
+    }
+  }, [recipe, setRecipe]);
 
   useEffect(() => {
     if (id && user && (!recipe || recipe.id !== id)) {

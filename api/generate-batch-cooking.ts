@@ -269,7 +269,8 @@ class AiGatewayBatchCookingProvider {
       prompt: this.promptBuilder.buildUserPrompt(req),
       temperature: 0.25,
       maxOutputTokens: 3072,
-      maxRetries: 1,
+      maxRetries: 0,
+      timeout: 22000,
     });
 
     return this.parser.parse(text);
@@ -296,7 +297,7 @@ class GeminiBatchCookingProvider {
     const model = process.env.GEMINI_BATCH_MODEL || "gemini-2.5-flash";
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 24000);
+    const timeout = setTimeout(() => controller.abort(), 18000);
 
     try {
       const response = await fetch(url, {

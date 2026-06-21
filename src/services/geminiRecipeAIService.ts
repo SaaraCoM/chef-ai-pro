@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { recipeSchema, type Recipe } from "@/models/recipe";
 import type { RecipeRequest } from "@/models/recipeRequest";
 
-const GENERATION_TIMEOUT_MS = 75000;
+const GENERATION_TIMEOUT_MS = 58000;
 
 async function fetchWithTimeout(input: RequestInfo | URL, init: RequestInit, timeoutMs: number): Promise<Response> {
   const controller = new AbortController();
@@ -176,7 +176,7 @@ class GeminiRecipeAIService {
   private async generateRecipeOnce(req: RecipeRequest, accessToken: string): Promise<Recipe> {
     let recipe: Recipe;
     if (this.shouldPreferAiGateway()) {
-      recipe = await this.generateWithVercelApi(req, accessToken, true);
+      recipe = await this.generateWithVercelApi(req, accessToken);
       return this.withoutPersistenceId(this.withValidImageUrl(recipe));
     }
 
@@ -184,14 +184,13 @@ class GeminiRecipeAIService {
       recipe = await this.generateWithEdgeFunction(req, accessToken);
     } catch (error) {
       if (this.isProviderRateLimit(error)) {
-        recipe = await this.generateWithVercelApi(req, accessToken, true);
+        recipe = await this.generateWithVercelApi(req, accessToken);
         return this.withoutPersistenceId(this.withValidImageUrl(recipe));
       }
 
       if (!this.shouldUseVercelFallback(error)) throw error;
       try {
-        const isProviderError = error instanceof AppError && (error.code === "ai/provider-unavailable" || error.code === "ai/model-json");
-        recipe = await this.generateWithVercelApi(req, accessToken, isProviderError);
+        recipe = await this.generateWithVercelApi(req, accessToken);
       } catch (fallbackError) {
         if (this.isVercelCorsFailure(fallbackError)) {
           throw new AppError(
@@ -243,7 +242,7 @@ class GeminiRecipeAIService {
 
   private shouldPreferAiGateway(): boolean {
     const value = (import.meta.env.VITE_AI_GENERATION_PROVIDER ?? "").toLowerCase().trim();
-    return value === "ai_gateway" || value === "gateway" || value === "vercel";
+    return value === "vercel_api";
   }
 
   private withValidImageUrl(recipe: Recipe): Recipe {
@@ -315,7 +314,7 @@ class GeminiRecipeAIService {
     };
   }
 
-  private async generateWithVercelApi(req: RecipeRequest, accessToken: string, forceAiGateway = false): Promise<Recipe> {
+  private async generateWithVercelApi(req: RecipeRequest, accessToken: string): Promise<Recipe> {
     const response = await fetchWithTimeout(
       "/api/generate-recipe",
       {
@@ -326,7 +325,7 @@ class GeminiRecipeAIService {
         },
         body: JSON.stringify({
           ...req,
-          aiProvider: forceAiGateway ? "ai_gateway" : "auto",
+          aiProvider: "auto",
         }),
       },
       GENERATION_TIMEOUT_MS,

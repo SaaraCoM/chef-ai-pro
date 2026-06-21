@@ -569,7 +569,8 @@ async function parseWithAiGateway(sourceUrl: string, sourceText: string) {
     prompt: buildImportPrompt(sourceUrl, sourceText),
     temperature: 0.2,
     maxOutputTokens: 6144,
-    maxRetries: 1,
+    maxRetries: 0,
+    timeout: 24000,
   });
 
   const parsed = parseModelJson(text);
@@ -605,15 +606,29 @@ async function parseWithGemini(sourceUrl: string, sourceText: string, image?: { 
     parts.push({ inline_data: { mime_type: image.mimeType, data: image.data } });
   }
 
-  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-      contents: [{ role: "user", parts }],
-        generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 6144 },
-    }),
-  });
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 22000);
+  let response: Response;
+
+  try {
+    response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal: controller.signal,
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+        contents: [{ role: "user", parts }],
+          generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 6144 },
+      }),
+    });
+  } catch (error) {
+    if (error instanceof Error && error.name === "AbortError") {
+      throw new Error("Gemini ha tardado demasiado. Usando fallback de Vercel AI.");
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
 
   if (!response.ok) {
     throw geminiProviderError(response.status);

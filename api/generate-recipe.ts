@@ -954,6 +954,7 @@ class AiGatewayRecipeProvider {
   async generate(req: RecipeRequestBody): Promise<unknown> {
     try {
       this.ensureGatewayApiKeyAlias();
+      this.assertGatewayConfigured();
       this.warnIfLocalGatewayEnvIsMissing();
       const model = this.getModel();
       const { text } = await generateText({
@@ -982,6 +983,11 @@ FALLBACK AI GATEWAY: genera el mismo JSON exacto, completo y parseable. No uses 
     return process.env.AI_GATEWAY_TEXT_MODEL
       || process.env.AI_GATEWAY_MODEL
       || "deepseek/deepseek-v3.2";
+  }
+
+  private assertGatewayConfigured(): void {
+    if (process.env.VERCEL || process.env.VERCEL_OIDC_TOKEN || process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_AI_GATEWAY_API_KEY) return;
+    throw new Error("Falta AI_GATEWAY_API_KEY o VERCEL_AI_GATEWAY_API_KEY en Vercel para usar AI Gateway.");
   }
 
   private warnIfLocalGatewayEnvIsMissing(): void {

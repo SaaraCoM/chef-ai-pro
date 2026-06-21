@@ -175,6 +175,11 @@ class GeminiRecipeAIService {
 
   private async generateRecipeOnce(req: RecipeRequest, accessToken: string): Promise<Recipe> {
     let recipe: Recipe;
+    if (this.shouldPreferAiGateway()) {
+      recipe = await this.generateWithVercelApi(req, accessToken, true);
+      return this.withoutPersistenceId(this.withValidImageUrl(recipe));
+    }
+
     try {
       recipe = await this.generateWithEdgeFunction(req, accessToken);
     } catch (error) {
@@ -233,6 +238,11 @@ class GeminiRecipeAIService {
       if (normalized) unique.add(normalized);
     }
     return Array.from(unique).sort();
+  }
+
+  private shouldPreferAiGateway(): boolean {
+    const value = (import.meta.env.VITE_AI_GENERATION_PROVIDER ?? "").toLowerCase().trim();
+    return value === "ai_gateway" || value === "gateway" || value === "vercel";
   }
 
   private withValidImageUrl(recipe: Recipe): Recipe {

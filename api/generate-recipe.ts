@@ -364,6 +364,7 @@ class StepTimingNormalizer {
 
 class RecipeJsonCanonicalizer {
   private readonly timingNormalizer = new StepTimingNormalizer();
+  private readonly contentValidator = new RecipeContentValidator();
 
   normalize(candidate: unknown, req: RecipeRequestBody): JsonRecord {
     const source = this.unwrapRecipe(candidate);
@@ -390,7 +391,9 @@ class RecipeJsonCanonicalizer {
       imageUrl: this.stringValue(source.imageUrl),
     };
 
-    return this.timingNormalizer.normalizeRecipe(recipe) as JsonRecord;
+    const normalized = this.timingNormalizer.normalizeRecipe(recipe) as JsonRecord;
+    this.contentValidator.assertUseful(normalized);
+    return normalized;
   }
 
   private unwrapRecipe(candidate: unknown): JsonRecord {
@@ -614,6 +617,54 @@ class RecipeJsonCanonicalizer {
       return crypto.randomUUID();
     }
     return "00000000-0000-4000-8000-000000000000";
+  }
+
+  private isRecord(value: unknown): value is JsonRecord {
+    return !!value && typeof value === "object" && !Array.isArray(value);
+  }
+}
+
+class RecipeContentValidator {
+  assertUseful(recipe: JsonRecord): void {
+    const problems: string[] = [];
+
+    if (!this.hasRealIngredients(recipe.ingredients)) {
+      problems.push("ingredientes reales");
+    }
+
+    if (!this.hasRealSteps(recipe.steps)) {
+      problems.push("pasos de preparacion reales");
+    }
+
+    if (problems.length > 0) {
+      throw new Error(`La IA devolvio una receta incompleta: faltan ${problems.join(" y ")}.`);
+    }
+  }
+
+  private hasRealIngredients(value: unknown): boolean {
+    if (!Array.isArray(value)) return false;
+    for (const item of value) {
+      if (!this.isRecord(item)) continue;
+      const name = this.cleanText(item.name);
+      if (name && name !== "ingrediente") return true;
+    }
+    return false;
+  }
+
+  private hasRealSteps(value: unknown): boolean {
+    if (!Array.isArray(value)) return false;
+    for (const item of value) {
+      if (!this.isRecord(item)) continue;
+      const text = this.cleanText(item.text || item.instruction);
+      if (text && text !== "prepara la receta siguiendo las cantidades indicadas." && text.length >= 20) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private cleanText(value: unknown): string {
+    return typeof value === "string" ? value.trim().toLowerCase() : "";
   }
 
   private isRecord(value: unknown): value is JsonRecord {
@@ -1249,8 +1300,9 @@ class GenerateRecipeHandler {
   private readonly detailsValidator = new CulinaryDetailsValidator();
 
   async handle(req: any, res: any): Promise<void> {
+    const requestId = this.requestId(req);
     if (req.method !== "POST") {
-      res.status(405).json({ error: "Metodo no permitido" });
+      this.sendError(res, 405, new Error("Metodo no permitido"), requestId);
       return;
     }
 
@@ -1267,7 +1319,12 @@ class GenerateRecipeHandler {
         this.cache.get(user.id, body),
       ]);
       if (cached.recipe) {
-        res.status(200).json({ recipe: cached.recipe, cached: true });
+        this.sendSuccess(res, cached.recipe, {
+          requestId,
+          cached: true,
+          provider: "cache",
+          model: "cache",
+        });
         return;
       }
 
@@ -1276,15 +1333,83 @@ class GenerateRecipeHandler {
       if (!access.isPremium) postGenerationTasks.push(this.guard.incrementUsage(user.id, access.today, mode));
       await Promise.all(postGenerationTasks);
 
-      res.status(200).json({ recipe, cached: false });
+      this.sendSuccess(res, recipe, {
+        requestId,
+        cached: false,
+        provider: "ai",
+        model: process.env.AI_GATEWAY_TEXT_MODEL || process.env.AI_GATEWAY_MODEL || "xai/grok-4.3",
+      });
     } catch (error) {
       const status = this.statusFor(error);
-      res.status(status).json({
-        error: error instanceof Error ? error.message : "Error interno del servidor",
-        code: status,
-        details: this.errorDetails(error),
-      });
+      this.sendError(res, status, error, requestId);
     }
+  }
+
+  private sendSuccess(
+    res: any,
+    recipe: unknown,
+    meta: { requestId: string; cached: boolean; provider: string; model: string },
+  ): void {
+    res.status(200).json({
+      ok: true,
+      data: { recipe },
+      meta: {
+        requestId: meta.requestId,
+        provider: meta.provider,
+        model: meta.model,
+        cached: meta.cached,
+        schemaVersion: "recipe.v1",
+      },
+      recipe,
+      cached: meta.cached,
+    });
+  }
+
+  private sendError(res: any, status: number, error: unknown, requestId: string): void {
+    const message = error instanceof Error ? error.message : "Error interno del servidor";
+    const code = this.errorCode(status, error);
+    res.status(status).json({
+      ok: false,
+      error: {
+        code,
+        message,
+        retryable: this.isRetryableStatus(status),
+        provider: this.errorProvider(error),
+      },
+      meta: { requestId },
+      code: status,
+      details: this.errorDetails(error),
+      message,
+    });
+  }
+
+  private requestId(req: any): string {
+    const header = req?.headers?.["x-vercel-id"] || req?.headers?.["x-request-id"];
+    if (typeof header === "string" && header.trim()) return header.trim();
+    return `recipe-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  }
+
+  private errorCode(status: number, error: unknown): string {
+    const message = error instanceof Error ? error.message.toLowerCase() : "";
+    if (status === 401) return "AUTH_REQUIRED";
+    if (status === 403) return "PREMIUM_REQUIRED";
+    if (status === 429) return "RATE_LIMITED";
+    if (status === 400) return "INVALID_REQUEST";
+    if (message.includes("json")) return "AI_INVALID_OUTPUT";
+    if (message.includes("tardando demasiado")) return "AI_TIMEOUT";
+    if (message.includes("ai gateway") || message.includes("gemini") || message.includes("proveedor")) return "AI_PROVIDER_ERROR";
+    return status >= 500 ? "INTERNAL_ERROR" : "REQUEST_FAILED";
+  }
+
+  private errorProvider(error: unknown): string | null {
+    const message = error instanceof Error ? error.message.toLowerCase() : "";
+    if (message.includes("gemini")) return "gemini";
+    if (message.includes("ai gateway") || message.includes("gateway")) return "vercel-ai-gateway";
+    return null;
+  }
+
+  private isRetryableStatus(status: number): boolean {
+    return status === 408 || status === 429 || status === 500 || status === 502 || status === 503 || status === 504;
   }
 
   private async generateWithProviderFallback(body: RecipeRequestBody): Promise<unknown> {
@@ -1316,6 +1441,7 @@ class GenerateRecipeHandler {
       || message.includes("gateway")
       || message.includes("provider")
       || message.includes("proveedor")
+      || message.includes("receta incompleta")
       || message.includes("saturado")
       || message.includes("demasiadas solicitudes")
       || message.includes("json invalido")
@@ -1367,6 +1493,7 @@ class GenerateRecipeHandler {
     if (message.includes("saturado temporalmente")) return 503;
     if (message.includes("tardando demasiado")) return 503;
     if (message.includes("no se pudo contactar con gemini")) return 503;
+    if (message.includes("receta incompleta")) return 502;
     if (message.includes("json invalido")) return 502;
     if (message.includes("ai gateway")) return 502;
     if (message.includes("proveedor de ia")) return 502;

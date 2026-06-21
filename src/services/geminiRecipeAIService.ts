@@ -304,8 +304,8 @@ class GeminiRecipeAIService {
 
     const rawBody = await response.text().catch(() => "");
     const data = this.parseJsonBody(rawBody);
-    if (data?.error) {
-      throw new AppError(this.friendlyGenerationMessage(data.error, data), "ai/vercel-api", data);
+    if (data?.ok === false || data?.error) {
+      throw new AppError(this.friendlyGenerationMessage(this.extractApiErrorMessage(data), data), "ai/vercel-api", data);
     }
     if (!response.ok) {
       throw new AppError(
@@ -317,11 +317,34 @@ class GeminiRecipeAIService {
         { status: response.status, body: rawBody },
       );
     }
-    if (!data?.recipe) {
+    const recipe = this.extractRecipeFromApiResponse(data);
+    if (!recipe) {
       throw new AppError("Respuesta vacia de la IA", "ai/empty");
     }
 
-    return normalizeRecipe(data.recipe as Recipe, req);
+    return normalizeRecipe(recipe as Recipe, req);
+  }
+
+  private extractRecipeFromApiResponse(data: Record<string, unknown> | null): unknown {
+    if (!data) return null;
+    if (data.recipe) return data.recipe;
+    const payload = data.data;
+    if (payload && typeof payload === "object" && !Array.isArray(payload)) {
+      return (payload as { recipe?: unknown }).recipe ?? null;
+    }
+    return null;
+  }
+
+  private extractApiErrorMessage(data: Record<string, unknown> | null): unknown {
+    if (!data) return "No se pudo generar la receta.";
+    const error = data.error;
+    if (typeof error === "string") return error;
+    if (error && typeof error === "object" && !Array.isArray(error)) {
+      const message = (error as { message?: unknown }).message;
+      if (typeof message === "string" && message.trim()) return message;
+    }
+    const message = data.message;
+    return typeof message === "string" && message.trim() ? message : "No se pudo generar la receta.";
   }
 
   private parseJsonBody(text: string): Record<string, unknown> | null {

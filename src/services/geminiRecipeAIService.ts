@@ -174,31 +174,16 @@ class GeminiRecipeAIService {
   }
 
   private async generateRecipeOnce(req: RecipeRequest, accessToken: string): Promise<Recipe> {
-    let recipe: Recipe;
     try {
-      recipe = await this.generateWithVercelApi(req, accessToken);
+      const recipe = await this.generateWithVercelApi(req, accessToken);
+      return this.withoutPersistenceId(this.withValidImageUrl(recipe));
     } catch (vercelError) {
-      if (this.isDailyQuotaError(vercelError)) throw vercelError;
-
-      try {
-        recipe = await this.generateWithEdgeFunction(req, accessToken);
-      } catch (edgeError) {
-        if (this.isVercelCorsFailure(vercelError)) {
-          throw new AppError(
-            "La Edge Function generate-recipe de Supabase no esta desplegada o esta desactualizada, y el fallback de Vercel esta bloqueando este dominio por CORS. Despliega generate-recipe en Supabase y configura CORS_ALLOWED_ORIGINS o APP_URL en Vercel con el dominio exacto de la app.",
-            "ai/cors-and-edge",
-            { vercelError, edgeError },
-          );
-        }
-        throw new AppError(
-          `No se pudo generar la receta. Vercel: ${this.errorText(vercelError)} Gemini: ${this.errorText(edgeError)}`,
-          "ai/generation-failed",
-          { vercelError, edgeError },
-        );
-      }
+      throw new AppError(
+        this.errorText(vercelError),
+        "ai/generation-failed",
+        { vercelError },
+      );
     }
-
-    return this.withoutPersistenceId(this.withValidImageUrl(recipe));
   }
 
   private requestKey(req: RecipeRequest, userId: string): string {

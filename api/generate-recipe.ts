@@ -739,8 +739,8 @@ class SupabaseRecipeGuard {
 
 class GeminiRecipeProvider {
   private readonly canonicalizer = new RecipeJsonCanonicalizer();
-  private readonly maxAttempts = 2;
-  private readonly retryDelaysMs = [500];
+  private readonly maxAttempts = 1;
+  private readonly retryDelaysMs = [0];
 
   constructor(private readonly promptBuilder: RecipePromptBuilder) {}
 
@@ -826,14 +826,14 @@ class GeminiRecipeProvider {
       generationConfig: {
         responseMimeType: "application/json",
         temperature: strictJson ? 0.15 : 0.35,
-        maxOutputTokens: 6144,
+        maxOutputTokens: 4096,
       },
     };
   }
 
   private async requestProvider(url: string, payload: unknown): Promise<Response> {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 20000);
+    const timeout = setTimeout(() => controller.abort(), 12000);
 
     try {
       return await fetch(url, {
@@ -974,9 +974,9 @@ class AiGatewayRecipeProvider {
 
 FALLBACK AI GATEWAY: genera el mismo JSON exacto, completo y parseable. No uses Markdown, no expliques nada y no añadas campos fuera del esquema.`,
         temperature: 0.2,
-        maxOutputTokens: 6144,
+        maxOutputTokens: 4096,
         maxRetries: 0,
-        timeout: 26000,
+        timeout: 40000,
       });
 
       return this.canonicalizer.normalize(this.parseRecipeJson(text), req);
@@ -992,7 +992,7 @@ FALLBACK AI GATEWAY: genera el mismo JSON exacto, completo y parseable. No uses 
   private getModel(): string {
     return process.env.AI_GATEWAY_TEXT_MODEL
       || process.env.AI_GATEWAY_MODEL
-      || "deepseek/deepseek-v3.2";
+      || "xai/grok-4.3";
   }
 
   private getLanguageModel(model: string) {

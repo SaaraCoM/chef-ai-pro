@@ -4,6 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "../server/supabaseEnv.js";
 import { assertUserRateLimit, statusForRateLimit } from "../server/rateLimit.js";
 import { sanitizePositiveInteger, sanitizeText, sanitizeTextArray } from "../server/inputSanitizer.js";
+import { hasPremiumEntitlement } from "../server/entitlements.js";
 
 type RecipeMode = "classic" | "fridge";
 type JsonRecord = Record<string, unknown>;
@@ -611,6 +612,12 @@ ${fridgeLine}
 
 Regla de utensilios: no incluyas en tools ni en pasos ningun utensilio marcado como no disponible. Si una tecnica requiere uno de esos utensilios, adapta la receta o da una alternativa con utensilios disponibles/preferidos. Los utensilios de evitar solo pueden aparecer cuando no haya alternativa simple.
 
+Thermomix: si el usuario marca Thermomix, robot de cocina o procesador de alimentos, trata ese equipo como Thermomix. En pasos que la usen, incluye modo o funcion recomendada, velocidad, temperatura cuando aplique, tiempo, sentido inverso si conviene, mariposa si conviene, una advertencia breve de seguridad y una equivalencia domestica si no se usa Thermomix. Usa rangos culinarios razonables; si no hay un parametro seguro, indicalo como orientativo.
+
+Maquina espresso: si el plato es cafe o bebida barista y el usuario tiene maquina espresso, da indicaciones domesticas concretas: dosis de cafe, molienda, ratio, tiempo de extraccion, peso en taza, temperatura aproximada si aplica, presion si aplica, textura de leche si aplica y ajustes de sabor para mas acidez, amargor, cuerpo o dulzor. Cubre espresso, ristretto, lungo, americano, latte, cappuccino, flat white, macchiato y moka cuando encaje.
+
+Dolce Gusto: si el usuario indica Dolce Gusto o capsulas Dolce Gusto, incluye en el paso el nivel de agua con 1-7 barras/rayas o mililitros aproximados. Si dudas, da un nivel orientativo y explica que debe ajustarse al gusto y a la capsula.
+
 ${this.schemaHint}`;
   }
 
@@ -662,11 +669,11 @@ class SupabaseRecipeGuard {
     const admin = this.createAdminClient();
     const { data: profile } = await admin
       .from("profiles")
-      .select("plan, is_creator")
+      .select("plan, is_creator, subscription_status, premium_expires_at")
       .eq("id", userId)
       .maybeSingle();
 
-    const isPremium = profile?.is_creator === true || profile?.plan === "premium";
+    const isPremium = hasPremiumEntitlement(profile);
     const today = new Date().toISOString().slice(0, 10);
     if (isPremium) return { isPremium, today };
 

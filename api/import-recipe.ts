@@ -4,6 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "../server/supabaseEnv.js";
 import { assertUserRateLimit, statusForRateLimit } from "../server/rateLimit.js";
 import { sanitizeHttpUrl, sanitizeText } from "../server/inputSanitizer.js";
+import { hasPremiumEntitlement } from "../server/entitlements.js";
 
 const FREE_DAILY_RECIPE_ACTION_LIMIT = 4;
 
@@ -658,11 +659,11 @@ async function assertCanUseDailyRecipeAction(userId: string): Promise<{ isPremiu
   const admin = createClient(getSupabaseUrl(), getSupabaseServiceRoleKey());
   const { data: profile } = await admin
     .from("profiles")
-    .select("plan, is_creator")
+    .select("plan, is_creator, subscription_status, premium_expires_at")
     .eq("id", userId)
     .maybeSingle();
 
-  const isPremium = profile?.is_creator === true || profile?.plan === "premium";
+  const isPremium = hasPremiumEntitlement(profile);
   const today = new Date().toISOString().slice(0, 10);
   if (isPremium) return { isPremium, today };
 

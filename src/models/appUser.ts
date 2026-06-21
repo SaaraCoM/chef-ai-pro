@@ -67,4 +67,12 @@ const hasNotExpired = (expiresAt: string | null | undefined) =>
   !expiresAt || new Date(expiresAt).getTime() > Date.now();
 
 export const isPremium = (p: UserProfile | null | undefined) =>
-  !!p && (p.isCreator || ((p.plan === "premium" || p.subscriptionStatus === "active" || p.subscriptionStatus === "trialing") && hasNotExpired(p.premiumExpiresAt)));
+  !!p
+  && (
+    p.isCreator
+    || (
+      p.plan === "premium"
+      && (p.subscriptionStatus === "active" || p.subscriptionStatus === "trialing")
+      && hasNotExpired(p.premiumExpiresAt)
+    )
+  );

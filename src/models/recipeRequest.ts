@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { normalizeKitchenToolName } from "./kitchenToolNormalizer";
 
 function cleanText(value: unknown, maxLength = 160): string {
   if (typeof value !== "string") return "";
@@ -19,7 +20,7 @@ function cleanArray(value: unknown, maxItems: number, maxLength = 80): string[] 
   const result: string[] = [];
   const seen = new Set<string>();
   for (const item of value) {
-    const clean = cleanText(item, maxLength);
+    const clean = normalizeKitchenToolName(cleanText(item, maxLength));
     const key = clean.toLowerCase();
     if (!clean || seen.has(key)) continue;
     seen.add(key);

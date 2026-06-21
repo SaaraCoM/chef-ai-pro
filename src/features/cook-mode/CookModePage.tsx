@@ -54,6 +54,14 @@ import { useStepTimer } from "./useStepTimer";
 import type { Recipe } from "@/models/recipe";
 import type { RecipeStep } from "@/models/recipeStep";
 import { Seo } from "@/components/Seo";
+import {
+  DolceGustoWaterGraph,
+  ThermomixStepBadge,
+  ThermomixStepPanel,
+  getDolceGustoWaterLevel,
+  stepUsesDolceGusto,
+  stepUsesThermomix,
+} from "@/components/KitchenStepIndicators";
 
 type CheckMap = Record<number, string[]>;
 type NoteMap = Record<number, string>;
@@ -529,6 +537,8 @@ function StepGameSlide(props: {
   const missingCount = Math.max(0, stepIngredients.length - selectedBowlItems.length);
   const tools = getStepTools(recipe, step);
   const timer = useStepTimer(step.timerSeconds);
+  const usesThermomix = stepUsesThermomix(recipe, step);
+  const usesDolceGusto = stepUsesDolceGusto(recipe, step);
 
   const checklist = useMemo(() => {
     const items = professionalMode ? ["Mise en place revisada"] : ["Leí la instrucción"];
@@ -545,8 +555,13 @@ function StepGameSlide(props: {
             <div className="flex items-center gap-2 text-primary font-bold text-sm tracking-wider uppercase mb-3">
               <Target className="w-4 h-4" /> {professionalMode ? "Pase" : "Reto"} {stepIndex + 1} de {recipe.steps.length}
             </div>
-            <h2 className="text-4xl font-heading text-[#333] font-bold mb-4 leading-tight">{buildStepTitle(step.text, stepIndex)}</h2>
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+              <h2 className="text-4xl font-heading text-[#333] font-bold leading-tight">{buildStepTitle(step.text, stepIndex)}</h2>
+              {usesThermomix ? <ThermomixStepBadge compact /> : null}
+            </div>
             <p className={cn("text-gray-600 leading-relaxed", handsFree ? "text-xl" : "text-base")}>{step.text}</p>
+            {usesThermomix ? <ThermomixStepPanel compact /> : null}
+            {usesDolceGusto ? <DolceGustoWaterGraph level={getDolceGustoWaterLevel(step)} compact /> : null}
           </div>
 
           <div className="flex gap-4">

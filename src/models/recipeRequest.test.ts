@@ -26,4 +26,12 @@ describe("recipeRequestSchema", () => {
     expect(() => recipeRequestSchema.parse({ servings: 0 })).toThrow();
     expect(() => recipeRequestSchema.parse({ mode: "admin" })).toThrow();
   });
+
+  it("normalizes kitchen tool aliases for Thermomix and espresso", () => {
+    const parsed = recipeRequestSchema.parse({
+      availableTools: ["procesador de alimentos", "Robot de cocina", "cafetera espresso", "dolce gusto"],
+    });
+
+    expect(parsed.availableTools).toEqual(["Thermomix", "Máquina espresso", "Cafetera Dolce Gusto"]);
+  });
 });

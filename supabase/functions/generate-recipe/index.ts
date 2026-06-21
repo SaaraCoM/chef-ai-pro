@@ -400,6 +400,12 @@ ${fridgeLine}
 
 Regla de utensilios: no incluyas en tools ni en pasos ningun utensilio marcado como no disponible. Si una tecnica requiere uno de esos utensilios, adapta la receta o da una alternativa con utensilios disponibles/preferidos. Los utensilios de evitar solo pueden aparecer cuando no haya alternativa simple.
 
+Thermomix: si el usuario marca Thermomix, robot de cocina o procesador de alimentos, trata ese equipo como Thermomix. En pasos que la usen, incluye modo o funcion recomendada, velocidad, temperatura cuando aplique, tiempo, sentido inverso si conviene, mariposa si conviene, una advertencia breve de seguridad y una equivalencia domestica si no se usa Thermomix. Usa rangos culinarios razonables; si no hay un parametro seguro, indicalo como orientativo.
+
+Maquina espresso: si el plato es cafe o bebida barista y el usuario tiene maquina espresso, da indicaciones domesticas concretas: dosis de cafe, molienda, ratio, tiempo de extraccion, peso en taza, temperatura aproximada si aplica, presion si aplica, textura de leche si aplica y ajustes de sabor para mas acidez, amargor, cuerpo o dulzor. Cubre espresso, ristretto, lungo, americano, latte, cappuccino, flat white, macchiato y moka cuando encaje.
+
+Dolce Gusto: si el usuario indica Dolce Gusto o capsulas Dolce Gusto, incluye en el paso el nivel de agua con 1-7 barras/rayas o mililitros aproximados. Si dudas, da un nivel orientativo y explica que debe ajustarse al gusto y a la capsula.
+
 ${this.schemaHint}`;
   }
 }
@@ -1171,14 +1177,29 @@ class AuthService {
 class UsagePolicy {
   private readonly freeDailyRecipes = 4;
 
+  private hasPremiumEntitlement(profile: {
+    plan?: string | null;
+    is_creator?: boolean | null;
+    subscription_status?: string | null;
+    premium_expires_at?: string | null;
+  } | null | undefined): boolean {
+    if (!profile) return false;
+    if (profile.is_creator === true) return true;
+    const expiresAt = profile.premium_expires_at ? new Date(profile.premium_expires_at).getTime() : null;
+    const hasNotExpired = expiresAt === null || (Number.isFinite(expiresAt) && expiresAt > Date.now());
+    return profile.plan === "premium"
+      && (profile.subscription_status === "active" || profile.subscription_status === "trialing")
+      && hasNotExpired;
+  }
+
   async assertCanGenerate(admin: SupabaseClient, userId: string, mode: RecipeMode): Promise<{ isPremium: boolean; today: string }> {
     const { data: profile } = await admin
       .from("profiles")
-      .select("plan, is_creator")
+      .select("plan, is_creator, subscription_status, premium_expires_at")
       .eq("id", userId)
       .maybeSingle();
 
-    const isPremium = profile?.is_creator === true || profile?.plan === "premium";
+    const isPremium = this.hasPremiumEntitlement(profile);
     const today = new Date().toISOString().slice(0, 10);
     if (isPremium) return { isPremium, today };
 

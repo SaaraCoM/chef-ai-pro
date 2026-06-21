@@ -570,12 +570,19 @@ function parseImageDataUrl(value: unknown): { mimeType: string; data: string } |
 async function assertCanUseDailyRecipeAction(admin: SupabaseAdminClient, userId: string): Promise<{ isPremium: boolean; today: string }> {
   const { data: profile } = await admin
     .from("profiles")
-    .select("plan, is_creator")
+    .select("plan, is_creator, subscription_status, premium_expires_at")
     .eq("id", userId)
     .maybeSingle();
 
-  const profileRow = profile as { is_creator?: boolean; plan?: string } | null;
-  const isPremium = profileRow?.is_creator === true || profileRow?.plan === "premium";
+  const profileRow = profile as { is_creator?: boolean; plan?: string; subscription_status?: string; premium_expires_at?: string | null } | null;
+  const expiresAt = profileRow?.premium_expires_at ? new Date(profileRow.premium_expires_at).getTime() : null;
+  const hasNotExpired = expiresAt === null || (Number.isFinite(expiresAt) && expiresAt > Date.now());
+  const isPremium = profileRow?.is_creator === true
+    || (
+      profileRow?.plan === "premium"
+      && (profileRow?.subscription_status === "active" || profileRow?.subscription_status === "trialing")
+      && hasNotExpired
+    );
   const today = new Date().toISOString().slice(0, 10);
   if (isPremium) return { isPremium, today };
 

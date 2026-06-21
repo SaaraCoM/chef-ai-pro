@@ -9,6 +9,21 @@ function getSupabaseAuthKey(): string {
     ?? "";
 }
 
+function hasPremiumEntitlement(profile: {
+  plan?: string | null;
+  is_creator?: boolean | null;
+  subscription_status?: string | null;
+  premium_expires_at?: string | null;
+} | null | undefined): boolean {
+  if (!profile) return false;
+  if (profile.is_creator === true) return true;
+  const expiresAt = profile.premium_expires_at ? new Date(profile.premium_expires_at).getTime() : null;
+  const hasNotExpired = expiresAt === null || (Number.isFinite(expiresAt) && expiresAt > Date.now());
+  return profile.plan === "premium"
+    && (profile.subscription_status === "active" || profile.subscription_status === "trialing")
+    && hasNotExpired;
+}
+
 const SYSTEM_PROMPT = `Eres un experto en batch cooking. Diseñas planes semanales de cocina por lotes optimizando tiempo, compartiendo ingredientes entre recetas y ordenando las cocciones de mayor a menor temperatura/duración. Devuelves SOLO JSON válido UTF-8.`;
 
 const SCHEMA = `Responde solo con JSON:
@@ -90,10 +105,10 @@ Deno.serve(async (req) => {
     if (limited) return limited;
     const { data: profileRow } = await admin
       .from("profiles")
-      .select("plan, is_creator")
+      .select("plan, is_creator, subscription_status, premium_expires_at")
       .eq("id", u.user.id)
       .maybeSingle();
-    if (!(profileRow?.is_creator === true || profileRow?.plan === "premium")) {
+    if (!hasPremiumEntitlement(profileRow)) {
       return new Response(JSON.stringify({ error: "Batch cooking es una función Premium." }), {
         status: 403, headers: { ...headers, "Content-Type": "application/json" },
       });

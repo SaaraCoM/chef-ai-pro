@@ -4,6 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "../server/supabaseEnv.js";
 import { assertUserRateLimit, statusForRateLimit } from "../server/rateLimit.js";
 import { sanitizePositiveInteger, sanitizeText, sanitizeTextArray } from "../server/inputSanitizer.js";
+import { hasPremiumEntitlement } from "../server/entitlements.js";
 
 type BatchCookingMode = "generate" | "consolidate";
 
@@ -71,11 +72,11 @@ class SupabasePremiumGuard {
     const admin = createClient(getSupabaseUrl(), getSupabaseServiceRoleKey());
     const { data: profile } = await admin
       .from("profiles")
-      .select("plan, is_creator")
+      .select("plan, is_creator, subscription_status, premium_expires_at")
       .eq("id", userId)
       .maybeSingle();
 
-    if (!(profile?.is_creator === true || profile?.plan === "premium")) {
+    if (!hasPremiumEntitlement(profile)) {
       throw new Error("Batch cooking es una funcion Premium.");
     }
   }

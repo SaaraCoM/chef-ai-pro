@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getSupabaseServiceRoleKey, getSupabaseUrl } from "./supabaseEnv.js";
+import { hasPremiumEntitlement } from "./entitlements.js";
 
 type Provider = "stripe" | "paypal" | "manual" | "coupon";
 
@@ -15,7 +16,9 @@ export interface PremiumActivationDetails {
 
 interface ProfileCheck {
   plan: string | null;
+  is_creator?: boolean | null;
   subscription_status: string | null;
+  premium_expires_at?: string | null;
 }
 
 export class SubscriptionActivator {
@@ -138,12 +141,12 @@ export class SubscriptionActivator {
   private async isPremiumActive(admin: SupabaseClient, uid: string): Promise<boolean> {
     const { data } = await admin
       .from("profiles")
-      .select("plan, subscription_status")
+      .select("plan, is_creator, subscription_status, premium_expires_at")
       .eq("id", uid)
       .maybeSingle();
 
     const profile = data as ProfileCheck | null;
-    return profile?.plan === "premium" && profile?.subscription_status === "active";
+    return hasPremiumEntitlement(profile);
   }
 
   private async updateProfileDirectly(admin: SupabaseClient, details: PremiumActivationDetails): Promise<void> {

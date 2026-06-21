@@ -3,9 +3,9 @@ import type { Recipe } from "@/models/recipe";
 import type { RecipeStep } from "@/models/recipeStep";
 import { recipeImageStorageService } from "@/services/recipeImageStorageService";
 
-async function callEdgeImage(prompt: string, details?: string): Promise<string | null> {
+async function callEdgeImage(prompt: string): Promise<string | null> {
   try {
-    const { data, error } = await supabase.functions.invoke("generate-recipe-image", { body: { prompt, details } });
+    const { data, error } = await supabase.functions.invoke("generate-recipe-image", { body: { prompt } });
     if (error) return null;
     return (data?.imageUrl as string) ?? null;
   } catch {
@@ -13,7 +13,7 @@ async function callEdgeImage(prompt: string, details?: string): Promise<string |
   }
 }
 
-async function callVercelImage(prompt: string, details?: string): Promise<string | null> {
+async function callVercelImage(prompt: string): Promise<string | null> {
   try {
     const { data: sessionData } = await supabase.auth.getSession();
     const accessToken = sessionData.session?.access_token;
@@ -25,7 +25,7 @@ async function callVercelImage(prompt: string, details?: string): Promise<string
         "Authorization": `Bearer ${accessToken}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ prompt, details }),
+      body: JSON.stringify({ prompt }),
     });
 
     if (!response.ok) return null;
@@ -36,17 +36,17 @@ async function callVercelImage(prompt: string, details?: string): Promise<string
   }
 }
 
-async function callImage(prompt: string, details?: string): Promise<string | null> {
-  const edgeImage = await callEdgeImage(prompt, details);
-  const imageUrl = edgeImage ?? await callVercelImage(prompt, details);
+async function callImage(prompt: string): Promise<string | null> {
+  const edgeImage = await callEdgeImage(prompt);
+  const imageUrl = edgeImage ?? await callVercelImage(prompt);
   if (!imageUrl) return null;
   return recipeImageStorageService.persist(imageUrl);
 }
 
 export const recipeImageService = {
-  async forRecipe(recipe: Recipe, details?: string): Promise<string | null> {
+  async forRecipe(recipe: Recipe): Promise<string | null> {
     const prompt = `Foto realista y apetitosa de un plato emplatado profesionalmente: "${recipe.title}". ${recipe.summary.whatItIs}. Estilo fotografía gastronómica, luz natural, fondo desenfocado, primer plano del plato. Sin texto.`;
-    return callImage(prompt, details);
+    return callImage(prompt);
   },
 
   async forStep(recipe: Recipe, step: RecipeStep, index: number): Promise<string | null> {

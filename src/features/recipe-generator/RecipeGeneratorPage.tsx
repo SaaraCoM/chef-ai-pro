@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { PageHeader } from "@/components/PageHeader";
 import { AIGenerationPanel } from "@/components/AIGenerationPanel";
 import { PremiumButton } from "@/components/PremiumButton";
@@ -60,6 +61,7 @@ export default function RecipeGeneratorPage() {
     defaultValues: {
       mainIngredient: "",
       desiredDish: "",
+      recipeDetails: "",
       servings: 2,
       availableTools: [],
       unavailableTools: [],
@@ -107,6 +109,7 @@ export default function RecipeGeneratorPage() {
     if (!isTutorial) return;
     form.setValue("desiredDish", "", { shouldDirty: false });
     form.setValue("mainIngredient", "", { shouldDirty: false });
+    form.setValue("recipeDetails", "", { shouldDirty: false });
     form.setValue("servings", 2, { shouldDirty: true });
   }, [form, isTutorial]);
 
@@ -295,6 +298,29 @@ export default function RecipeGeneratorPage() {
           <p className="mt-4 border-y border-border/80 bg-secondary/70 px-4 py-3 text-sm font-semibold text-muted-foreground">
             Puedes usar uno o ambos campos. La generación sigue funcionando igual: la IA crea la receta y después la abre en la vista de receta.
           </p>
+
+          <div className="mt-5 space-y-2">
+            <div className="flex items-center justify-between gap-3">
+              <Label htmlFor="recipeDetails">Detalles para afinar la receta</Label>
+              <span className="text-xs font-semibold text-muted-foreground">
+                {(form.watch("recipeDetails") ?? "").length}/360
+              </span>
+            </div>
+            <Textarea
+              id="recipeDetails"
+              maxLength={360}
+              placeholder="Añade detalles culinarios: textura, utensilios, estilo, presentación, ingredientes visibles, nivel de dificultad..."
+              className="min-h-[92px] resize-none bg-background text-foreground placeholder:text-muted-foreground"
+              {...form.register("recipeDetails")}
+            />
+            {form.formState.errors.recipeDetails ? (
+              <p className="text-sm text-destructive">{form.formState.errors.recipeDetails.message}</p>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Ej. “con Thermomix”, “cafetera Dolce Gusto nivel 3”, “más cremoso”, “sin freír” o “presentación sencilla”.
+              </p>
+            )}
+          </div>
 
           <div className="mt-5">
             <p className="mb-2 flex items-center gap-2 text-sm font-bold">

@@ -1,4 +1,19 @@
-import { Coffee, Cog, Droplets, RotateCcw, Thermometer, Timer } from "lucide-react";
+import type { ReactNode } from "react";
+import {
+  Coffee,
+  Cog,
+  Droplets,
+  Flame,
+  Gauge,
+  RotateCcw,
+  Scale,
+  Sparkles,
+  Thermometer,
+  Timer,
+  Utensils,
+  Wheat,
+  Zap,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Recipe } from "@/models/recipe";
 import type { RecipeStep } from "@/models/recipeStep";
@@ -7,6 +22,16 @@ interface DolceGustoWaterLevel {
   bars: number;
   label: string;
   confidence: "explicit" | "estimated";
+}
+
+interface ThermomixSettings {
+  mode: string;
+  speed: string;
+  temperature: string;
+  time: string;
+  reverse: boolean;
+  butterfly: boolean;
+  icon: "blend" | "cook" | "knead" | "scale" | "steam" | "turbo" | "generic";
 }
 
 function normalizeText(value: string): string {
@@ -22,10 +47,24 @@ function recipeToolText(recipe: Recipe): string {
 }
 
 export function stepUsesThermomix(recipe: Recipe, step: RecipeStep): boolean {
-  const text = normalizeText(`${stepText(step)} ${recipeToolText(recipe)}`);
-  return text.includes("thermomix")
-    || text.includes("robot de cocina")
-    || text.includes("procesador de alimentos");
+  const text = normalizeText(stepText(step));
+  const tools = normalizeText(recipeToolText(recipe));
+  const recipeHasThermomix = tools.includes("thermomix")
+    || tools.includes("robot de cocina")
+    || tools.includes("procesador de alimentos");
+
+  if (text.includes("thermomix") || text.includes("robot de cocina") || text.includes("procesador de alimentos")) {
+    return true;
+  }
+
+  return recipeHasThermomix && (
+    text.includes("velocidad")
+    || text.includes("temperatura varoma")
+    || text.includes("varoma")
+    || text.includes("sentido inverso")
+    || text.includes("giro inverso")
+    || text.includes("mariposa")
+  );
 }
 
 export function stepUsesDolceGusto(recipe: Recipe, step: RecipeStep): boolean {
@@ -34,6 +73,27 @@ export function stepUsesDolceGusto(recipe: Recipe, step: RecipeStep): boolean {
     || text.includes("dolcegusto")
     || text.includes("capsula dolce")
     || text.includes("capsula de cafe");
+}
+
+export function getThermomixSettings(step: RecipeStep): ThermomixSettings {
+  const originalText = stepText(step);
+  const text = normalizeText(originalText);
+  const mode = readThermomixMode(originalText, text);
+  const speed = readThermomixSpeed(originalText);
+  const temperature = readThermomixTemperature(originalText, text);
+  const time = readThermomixTime(originalText);
+  const reverse = text.includes("sentido inverso") || text.includes("giro inverso");
+  const butterfly = text.includes("mariposa");
+
+  return {
+    mode,
+    speed,
+    temperature,
+    time,
+    reverse,
+    butterfly,
+    icon: inferThermomixIcon(text, mode),
+  };
 }
 
 export function getDolceGustoWaterLevel(step: RecipeStep): DolceGustoWaterLevel {
@@ -62,6 +122,52 @@ export function getDolceGustoWaterLevel(step: RecipeStep): DolceGustoWaterLevel 
   return estimateWaterLevel(text);
 }
 
+function readThermomixMode(originalText: string, text: string): string {
+  const explicitMode = originalText.match(/\b(?:modo|funcion|función)\s+([a-záéíóúüñ\s-]{3,22})/i);
+  if (explicitMode) return cleanMetricValue(explicitMode[1]);
+  if (text.includes("amas")) return "Amasar";
+  if (text.includes("trocea") || text.includes("pica")) return "Trocear";
+  if (text.includes("tritura") || text.includes("bate") || text.includes("mezcla")) return "Triturar";
+  if (text.includes("sofrie") || text.includes("cocina") || text.includes("calienta")) return "Cocinar";
+  if (text.includes("vapor") || text.includes("varoma")) return "Varoma";
+  if (text.includes("pesa")) return "Bascula";
+  if (text.includes("turbo")) return "Turbo";
+  return "Funcion";
+}
+
+function readThermomixSpeed(originalText: string): string {
+  const speed = originalText.match(/\bvelocidad\s*([0-9]+(?:[.,][0-9]+)?|espiga|cuchara|progresiva\s*[0-9\s-]+)/i);
+  return speed ? cleanMetricValue(speed[1]) : "Sin indicar";
+}
+
+function readThermomixTemperature(originalText: string, text: string): string {
+  if (text.includes("varoma")) return "Varoma";
+  const temperature = originalText.match(/\b(\d{2,3})\s*(?:º|°)?\s*c\b/i);
+  return temperature ? `${temperature[1]} ºC` : "Sin calor";
+}
+
+function readThermomixTime(originalText: string): string {
+  const time = originalText.match(/\b(\d+(?:[.,]\d+)?)\s*(segundos?|seg|s|minutos?|min|horas?|h)\b/i);
+  return time ? cleanMetricValue(`${time[1]} ${time[2]}`) : "A criterio";
+}
+
+function cleanMetricValue(value: string): string {
+  const compact = value.replace(/[.,;:]+$/g, "").replace(/\s+/g, " ").trim();
+  if (!compact) return "Sin indicar";
+  return compact.charAt(0).toUpperCase() + compact.slice(1);
+}
+
+function inferThermomixIcon(text: string, mode: string): ThermomixSettings["icon"] {
+  const normalizedMode = normalizeText(mode);
+  if (text.includes("turbo") || normalizedMode.includes("turbo")) return "turbo";
+  if (text.includes("amas") || normalizedMode.includes("amas")) return "knead";
+  if (text.includes("varoma") || text.includes("vapor") || normalizedMode.includes("varoma")) return "steam";
+  if (text.includes("pesa") || normalizedMode.includes("bascula")) return "scale";
+  if (text.includes("sofrie") || text.includes("cocina") || text.includes("calienta")) return "cook";
+  if (text.includes("tritura") || text.includes("bate") || text.includes("mezcla") || text.includes("pica")) return "blend";
+  return "generic";
+}
+
 function clampBars(value: number): number {
   if (!Number.isFinite(value)) return 3;
   return Math.min(7, Math.max(1, Math.round(value)));
@@ -83,9 +189,32 @@ function estimateWaterLevel(text: string): DolceGustoWaterLevel {
   if (text.includes("lungo")) return { bars: 4, label: "lungo", confidence: "estimated" };
   if (text.includes("americano")) return { bars: 5, label: "americano", confidence: "estimated" };
   if (text.includes("latte") || text.includes("cappuccino") || text.includes("capuchino") || text.includes("flat white")) {
-    return { bars: 3, label: "café con leche", confidence: "estimated" };
+    return { bars: 3, label: "cafe con leche", confidence: "estimated" };
   }
   return { bars: 3, label: "orientativo", confidence: "estimated" };
+}
+
+function ThermomixModeIcon({ icon }: { icon: ThermomixSettings["icon"] }) {
+  const className = "h-5 w-5";
+  if (icon === "blend") return <Sparkles className={className} />;
+  if (icon === "cook") return <Flame className={className} />;
+  if (icon === "knead") return <Wheat className={className} />;
+  if (icon === "scale") return <Scale className={className} />;
+  if (icon === "steam") return <Droplets className={className} />;
+  if (icon === "turbo") return <Zap className={className} />;
+  return <Utensils className={className} />;
+}
+
+function ThermomixMetric({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
+  return (
+    <div className="min-w-0 rounded-xl border border-emerald-200 bg-white/85 p-3 shadow-sm">
+      <div className="mb-1 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-emerald-700">
+        {icon}
+        <span>{label}</span>
+      </div>
+      <div className="truncate text-sm font-black text-emerald-950" title={value}>{value}</div>
+    </div>
+  );
 }
 
 export function ThermomixStepBadge({ compact = false }: { compact?: boolean }) {
@@ -102,21 +231,47 @@ export function ThermomixStepBadge({ compact = false }: { compact?: boolean }) {
   );
 }
 
-export function ThermomixStepPanel({ compact = false }: { compact?: boolean }) {
+export function ThermomixStepPanel({ step, compact = false }: { step: RecipeStep; compact?: boolean }) {
+  const settings = getThermomixSettings(step);
+
   return (
     <div className={cn(
-      "rounded-2xl border border-emerald-200 bg-emerald-50/80 text-emerald-950",
+      "overflow-hidden rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 via-white to-emerald-100/70 text-emerald-950 shadow-sm",
       compact ? "p-3" : "mt-3 p-4",
     )}>
-      <div className="mb-2 flex items-center gap-2 font-bold">
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-600 text-xs font-black text-white">TM</span>
-        Paso con Thermomix
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 font-bold">
+          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-700 text-white shadow-sm">
+            <ThermomixModeIcon icon={settings.icon} />
+          </span>
+          <span>Paso con Thermomix</span>
+        </div>
+        <div className="rounded-full border border-emerald-200 bg-white px-3 py-1 text-xs font-black text-emerald-800">
+          {settings.mode}
+        </div>
       </div>
-      <div className="grid gap-2 text-sm sm:grid-cols-3">
-        <div className="flex items-center gap-2"><Cog className="h-4 w-4" /> modo/función</div>
-        <div className="flex items-center gap-2"><RotateCcw className="h-4 w-4" /> velocidad/sentido</div>
-        <div className="flex items-center gap-2"><Thermometer className="h-4 w-4" /> temperatura/tiempo</div>
+      <div className={cn("grid gap-2", compact ? "grid-cols-2" : "sm:grid-cols-4")}>
+        <ThermomixMetric icon={<Cog className="h-3.5 w-3.5" />} label="Modo" value={settings.mode} />
+        <ThermomixMetric icon={<Gauge className="h-3.5 w-3.5" />} label="Velocidad" value={settings.speed} />
+        <ThermomixMetric icon={<Thermometer className="h-3.5 w-3.5" />} label="Temperatura" value={settings.temperature} />
+        <ThermomixMetric icon={<Timer className="h-3.5 w-3.5" />} label="Tiempo" value={settings.time} />
       </div>
+      {(settings.reverse || settings.butterfly) ? (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {settings.reverse ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-700 px-2.5 py-1 text-xs font-bold text-white">
+              <RotateCcw className="h-3.5 w-3.5" />
+              Sentido inverso
+            </span>
+          ) : null}
+          {settings.butterfly ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-xs font-bold text-emerald-800 ring-1 ring-emerald-200">
+              <Sparkles className="h-3.5 w-3.5" />
+              Mariposa
+            </span>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -154,7 +309,7 @@ export function DolceGustoWaterGraph({ level, compact = false }: { level: DolceG
         <span>1</span>
         <span className="flex items-center gap-1">
           <Timer className="h-3.5 w-3.5" />
-          {level.confidence === "explicit" ? "según la receta" : "estimación doméstica"}
+          {level.confidence === "explicit" ? "segun la receta" : "estimacion domestica"}
         </span>
         <span>7</span>
       </div>

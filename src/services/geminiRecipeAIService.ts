@@ -206,6 +206,7 @@ class GeminiRecipeAIService {
       mode: req.mode === "fridge" ? "fridge" : "classic",
       mainIngredient: this.cleanKeyText(req.mainIngredient),
       desiredDish: this.cleanKeyText(req.desiredDish),
+      recipeDetails: this.cleanKeyText(req.recipeDetails),
       servings: Number(req.servings ?? 2) || 2,
       availableTools: this.cleanKeyArray(req.availableTools),
       unavailableTools: this.cleanKeyArray(req.unavailableTools),
@@ -287,6 +288,7 @@ class GeminiRecipeAIService {
     return {
       mainIngredient: typeof req.mainIngredient === "string" ? req.mainIngredient : "",
       desiredDish: typeof req.desiredDish === "string" ? req.desiredDish : "",
+      recipeDetails: typeof req.recipeDetails === "string" ? req.recipeDetails : "",
       servings: Number.isFinite(Number(req.servings)) ? Math.min(20, Math.max(1, Math.round(Number(req.servings)))) : 2,
       availableTools: Array.isArray(req.availableTools) ? req.availableTools : [],
       unavailableTools: Array.isArray(req.unavailableTools) ? req.unavailableTools : [],

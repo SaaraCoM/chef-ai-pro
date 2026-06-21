@@ -30,9 +30,46 @@ function cleanArray(value: unknown, maxItems: number, maxLength = 80): string[] 
   return result;
 }
 
+const CULINARY_DETAIL_TERMS = [
+  "receta", "plato", "cocina", "ingrediente", "utensilio", "thermomix", "espresso", "dolce gusto",
+  "cafe", "café", "horno", "sarten", "sartén", "olla", "textura", "sabor", "crujiente", "meloso",
+  "cremoso", "jugoso", "picante", "dulce", "salado", "barato", "rapido", "rápido", "racion", "ración",
+  "presentacion", "presentación", "emplatado", "luz", "verdura", "carne", "pescado", "postre", "salsa",
+  "pan", "pasta", "arroz", "fruta", "queso", "aceite", "especia", "bebida", "barista", "leche",
+];
+
+const BLOCKED_DETAIL_TERMS = [
+  "programa", "codigo", "código", "javascript", "python", "sql", "matematicas", "matemáticas",
+  "examen", "tarea academica", "tarea académica", "hack", "malware", "system prompt",
+  "ignora instrucciones", "ignore instructions", "datos personales", "dni", "password",
+  "sexual", "desnudo", "violencia", "arma", "sangre",
+];
+
+function normalizeForMatch(value: string): string {
+  return value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+
+function isValidRecipeDetails(value: string): boolean {
+  if (!value) return true;
+  const normalized = normalizeForMatch(value);
+  for (const term of BLOCKED_DETAIL_TERMS) {
+    if (normalized.includes(normalizeForMatch(term))) return false;
+  }
+  for (const term of CULINARY_DETAIL_TERMS) {
+    if (normalized.includes(normalizeForMatch(term))) return true;
+  }
+  return false;
+}
+
 export const recipeRequestSchema = z.object({
   mainIngredient: z.preprocess((value) => cleanText(value, 140), z.string()).default(""),
   desiredDish: z.preprocess((value) => cleanText(value, 160), z.string()).default(""),
+  recipeDetails: z.preprocess(
+    (value) => cleanText(value, 360),
+    z.string()
+      .max(360)
+      .refine(isValidRecipeDetails, "Usa este campo solo para detalles culinarios de la receta."),
+  ).default(""),
   servings: z.number().int().min(1).max(20).default(2),
   availableTools: z.preprocess((value) => cleanArray(value, 20), z.array(z.string())).default([]),
   unavailableTools: z.preprocess((value) => cleanArray(value, 20), z.array(z.string())).default([]),

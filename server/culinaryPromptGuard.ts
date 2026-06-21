@@ -18,7 +18,7 @@ function normalize(value: string): string {
   return value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 }
 
-export class CulinaryImageDetailsValidator {
+export class CulinaryDetailsValidator {
   validate(value: unknown): string {
     const details = sanitizeText(value, 360);
     if (!details) return "";

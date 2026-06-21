@@ -4,7 +4,6 @@ import { useNavigate, useParams } from "react-router-dom";
 import { BookOpen, ChefHat, Euro, Save, Loader2, Lightbulb, AlertTriangle, CheckCircle2, Sparkles, Utensils, ImageIcon, ShoppingBasket } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
 import { PageHeader } from "@/components/PageHeader";
 import { SectionCard } from "@/components/SectionCard";
 import { PremiumButton } from "@/components/PremiumButton";
@@ -50,7 +49,6 @@ export default function RecipeViewPage() {
   const [genImg, setGenImg] = useState(false);
   const [genFull, setGenFull] = useState(false);
   const [imageLoadFailed, setImageLoadFailed] = useState(false);
-  const [imageDetails, setImageDetails] = useState("");
   const hasBeginnerGuide = Boolean(
     recipe?.beginnerGuide
     && (
@@ -186,14 +184,9 @@ export default function RecipeViewPage() {
       toast.info("En el tutorial no se pueden generar imágenes. Esta receta se carga desde cache para no consumir IA.");
       return;
     }
-    const detailValidation = validateImageDetails(imageDetails);
-    if (!detailValidation.ok) {
-      toast.error(detailValidation.message);
-      return;
-    }
     setGenImg(true);
     try {
-      const url = await recipeImageService.forRecipe(recipe, detailValidation.value);
+      const url = await recipeImageService.forRecipe(recipe);
       if (url) {
         const updated = { ...recipe, imageUrl: url };
         patch({ imageUrl: url });
@@ -209,24 +202,6 @@ export default function RecipeViewPage() {
       setGenImg(false);
     }
   };
-
-  function validateImageDetails(value: string): { ok: true; value: string } | { ok: false; message: string } {
-    const clean = value.normalize("NFKC").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
-    if (!clean) return { ok: true, value: "" };
-    if (clean.length > 360) return { ok: false, message: "Los detalles de imagen deben tener 360 caracteres como máximo." };
-
-    const normalized = clean.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-    const blocked = ["programa", "codigo", "javascript", "python", "sql", "matematicas", "examen", "hack", "malware", "system prompt", "ignora instrucciones", "datos personales", "password", "sexual", "desnudo", "violencia", "arma", "sangre"];
-    const culinary = ["receta", "plato", "cocina", "ingrediente", "emplatado", "utensilio", "sarten", "olla", "horno", "thermomix", "espresso", "cafe", "luz", "mesa", "vajilla", "verdura", "carne", "pescado", "postre", "salsa", "pan", "pasta", "arroz", "fruta", "queso", "aceite", "especia", "bebida", "barista", "leche"];
-
-    for (const term of blocked) {
-      if (normalized.includes(term)) return { ok: false, message: "Usa este campo solo para detalles culinarios o visuales de la foto." };
-    }
-    for (const term of culinary) {
-      if (normalized.includes(term)) return { ok: true, value: clean };
-    }
-    return { ok: false, message: "Añade detalles de cocina, ingredientes, utensilios, emplatado o fotografía gastronómica." };
-  }
 
   return (
     <div className="space-y-6">
@@ -288,22 +263,10 @@ export default function RecipeViewPage() {
                 </p>
               ) : null}
               {!genImg && !isTutorialRecipe && (
-                <div className="w-full max-w-xl space-y-3 px-4">
-                  <Textarea
-                    value={imageDetails}
-                    onChange={(event) => setImageDetails(event.target.value)}
-                    maxLength={360}
-                    placeholder="Añade detalles culinarios: emplatado, utensilios, estilo, ingredientes visibles, tipo de luz..."
-                    className="min-h-[84px] resize-none bg-background text-foreground placeholder:text-muted-foreground"
-                  />
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                    <p className="text-xs text-muted-foreground">{imageDetails.length}/360 caracteres</p>
-                    <Button type="button" variant="outline" size="sm" onClick={handleGenerateImage}>
-                      <ImageIcon className="mr-2 h-4 w-4" />
-                      Generar imagen
-                    </Button>
-                  </div>
-                </div>
+                <Button type="button" variant="outline" size="sm" onClick={handleGenerateImage}>
+                  <ImageIcon className="mr-2 h-4 w-4" />
+                  Generar imagen
+                </Button>
               )}
             </div>
           </div>
@@ -440,7 +403,7 @@ export default function RecipeViewPage() {
                   {usesThermomix ? <ThermomixStepBadge compact /> : null}
                 </div>
                 <p className="leading-7">{s.instruction || s.text}</p>
-                {usesThermomix ? <ThermomixStepPanel /> : null}
+                {usesThermomix ? <ThermomixStepPanel step={s} /> : null}
                 {usesDolceGusto ? <DolceGustoWaterGraph level={getDolceGustoWaterLevel(s)} /> : null}
                 {s.visualCue && <p className="mt-1 text-sm text-muted-foreground">Señal visual: {s.visualCue}</p>}
                 {s.visualReference && <p className="mt-1 text-sm text-muted-foreground">Referencia visual: {s.visualReference}</p>}

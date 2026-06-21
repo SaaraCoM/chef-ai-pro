@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   getDolceGustoWaterLevel,
+  getThermomixSettings,
   stepUsesDolceGusto,
   stepUsesThermomix,
 } from "./KitchenStepIndicators";
@@ -28,6 +29,27 @@ describe("KitchenStepIndicators", () => {
   it("detects Thermomix from step text", () => {
     const step = { ...baseStep, text: "Tritura en Thermomix 20 segundos a velocidad 5." };
     expect(stepUsesThermomix(baseRecipe, step)).toBe(true);
+  });
+
+  it("does not mark every step as Thermomix just because the recipe has the tool", () => {
+    const recipe = { tools: [{ name: "Thermomix" }] } as Recipe;
+    const step = { ...baseStep, text: "Sirve la crema en cuencos y decora con aceite." };
+    expect(stepUsesThermomix(recipe, step)).toBe(false);
+  });
+
+  it("reads Thermomix widgets from step settings", () => {
+    const step = {
+      ...baseStep,
+      text: "Cocina en Thermomix modo sofreir 7 minutos a 120 ºC, velocidad 1, sentido inverso con mariposa.",
+    };
+    expect(getThermomixSettings(step)).toMatchObject({
+      mode: "Sofreir",
+      speed: "1",
+      temperature: "120 ºC",
+      time: "7 minutos",
+      reverse: true,
+      butterfly: true,
+    });
   });
 
   it("detects Dolce Gusto and reads explicit water bars", () => {

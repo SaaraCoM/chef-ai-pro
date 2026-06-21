@@ -12,6 +12,7 @@ type JsonRecord = Record<string, unknown>;
 interface RecipeRequestBody {
   mainIngredient?: string;
   desiredDish?: string;
+  recipeDetails?: string;
   servings?: number;
   availableTools?: string[];
   unavailableTools?: string[];
@@ -20,6 +21,40 @@ interface RecipeRequestBody {
   availableIngredients?: string[];
   mode?: RecipeMode;
   noCache?: boolean;
+}
+
+const culinaryDetailTerms = [
+  "receta", "plato", "cocina", "ingrediente", "utensilio", "thermomix", "espresso", "dolce gusto",
+  "cafe", "café", "horno", "sarten", "sartén", "olla", "textura", "sabor", "crujiente", "meloso",
+  "cremoso", "jugoso", "picante", "dulce", "salado", "barato", "rapido", "rápido", "racion", "ración",
+  "presentacion", "presentación", "emplatado", "luz", "verdura", "carne", "pescado", "postre", "salsa",
+  "pan", "pasta", "arroz", "fruta", "queso", "aceite", "especia", "bebida", "barista", "leche",
+];
+
+const blockedDetailTerms = [
+  "programa", "codigo", "código", "javascript", "python", "sql", "matematicas", "matemáticas",
+  "examen", "tarea academica", "tarea académica", "hack", "malware", "system prompt",
+  "ignora instrucciones", "ignore instructions", "datos personales", "dni", "password",
+  "sexual", "desnudo", "violencia", "arma", "sangre",
+];
+
+function normalizeForMatch(value: string): string {
+  return value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+
+function validateRecipeDetails(value: unknown): string {
+  const details = sanitizeText(value, 360);
+  if (!details) return "";
+  const normalized = normalizeForMatch(details);
+  for (const term of blockedDetailTerms) {
+    if (normalized.includes(normalizeForMatch(term))) {
+      throw new RequestBodyError("Los detalles deben centrarse en cocina, receta, ingredientes, presentación, utensilios o estilo gastronómico.", 400);
+    }
+  }
+  for (const term of culinaryDetailTerms) {
+    if (normalized.includes(normalizeForMatch(term))) return details;
+  }
+  throw new RequestBodyError("Añade detalles relacionados con cocina, receta, ingredientes, presentación, utensilios o estilo gastronómico.", 400);
 }
 
 class RecipeResponseSchema {
@@ -299,6 +334,7 @@ class RecipeRequestValidator {
     return {
       mainIngredient: this.cleanText(body.mainIngredient),
       desiredDish: this.cleanText(body.desiredDish),
+      recipeDetails: validateRecipeDetails(body.recipeDetails),
       servings: this.servings(body.servings),
       availableTools: this.cleanArray(body.availableTools, 20),
       unavailableTools: this.cleanArray(body.unavailableTools, 20),
@@ -391,6 +427,7 @@ Maximo: 10 ingredientes, 10 pasos, 3 puntos por lista, 4 savingTips, 4 cheapSwap
 
     return `Ingrediente=${req.mainIngredient || "(libre)"}
 Plato=${req.desiredDish || "(libre)"}
+Detalles culinarios del usuario=${req.recipeDetails || "(ninguno)"}
 Raciones=${req.servings ?? 8}
 Utensilios disponibles y preferidos=${(req.availableTools ?? []).join(", ") || "(ninguno marcado como preferido)"}
 Utensilios que NO tiene el usuario y NO debes usar=${(req.unavailableTools ?? []).join(", ") || "(ninguno)"}
@@ -400,7 +437,7 @@ ${fridgeLine}
 
 Regla de utensilios: no incluyas en tools ni en pasos ningun utensilio marcado como no disponible. Si una tecnica requiere uno de esos utensilios, adapta la receta o da una alternativa con utensilios disponibles/preferidos. Los utensilios de evitar solo pueden aparecer cuando no haya alternativa simple.
 
-Thermomix: si el usuario marca Thermomix, robot de cocina o procesador de alimentos, trata ese equipo como Thermomix. En pasos que la usen, incluye modo o funcion recomendada, velocidad, temperatura cuando aplique, tiempo, sentido inverso si conviene, mariposa si conviene, una advertencia breve de seguridad y una equivalencia domestica si no se usa Thermomix. Usa rangos culinarios razonables; si no hay un parametro seguro, indicalo como orientativo.
+Thermomix: si el usuario marca Thermomix, robot de cocina o procesador de alimentos, trata ese equipo como Thermomix. SOLO en los pasos donde se use realmente la Thermomix, escribe de forma explicita modo o funcion recomendada, velocidad, temperatura cuando aplique, tiempo, sentido inverso si conviene y mariposa si conviene. En los pasos donde no se use la Thermomix, no menciones Thermomix ni incluyas modo, velocidad o temperatura de Thermomix. Usa rangos culinarios razonables; si no hay un parametro seguro, indicalo como orientativo dentro de ese mismo paso.
 
 Maquina espresso: si el plato es cafe o bebida barista y el usuario tiene maquina espresso, da indicaciones domesticas concretas: dosis de cafe, molienda, ratio, tiempo de extraccion, peso en taza, temperatura aproximada si aplica, presion si aplica, textura de leche si aplica y ajustes de sabor para mas acidez, amargor, cuerpo o dulzor. Cubre espresso, ristretto, lungo, americano, latte, cappuccino, flat white, macchiato y moka cuando encaje.
 
@@ -938,6 +975,7 @@ class CacheKeyBuilder {
       mode: body.mode === "fridge" ? "fridge" : "classic",
       mainIngredient: this.norm(body.mainIngredient),
       desiredDish: this.norm(body.desiredDish),
+      recipeDetails: this.norm(body.recipeDetails),
       servings: Number(body.servings ?? 8) || 8,
       availableTools: this.arr(body.availableTools),
       unavailableTools: this.arr(body.unavailableTools),
@@ -1340,6 +1378,9 @@ class GenerateRecipeHandler {
 
       return JsonResponse.ok({ recipe, cached: false }, headers);
     } catch (error) {
+      if (error instanceof RequestBodyError) {
+        return JsonResponse.error(error.message, error.status, error.details, headers);
+      }
       if (error instanceof HttpError) {
         if (error.status === 204) return new Response("ok", { headers });
         return JsonResponse.error(error.message, error.status, error.details, headers);

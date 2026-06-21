@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { CulinaryImageDetailsValidator } from "./culinaryPromptGuard";
+import { CulinaryDetailsValidator } from "./culinaryPromptGuard";
 
-describe("CulinaryImageDetailsValidator", () => {
-  const validator = new CulinaryImageDetailsValidator();
+describe("CulinaryDetailsValidator", () => {
+  const validator = new CulinaryDetailsValidator();
 
   it("accepts culinary visual details", () => {
     expect(validator.validate("Emplatado en plato blanco, luz lateral y Thermomix al fondo")).toContain("Emplatado");

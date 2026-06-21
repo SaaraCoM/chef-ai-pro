@@ -560,7 +560,7 @@ function StepGameSlide(props: {
               {usesThermomix ? <ThermomixStepBadge compact /> : null}
             </div>
             <p className={cn("text-gray-600 leading-relaxed", handsFree ? "text-xl" : "text-base")}>{step.text}</p>
-            {usesThermomix ? <ThermomixStepPanel compact /> : null}
+            {usesThermomix ? <ThermomixStepPanel step={step} compact /> : null}
             {usesDolceGusto ? <DolceGustoWaterGraph level={getDolceGustoWaterLevel(step)} compact /> : null}
           </div>
 

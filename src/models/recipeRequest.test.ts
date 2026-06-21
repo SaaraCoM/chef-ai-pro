@@ -5,6 +5,7 @@ describe("recipeRequestSchema", () => {
   it("sanitizes free text fields and arrays", () => {
     const parsed = recipeRequestSchema.parse({
       desiredDish: " <script>ramen</script>\u0000  picante ",
+      recipeDetails: " Quiero textura crujiente y emplatado sencillo ",
       mainIngredient: " Pollo\n\n",
       servings: 2,
       availableTools: ["Sarten", "sarten", "<b>Olla</b>"],
@@ -16,6 +17,7 @@ describe("recipeRequestSchema", () => {
     });
 
     expect(parsed.desiredDish).toBe("ramen picante");
+    expect(parsed.recipeDetails).toBe("Quiero textura crujiente y emplatado sencillo");
     expect(parsed.mainIngredient).toBe("Pollo");
     expect(parsed.availableTools).toEqual(["Sarten", "Olla"]);
     expect(parsed.dietaryRestrictions).toEqual(["Sin gluten", "Vegano"]);
@@ -33,5 +35,9 @@ describe("recipeRequestSchema", () => {
     });
 
     expect(parsed.availableTools).toEqual(["Thermomix", "Máquina espresso", "Cafetera Dolce Gusto"]);
+  });
+
+  it("rejects unrelated recipe details", () => {
+    expect(() => recipeRequestSchema.parse({ desiredDish: "pasta", recipeDetails: "Escribe código Python" })).toThrow();
   });
 });

@@ -5,6 +5,7 @@ import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from 
 import { assertUserRateLimit, statusForRateLimit } from "../server/rateLimit.js";
 import { sanitizePositiveInteger, sanitizeText, sanitizeTextArray } from "../server/inputSanitizer.js";
 import { hasPremiumEntitlement } from "../server/entitlements.js";
+import { CulinaryDetailsValidator } from "../server/culinaryPromptGuard.js";
 
 type RecipeMode = "classic" | "fridge";
 type JsonRecord = Record<string, unknown>;
@@ -12,6 +13,7 @@ type JsonRecord = Record<string, unknown>;
 interface RecipeRequestBody {
   mainIngredient?: string;
   desiredDish?: string;
+  recipeDetails?: string;
   servings?: number;
   availableTools?: string[];
   unavailableTools?: string[];
@@ -603,6 +605,7 @@ Maximo: 10 ingredientes, 10 pasos, 3 puntos por lista, 4 savingTips, 4 cheapSwap
 
     return `Ingrediente=${this.text(req.mainIngredient) || "(libre)"}
 Plato=${this.text(req.desiredDish) || "(libre)"}
+Detalles culinarios del usuario=${this.text(req.recipeDetails) || "(ninguno)"}
 Raciones=${this.servings(req.servings)}
 Utensilios disponibles y preferidos=${this.joinValues(req.availableTools) || "(ninguno marcado como preferido)"}
 Utensilios que NO tiene el usuario y NO debes usar=${this.joinValues(req.unavailableTools) || "(ninguno)"}
@@ -612,7 +615,7 @@ ${fridgeLine}
 
 Regla de utensilios: no incluyas en tools ni en pasos ningun utensilio marcado como no disponible. Si una tecnica requiere uno de esos utensilios, adapta la receta o da una alternativa con utensilios disponibles/preferidos. Los utensilios de evitar solo pueden aparecer cuando no haya alternativa simple.
 
-Thermomix: si el usuario marca Thermomix, robot de cocina o procesador de alimentos, trata ese equipo como Thermomix. En pasos que la usen, incluye modo o funcion recomendada, velocidad, temperatura cuando aplique, tiempo, sentido inverso si conviene, mariposa si conviene, una advertencia breve de seguridad y una equivalencia domestica si no se usa Thermomix. Usa rangos culinarios razonables; si no hay un parametro seguro, indicalo como orientativo.
+Thermomix: si el usuario marca Thermomix, robot de cocina o procesador de alimentos, trata ese equipo como Thermomix. SOLO en los pasos donde se use realmente la Thermomix, escribe de forma explicita modo o funcion recomendada, velocidad, temperatura cuando aplique, tiempo, sentido inverso si conviene y mariposa si conviene. En los pasos donde no se use la Thermomix, no menciones Thermomix ni incluyas modo, velocidad o temperatura de Thermomix. Usa rangos culinarios razonables; si no hay un parametro seguro, indicalo como orientativo dentro de ese mismo paso.
 
 Maquina espresso: si el plato es cafe o bebida barista y el usuario tiene maquina espresso, da indicaciones domesticas concretas: dosis de cafe, molienda, ratio, tiempo de extraccion, peso en taza, temperatura aproximada si aplica, presion si aplica, textura de leche si aplica y ajustes de sabor para mas acidez, amargor, cuerpo o dulzor. Cubre espresso, ristretto, lungo, americano, latte, cappuccino, flat white, macchiato y moka cuando encaje.
 
@@ -1049,6 +1052,7 @@ class CacheKeyBuilder {
       mode: body.mode === "fridge" ? "fridge" : "classic",
       mainIngredient: this.norm(body.mainIngredient),
       desiredDish: this.norm(body.desiredDish),
+      recipeDetails: this.norm(body.recipeDetails),
       servings: Number(body.servings ?? 2) || 2,
       availableTools: this.arr(body.availableTools),
       unavailableTools: this.arr(body.unavailableTools),
@@ -1141,6 +1145,7 @@ class GenerateRecipeHandler {
   private readonly provider = new GeminiRecipeProvider(this.promptBuilder);
   private readonly aiGatewayProvider = new AiGatewayRecipeProvider(this.promptBuilder);
   private readonly cache = new RecipeCache();
+  private readonly detailsValidator = new CulinaryDetailsValidator();
 
   async handle(req: any, res: any): Promise<void> {
     if (req.method !== "POST") {
@@ -1247,6 +1252,7 @@ class GenerateRecipeHandler {
     return {
       mainIngredient: sanitizeText(body.mainIngredient, 140),
       desiredDish: sanitizeText(body.desiredDish, 160),
+      recipeDetails: this.detailsValidator.validate(body.recipeDetails),
       servings: sanitizePositiveInteger(body.servings, 2, 1, 20),
       availableTools: sanitizeTextArray(body.availableTools, 20, 80),
       unavailableTools: sanitizeTextArray(body.unavailableTools, 20, 80),
@@ -1273,6 +1279,7 @@ class GenerateRecipeHandler {
     if (message.includes("proveedor de ia")) return 502;
     if (message.includes("premium")) return 403;
     if (message.includes("indica al menos")) return 400;
+    if (message.includes("detalles")) return 400;
     return 500;
   }
 

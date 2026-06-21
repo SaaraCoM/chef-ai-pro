@@ -394,7 +394,8 @@ class GeminiRecipeAIService {
     return text.includes("provider status 429")
       || text.includes("gemini")
       || text.includes("proveedor de ia")
-      || text.includes("demasiadas solicitudes a gemini");
+      || text.includes("demasiadas solicitudes a gemini")
+      || text.includes("demasiadas peticiones. espera");
   }
 
   private statusFromErrorDetails(error: unknown): number | null {

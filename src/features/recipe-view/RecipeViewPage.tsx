@@ -49,6 +49,7 @@ export default function RecipeViewPage() {
   const [genImg, setGenImg] = useState(false);
   const [genFull, setGenFull] = useState(false);
   const [imageLoadFailed, setImageLoadFailed] = useState(false);
+  const [genFullAttempted, setGenFullAttempted] = useState<string | null>(null);
   const hasBeginnerGuide = Boolean(
     recipe?.beginnerGuide
     && (
@@ -97,9 +98,10 @@ export default function RecipeViewPage() {
   // If recipe was persisted without full content (e.g. saved from Batch Cooking),
   // lazily generate the full recipe (steps, key points, etc.) and persist it.
   useEffect(() => {
-    if (!recipe || !user || genFull) return;
+    if (!recipe || !user || genFull || genFullAttempted === recipe.id) return;
     if (recipe.steps.length > 0) return;
     setGenFull(true);
+    setGenFullAttempted(recipe.id || "new");
     const dish = recipe.title;
     const mainIngredient = recipe.ingredients[0]?.name ?? "";
     geminiRecipeAIService

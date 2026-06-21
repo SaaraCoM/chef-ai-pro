@@ -1287,6 +1287,7 @@ class GenerateRecipeHandler {
     if (message.includes("unauthorized")) return 401;
     if (message.includes("limite diario")) return 429;
     if (message.includes("demasiadas solicitudes")) return 429;
+    if (message.includes("rate limit exceeded")) return 429;
     if (message.includes("saturado temporalmente")) return 503;
     if (message.includes("tardando demasiado")) return 503;
     if (message.includes("no se pudo contactar con gemini")) return 503;
@@ -1296,6 +1297,7 @@ class GenerateRecipeHandler {
     if (message.includes("premium")) return 403;
     if (message.includes("indica al menos")) return 400;
     if (message.includes("detalles")) return 400;
+    if (error instanceof Error && (error as any).status) return (error as any).status;
     return 500;
   }
 

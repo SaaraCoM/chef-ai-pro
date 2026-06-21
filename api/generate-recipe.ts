@@ -1,6 +1,7 @@
 import { guardCors } from "../server/cors.js";
-import { createGateway, gateway, generateText } from "ai";
+import { createGateway, gateway, generateText, Output } from "ai";
 import { createClient } from "@supabase/supabase-js";
+import { z } from "zod";
 import { AiGatewayEnvironment } from "../server/aiGatewayEnv.js";
 import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "../server/supabaseEnv.js";
 import { assertUserRateLimit, statusForRateLimit } from "../server/rateLimit.js";
@@ -10,6 +11,58 @@ import { CulinaryDetailsValidator } from "../server/culinaryPromptGuard.js";
 
 type RecipeMode = "classic" | "fridge";
 type JsonRecord = Record<string, unknown>;
+
+const aiGatewayRecipeOutputSchema = z.object({
+  id: z.string().optional(),
+  title: z.string().optional(),
+  summary: z.object({
+    whatItIs: z.string().optional(),
+    difficulty: z.string().optional(),
+    estimatedTimeMinutes: z.number().optional(),
+  }).passthrough().optional(),
+  assumptions: z.array(z.string()).optional(),
+  kcal: z.number().optional(),
+  servings: z.number().optional(),
+  baseServings: z.number().optional(),
+  ingredients: z.array(z.object({
+    name: z.string().optional(),
+    quantity: z.number().optional(),
+    unit: z.string().optional(),
+    substitutions: z.array(z.string()).optional(),
+    budgetSubstitutions: z.array(z.string()).optional(),
+    baseQuantity: z.number().optional(),
+  }).passthrough()).optional(),
+  tools: z.array(z.object({
+    name: z.string().optional(),
+    alternative: z.string().optional(),
+  }).passthrough()).optional(),
+  steps: z.array(z.object({
+    title: z.string().optional(),
+    instruction: z.string().optional(),
+    text: z.string().optional(),
+    timeMinutes: z.number().optional(),
+    visualCue: z.string().optional(),
+    timerSeconds: z.number().optional(),
+    stepIngredients: z.array(z.string()).optional(),
+    beginnerTip: z.string().optional(),
+    commonMistake: z.string().optional(),
+    visualReference: z.string().optional(),
+  }).passthrough()).optional(),
+  keyPoints: z.object({
+    criticalTechniques: z.array(z.string()).optional(),
+    commonMistakes: z.array(z.string()).optional(),
+    howToKnowItIsDone: z.array(z.string()).optional(),
+  }).passthrough().optional(),
+  nutritionAnalysis: z.record(z.string(), z.unknown()).optional(),
+  budget: z.record(z.string(), z.unknown()).optional(),
+  studentShopping: z.record(z.string(), z.unknown()).optional(),
+  beginnerGuide: z.record(z.string(), z.unknown()).optional(),
+  variations: z.array(z.string()).optional(),
+  imageUrl: z.string().optional(),
+  recipe: z.unknown().optional(),
+  data: z.unknown().optional(),
+  result: z.unknown().optional(),
+}).passthrough();
 
 interface RecipeRequestBody {
   mainIngredient?: string;
@@ -967,19 +1020,22 @@ class AiGatewayRecipeProvider {
       this.gatewayEnv.assertConfigured();
       this.gatewayEnv.warnIfLocalGatewayEnvIsMissing();
       const model = this.getModel();
-      const { text } = await generateText({
+      const { output, text } = await generateText({
         model: this.getLanguageModel(model),
         system: this.promptBuilder.getSystemPrompt(),
         prompt: `${this.promptBuilder.buildUserPrompt(req)}
 
 FALLBACK AI GATEWAY: genera el mismo JSON exacto, completo y parseable. No uses Markdown, no expliques nada y no añadas campos fuera del esquema.`,
+        output: Output.object({
+          schema: aiGatewayRecipeOutputSchema,
+        }),
         temperature: 0.2,
         maxOutputTokens: 4096,
         maxRetries: 0,
         timeout: 40000,
       });
 
-      return this.canonicalizer.normalize(this.parseRecipeJson(text), req);
+      return this.canonicalizer.normalize(output ?? this.parseRecipeJson(text), req);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       if (message.toLowerCase().includes("delay was aborted")) {

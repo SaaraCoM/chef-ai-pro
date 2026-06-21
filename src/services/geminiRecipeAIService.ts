@@ -256,55 +256,6 @@ class GeminiRecipeAIService {
     return rest;
   }
 
-  private async generateWithEdgeFunction(req: RecipeRequest, accessToken: string): Promise<Recipe> {
-    const response = await fetchWithTimeout(
-      `${env.supabaseUrl.replace(/\/$/, "")}/functions/v1/generate-recipe`,
-      {
-        method: "POST",
-        headers: {
-          "Authorization": `Bearer ${accessToken}`,
-          "apikey": env.supabaseAnonKey,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(this.edgeRequestPayload(req)),
-      },
-      GENERATION_TIMEOUT_MS,
-    );
-
-    const rawBody = await response.text().catch(() => "");
-    const data = this.parseJsonBody(rawBody);
-    if (!response.ok) {
-      throw this.toGenerationError(
-        new Error(rawBody || `Edge Function returned status ${response.status}`),
-        data ?? rawBody,
-        response.status,
-      );
-    }
-    if (data?.error) {
-      throw new AppError(this.friendlyGenerationMessage(data.error, data), "ai/backend", data);
-    }
-    if (!data?.recipe) {
-      throw new AppError("Respuesta vacia de la IA", "ai/empty");
-    }
-
-    return normalizeRecipe(data.recipe as Recipe, req);
-  }
-
-  private edgeRequestPayload(req: RecipeRequest): RecipeRequest {
-    return {
-      mainIngredient: typeof req.mainIngredient === "string" ? req.mainIngredient : "",
-      desiredDish: typeof req.desiredDish === "string" ? req.desiredDish : "",
-      recipeDetails: typeof req.recipeDetails === "string" ? req.recipeDetails : "",
-      servings: Number.isFinite(Number(req.servings)) ? Math.min(20, Math.max(1, Math.round(Number(req.servings)))) : 2,
-      availableTools: Array.isArray(req.availableTools) ? req.availableTools : [],
-      unavailableTools: Array.isArray(req.unavailableTools) ? req.unavailableTools : [],
-      avoidedTools: Array.isArray(req.avoidedTools) ? req.avoidedTools : [],
-      dietaryRestrictions: Array.isArray(req.dietaryRestrictions) ? req.dietaryRestrictions : [],
-      availableIngredients: Array.isArray(req.availableIngredients) ? req.availableIngredients : [],
-      mode: req.mode === "fridge" ? "fridge" : "classic",
-    };
-  }
-
   private async generateWithVercelApi(req: RecipeRequest, accessToken: string): Promise<Recipe> {
     const response = await fetchWithTimeout(
       "/api/generate-recipe",
@@ -379,53 +330,6 @@ class GeminiRecipeAIService {
     }
   }
 
-  private shouldUseVercelFallback(error: unknown): boolean {
-    const code = error instanceof AppError ? error.code ?? "" : "";
-    const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
-    const status = this.statusFromErrorDetails(error);
-    if (this.isDailyQuotaError(error)) {
-      return false;
-    }
-
-    return this.isProviderRateLimit(error)
-      || code === "ai/edge-unreachable"
-      || code === "ai/edge-server"
-      || code === "ai/provider-unavailable"
-      || code === "ai/model-json"
-      || (status === 429 && !this.isDailyQuotaError(error))
-      || message.includes("failed to send a request to the edge function")
-      || message.includes("function not found");
-  }
-
-  private isVercelCorsFailure(error: unknown): boolean {
-    const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
-    return message.includes("origen no permitido") || message.includes("origin not allowed");
-  }
-
-  private isProviderRateLimit(error: unknown): boolean {
-    const status = this.statusFromErrorDetails(error);
-    const text = `${error instanceof Error ? error.message : String(error)} ${this.safeDetails(error instanceof AppError ? error.cause : undefined)}`.toLowerCase();
-    if (this.isDailyQuotaText(text)) return false;
-
-    return (status === 429 && (
-      text.includes("gemini")
-      || text.includes("provider")
-      || text.includes("proveedor")
-      || text.includes("demasiadas solicitudes")
-    ))
-      || text.includes("provider status 429")
-      || text.includes("demasiadas solicitudes a gemini")
-      || text.includes("too many requests to gemini")
-      || text.includes("quota")
-      || (text.includes("gemini") && text.includes("429"))
-      || (text.includes("gemini") && text.includes("demasiadas solicitudes"));
-  }
-
-  private isDailyQuotaError(error: unknown): boolean {
-    const text = `${error instanceof Error ? error.message : String(error)} ${this.safeDetails(error instanceof AppError ? error.cause : undefined)}`.toLowerCase();
-    return this.isDailyQuotaText(text);
-  }
-
   private isDailyQuotaText(text: string): boolean {
     return text.includes("limite diario gratuito")
       || text.includes("límite diario gratuito")
@@ -434,106 +338,9 @@ class GeminiRecipeAIService {
       || text.includes("recipes_generated_today");
   }
 
-  private statusFromErrorDetails(error: unknown): number | null {
-    if (!(error instanceof AppError)) return null;
-    const cause = error.cause;
-    if (!cause || typeof cause !== "object" || Array.isArray(cause)) return null;
-    const status = (cause as { status?: unknown }).status;
-    return typeof status === "number" && Number.isFinite(status) ? status : null;
-  }
-
-  private toGenerationError(error: unknown, body?: unknown, status?: number): AppError {
-    const message = error instanceof Error ? error.message : String(error);
-    const normalized = message.toLowerCase();
-    const bodyMessage = this.errorMessageFromBody(body);
-
-    if (this.isProviderOrModelFailure(bodyMessage || message, body, status)) {
-      return new AppError(
-        this.friendlyGenerationMessage(bodyMessage || message, body),
-        status === 422 ? "ai/model-json" : "ai/provider-unavailable",
-        { error, body, status },
-      );
-    }
-
-    if (this.isEdgeBodyFailure(bodyMessage, status)) {
-      return new AppError(
-        "La Edge Function no pudo leer el cuerpo de la peticion. Se intentara generar desde la API de Vercel.",
-        "ai/edge-server",
-        { error, body, status },
-      );
-    }
-
-    if (normalized.includes("relay error invoking") || normalized.includes("functionsrelayerror")) {
-      return new AppError(
-        "Supabase no pudo ejecutar la Edge Function. Se intentara generar desde la API de Vercel.",
-        "ai/edge-unreachable",
-        { error, body, status },
-      );
-    }
-
-    if (normalized.includes("failed to send a request to the edge function")) {
-      return new AppError(
-        "No se pudo contactar con la Edge Function generate-recipe. Revisa que exista y este desplegada en Supabase.",
-        "ai/edge-unreachable",
-        error,
-      );
-    }
-
-    if (normalized.includes("edge function returned a non-2xx status code")) {
-      if (status && status >= 500) {
-        return new AppError(
-          "La Edge Function generate-recipe fallo por un problema interno. Se intentara generar desde la API de Vercel.",
-          "ai/edge-server",
-          { error, body, status },
-        );
-      }
-      return new AppError(
-        this.friendlyGenerationMessage(bodyMessage || "La Edge Function generate-recipe devolvio error.", body),
-        "ai/backend",
-        { error, body, status },
-      );
-    }
-
-    if (normalized.includes("edge function returned status")) {
-      if (status && status >= 500) {
-        return new AppError(
-          "La Edge Function generate-recipe fallo por un problema interno. Se intentara generar desde la API de Vercel.",
-          "ai/edge-server",
-          { error, body, status },
-        );
-      }
-      return new AppError(
-        this.friendlyGenerationMessage(bodyMessage || "La Edge Function generate-recipe devolvio error.", body),
-        "ai/backend",
-        { error, body, status },
-      );
-    }
-
-    return new AppError(message || "Error al generar la receta", "ai/request", error);
-  }
-
   private isEdgeBodyFailure(message: string, status?: number): boolean {
     const text = message.toLowerCase();
     return status === 400 && (text.includes("body inval") || text.includes("body invá") || text.includes("body vac"));
-  }
-
-  private errorMessageFromBody(body: unknown): string {
-    if (!body || typeof body !== "object" || Array.isArray(body)) return "";
-    const error = (body as { error?: unknown }).error;
-    return typeof error === "string" ? error : "";
-  }
-
-  private isProviderOrModelFailure(message: string, details?: unknown, status?: number): boolean {
-    const text = `${message} ${this.safeDetails(details)}`.toLowerCase();
-    if (status === 422) return true;
-    if (status === 429 && !text.includes("limite diario")) return true;
-    return text.includes("gemini")
-      || text.includes("provider status")
-      || text.includes("proveedor de ia")
-      || text.includes("saturado")
-      || text.includes("demasiadas solicitudes")
-      || text.includes("json invalido")
-      || text.includes("json incompleto");
   }
 
   private friendlyGenerationMessage(message: unknown, details?: unknown): string {

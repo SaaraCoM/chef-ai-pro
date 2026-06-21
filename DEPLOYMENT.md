@@ -1,35 +1,59 @@
-# Despliegue en Vercel con Supabase y Gemini
+# Despliegue en Vercel con Supabase y Vercel AI Gateway
 
 ## Analisis
 
-La web es una SPA Vite/React. La base de datos, auth y llamadas a Gemini no deben vivir en Vercel: ya estan separadas en Supabase mediante migraciones y Edge Functions.
+La web es una SPA Vite/React desplegada en Vercel. El frontend llama al backend serverless de Vercel en `/api`.
 
-Vercel solo sirve el frontend compilado. Supabase mantiene:
+Supabase mantiene:
 
 - Auth de usuarios.
 - Base de datos Postgres con RLS.
-- Edge Functions `generate-recipe`, `generate-batch-cooking`, `generate-recipe-image`, `apply-coupon` y `stripe-webhook`.
-- Secretos privados como `GEMINI_API_KEY`.
+- RPC de limites de uso.
+- Cache de recetas.
+- Datos de perfiles y suscripciones.
 
-## Diseno POO
+Vercel mantiene:
 
-La app mantiene una separacion por responsabilidades:
+- Frontend compilado en `dist`.
+- Endpoints `/api/*`.
+- Generacion de recetas mediante Vercel AI Gateway como proveedor principal.
+- Gemini como fallback backend cuando AI Gateway falla y queda tiempo seguro.
+- Stripe Checkout y webhooks.
 
-- `src/integrations/supabase/client.ts`: cliente unico de Supabase.
-- `src/core/env.ts`: configuracion centralizada de entorno.
-- `src/services/*`: acceso a casos externos como IA, recetas, perfil, pagos y uso.
-- `src/features/*`: pantallas y flujos de usuario.
-- `supabase/functions/*`: backend seguro para Gemini y tareas privilegiadas.
+Las Edge Functions de Supabase pueden seguir existiendo para compatibilidad o migraciones pendientes, pero el flujo principal de generacion de recetas desde la app usa `/api/generate-recipe`.
 
-No se ha movido logica de Gemini al cliente porque exponer `GEMINI_API_KEY` en Vercel haria publica la clave.
+## Diseno
+
+La separacion de responsabilidades actual queda asi:
+
+- `src/integrations/supabase/client.ts`: cliente publico de Supabase para Auth y datos permitidos por RLS.
+- `src/core/env.ts`: configuracion de entorno del frontend.
+- `src/services/geminiRecipeAIService.ts`: cliente frontend del endpoint `/api/generate-recipe`.
+- `api/generate-recipe.ts`: backend principal de generacion, cache, limites, validacion y fallback IA.
+- `server/*`: helpers compartidos de backend para CORS, Supabase, rate limit, entitlements y sanitizacion.
+- `supabase/migrations/*`: esquema, RLS, triggers y RPC.
+
+Las claves privadas nunca deben exponerse como variables `VITE_*`.
 
 ## Estructura del proyecto
 
 ```text
 chef-ai-pro/
+├── api/
+│   ├── generate-recipe.ts
+│   ├── import-recipe.ts
+│   ├── generate-batch-cooking.ts
+│   ├── generate-recipe-image.ts
+│   └── stripe-webhook.ts
+├── server/
+│   ├── aiGatewayEnv.ts
+│   ├── cors.ts
+│   ├── supabaseEnv.ts
+│   ├── rateLimit.ts
+│   └── inputSanitizer.ts
 ├── src/
-│   ├── core/env.ts
-│   ├── integrations/supabase/client.ts
+│   ├── core/
+│   ├── integrations/
 │   ├── services/
 │   └── features/
 ├── supabase/
@@ -43,18 +67,8 @@ chef-ai-pro/
 
 1. Crea o usa un proyecto Supabase.
 2. Aplica las migraciones de `supabase/migrations`.
-3. Despliega las funciones de `supabase/functions`.
-4. Define estos secretos en Supabase Edge Functions:
-
-```bash
-GEMINI_API_KEY=tu_clave_de_gemini
-SUPABASE_SERVICE_ROLE_KEY=tu_service_role_key
-STRIPE_SECRET_KEY=opcional_si_usas_stripe
-STRIPE_WEBHOOK_SECRET=opcional_si_usas_stripe
-COUPON_CODES=opcional
-```
-
-5. En Auth, anade la URL final de Vercel a las URLs permitidas y a los redirects. Incluye:
+3. Revisa que las tablas expuestas tengan RLS.
+4. En Auth, anade la URL final de Vercel a las URLs permitidas y redirects:
 
 ```text
 https://tu-dominio.vercel.app
@@ -72,26 +86,96 @@ Output Directory: dist
 Install Command: npm install
 ```
 
-Variables de entorno de Vercel:
+Variables publicas del frontend:
 
 ```bash
-VITE_SUPABASE_URL=https://tu-proyecto.supabase.co
-VITE_SUPABASE_PUBLISHABLE_KEY=tu_anon_publishable_key
-VITE_SUPABASE_PROJECT_ID=tu_project_ref
+VITE_SUPABASE_URL=
+VITE_SUPABASE_PUBLISHABLE_KEY=
+VITE_SUPABASE_PROJECT_ID=
 ```
 
-No pongas `GEMINI_API_KEY` en Vercel como variable `VITE_*`. Debe estar solo en Supabase.
+Variables privadas de backend en Vercel:
 
-## Codigo
+```bash
+SUPABASE_URL=
+SUPABASE_ANON_KEY=
+SUPABASE_PUBLISHABLE_KEY=
+SUPABASE_SERVICE_ROLE_KEY=
 
-Ya se incluye `vercel.json` para que las rutas internas de React funcionen al recargar paginas como `/generate`, `/saved` o `/reset-password`.
+# Vercel AI Gateway
+VERCEL_AI_API=
+AI_GATEWAY_MODEL=
+AI_GATEWAY_TEXT_MODEL=
 
-## Explicacion
+# Fallback Gemini
+GEMINI_API_KEY=
+GEMINI_RECIPE_MODEL=gemini-2.5-flash
 
-El flujo final queda asi:
+# Stripe
+STRIPE_SECRET_KEY=
+STRIPE_WEBHOOK_SECRET=
+STRIPE_MONTHLY_PRICE_ID=
+STRIPE_YEARLY_PRICE_ID=
 
-1. El usuario entra en Vercel.
-2. React usa `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY`.
-3. Auth y datos se leen/escriben en Supabase.
-4. Cuando se genera una receta, el cliente llama a una Edge Function de Supabase.
-5. La Edge Function usa `GEMINI_API_KEY` desde secretos privados y devuelve la respuesta al cliente.
+APP_URL=
+CORS_ALLOWED_ORIGINS=
+```
+
+`SUPABASE_SERVICE_ROLE_KEY`, `VERCEL_AI_API`, `GEMINI_API_KEY` y secretos de Stripe deben existir solo en backend. Nunca deben tener prefijo `VITE_*`.
+
+## OIDC local de Vercel AI Gateway
+
+Para desarrollo local con Vercel AI Gateway:
+
+```bash
+vercel link
+vercel env pull
+```
+
+En PowerShell, si `vercel` esta bloqueado por politica de ejecucion, usa:
+
+```bash
+vercel.cmd link
+vercel.cmd env pull
+```
+
+## Flujo de generacion
+
+1. El usuario genera una receta desde React.
+2. El frontend llama a `/api/generate-recipe` con el token de Supabase.
+3. Vercel valida Auth con Supabase.
+4. Vercel comprueba rate limit, premium y cache.
+5. Vercel intenta generar con AI Gateway.
+6. Si AI Gateway falla y queda presupuesto de tiempo, Vercel intenta Gemini.
+7. La respuesta se normaliza, valida, cachea y devuelve con contrato estable:
+
+```json
+{
+  "ok": true,
+  "data": { "recipe": {} },
+  "meta": {
+    "requestId": "string",
+    "provider": "vercel-ai-gateway",
+    "model": "string",
+    "cached": false,
+    "fallbackUsed": false,
+    "latencyMs": 0,
+    "schemaVersion": "recipe.v1"
+  }
+}
+```
+
+## Verificacion
+
+Antes de desplegar:
+
+```bash
+npm test
+npm run build
+```
+
+Para revisar el backend de generacion:
+
+```bash
+npx tsc --noEmit --target ES2022 --lib ES2023,DOM --module ESNext --moduleResolution bundler --skipLibCheck --strict false api/generate-recipe.ts server/aiGatewayEnv.ts server/cors.ts server/supabaseEnv.ts server/rateLimit.ts server/inputSanitizer.ts server/entitlements.ts server/culinaryPromptGuard.ts
+```

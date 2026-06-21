@@ -11,6 +11,89 @@ import { CulinaryDetailsValidator } from "../server/culinaryPromptGuard.js";
 
 type RecipeMode = "classic" | "fridge";
 type JsonRecord = Record<string, unknown>;
+type RecipeProviderName = "vercel-ai-gateway" | "gemini";
+
+interface RecipeProviderResult {
+  recipe: unknown;
+  provider: RecipeProviderName;
+  model: string;
+}
+
+interface RecipeGenerationResult extends RecipeProviderResult {
+  fallbackUsed: boolean;
+}
+
+class RecipeGenerationTimeoutConfig {
+  totalBudgetMs(): number {
+    return this.readMilliseconds("RECIPE_GENERATION_TOTAL_BUDGET_MS", 50000, 30000, 55000);
+  }
+
+  aiGatewayStructuredMs(): number {
+    return this.readMilliseconds("AI_GATEWAY_STRUCTURED_TIMEOUT_MS", 22000, 8000, 30000);
+  }
+
+  aiGatewayJsonMs(): number {
+    return this.readMilliseconds("AI_GATEWAY_JSON_TIMEOUT_MS", 12000, 5000, 18000);
+  }
+
+  geminiMs(): number {
+    return this.readMilliseconds("GEMINI_RECIPE_TIMEOUT_MS", 10000, 4000, 14000);
+  }
+
+  private readMilliseconds(name: string, fallback: number, min: number, max: number): number {
+    const parsed = Number(process.env[name]);
+    if (!Number.isFinite(parsed)) return fallback;
+    return Math.max(min, Math.min(max, Math.round(parsed)));
+  }
+}
+
+class RecipeGenerationBudget {
+  private readonly startedAt = Date.now();
+  private readonly reserveMs = 3500;
+
+  constructor(private readonly totalMs: number) {}
+
+  elapsedMs(): number {
+    return Date.now() - this.startedAt;
+  }
+
+  remainingMs(): number {
+    return Math.max(0, this.totalMs - this.elapsedMs());
+  }
+
+  canStart(minimumMs: number): boolean {
+    return this.remainingMs() - this.reserveMs >= minimumMs;
+  }
+
+  timeoutMs(label: string, desiredMs: number, minimumMs: number): number {
+    const availableMs = this.remainingMs() - this.reserveMs;
+    if (availableMs < minimumMs) {
+      throw new Error(`La IA esta tardando demasiado. No queda tiempo seguro para ${label} sin superar el limite de Vercel.`);
+    }
+    return Math.max(minimumMs, Math.min(desiredMs, availableMs));
+  }
+}
+
+class RecipeGenerationLogger {
+  constructor(private readonly requestId: string) {}
+
+  info(event: string, fields: JsonRecord = {}): void {
+    console.info("generate-recipe", {
+      event,
+      requestId: this.requestId,
+      ...fields,
+    });
+  }
+
+  error(event: string, error: unknown, fields: JsonRecord = {}): void {
+    console.error("generate-recipe", {
+      event,
+      requestId: this.requestId,
+      error: error instanceof Error ? error.message : String(error),
+      ...fields,
+    });
+  }
+}
 
 const aiGatewayRecipeOutputSchema = z.object({
   id: z.string().optional(),
@@ -843,16 +926,17 @@ class SupabaseRecipeGuard {
 
 class GeminiRecipeProvider {
   private readonly canonicalizer = new RecipeJsonCanonicalizer();
+  private readonly timeoutConfig = new RecipeGenerationTimeoutConfig();
   private readonly maxAttempts = 1;
   private readonly retryDelaysMs = [0];
 
   constructor(private readonly promptBuilder: RecipePromptBuilder) {}
 
-  async generate(req: RecipeRequestBody): Promise<unknown> {
+  async generate(req: RecipeRequestBody, budget: RecipeGenerationBudget): Promise<RecipeProviderResult> {
     const apiKey = this.getApiKey();
     if (!apiKey) throw new Error("Falta GEMINI_API_KEY en Vercel.");
 
-    return this.generateWithModel(req, apiKey, process.env.GEMINI_RECIPE_MODEL || "gemini-2.5-flash");
+    return this.generateWithModel(req, apiKey, process.env.GEMINI_RECIPE_MODEL || "gemini-2.5-flash", budget);
   }
 
   private getApiKey(): string {
@@ -862,13 +946,14 @@ class GeminiRecipeProvider {
       || "";
   }
 
-  private async generateWithModel(req: RecipeRequestBody, apiKey: string, model: string): Promise<unknown> {
+  private async generateWithModel(req: RecipeRequestBody, apiKey: string, model: string, budget: RecipeGenerationBudget): Promise<RecipeProviderResult> {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
     for (let attempt = 1; attempt <= this.maxAttempts; attempt += 1) {
       let response: Response;
       try {
-        response = await this.requestProvider(url, this.buildPayload(req, attempt > 1));
+        const timeoutMs = budget.timeoutMs("intentar Gemini", this.timeoutConfig.geminiMs(), 4000);
+        response = await this.requestProvider(url, this.buildPayload(req, attempt > 1), timeoutMs);
       } catch (error) {
         if (this.isTimeoutError(error) || attempt === this.maxAttempts) throw error;
         console.error("Gemini provider request failed", {
@@ -885,7 +970,11 @@ class GeminiRecipeProvider {
         const data = await response.json();
         const content = this.extractContent(data);
         try {
-          return this.canonicalizer.normalize(this.parseRecipeJson(content), req);
+          return {
+            recipe: this.canonicalizer.normalize(this.parseRecipeJson(content), req),
+            provider: "gemini",
+            model,
+          };
         } catch (error) {
           if (!this.isModelJsonError(error) || attempt === this.maxAttempts) throw error;
           console.error("Bad JSON from Gemini, retrying with stricter prompt", {
@@ -935,9 +1024,9 @@ class GeminiRecipeProvider {
     };
   }
 
-  private async requestProvider(url: string, payload: unknown): Promise<Response> {
+  private async requestProvider(url: string, payload: unknown, timeoutMs: number): Promise<Response> {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 12000);
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
       return await fetch(url, {
@@ -1062,15 +1151,17 @@ class GeminiRecipeProvider {
 class AiGatewayRecipeProvider {
   private readonly canonicalizer = new RecipeJsonCanonicalizer();
   private readonly gatewayEnv = new AiGatewayEnvironment();
+  private readonly timeoutConfig = new RecipeGenerationTimeoutConfig();
 
   constructor(private readonly promptBuilder: RecipePromptBuilder) {}
 
-  async generate(req: RecipeRequestBody): Promise<unknown> {
+  async generate(req: RecipeRequestBody, budget: RecipeGenerationBudget): Promise<RecipeProviderResult> {
     try {
       this.gatewayEnv.ensureAliases();
       this.gatewayEnv.assertConfigured();
       this.gatewayEnv.warnIfLocalGatewayEnvIsMissing();
       const model = this.getModel();
+      const timeoutMs = budget.timeoutMs("generar con AI Gateway", this.timeoutConfig.aiGatewayStructuredMs(), 8000);
       const { output, text } = await generateText({
         model: this.getLanguageModel(model),
         system: this.promptBuilder.getSystemPrompt(),
@@ -1083,17 +1174,26 @@ FALLBACK AI GATEWAY: genera el mismo JSON exacto, completo y parseable. No uses 
         temperature: 0.2,
         maxOutputTokens: 4096,
         maxRetries: 0,
-        timeout: 40000,
+        timeout: timeoutMs,
       });
 
-      return this.canonicalizer.normalize(output ?? this.parseRecipeJson(text), req);
+      return {
+        recipe: this.canonicalizer.normalize(output ?? this.parseRecipeJson(text), req),
+        provider: "vercel-ai-gateway",
+        model,
+      };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       if (this.shouldRetryAsJsonText(error)) {
         console.error("AI Gateway structured output failed; retrying as JSON text", {
           error: error instanceof Error ? error.message : error,
         });
-        return this.canonicalizer.normalize(await this.generateJsonText(this.getModel(), req), req);
+        const model = this.getModel();
+        return {
+          recipe: this.canonicalizer.normalize(await this.generateJsonText(model, req, budget), req),
+          provider: "vercel-ai-gateway",
+          model,
+        };
       }
       if (message.toLowerCase().includes("delay was aborted")) {
         throw new Error("AI Gateway ha tardado demasiado. La peticion se ha cancelado antes del limite de Vercel.");
@@ -1102,7 +1202,8 @@ FALLBACK AI GATEWAY: genera el mismo JSON exacto, completo y parseable. No uses 
     }
   }
 
-  private async generateJsonText(model: string, req: RecipeRequestBody): Promise<unknown> {
+  private async generateJsonText(model: string, req: RecipeRequestBody, budget: RecipeGenerationBudget): Promise<unknown> {
+    const timeoutMs = budget.timeoutMs("reparar la respuesta de AI Gateway", this.timeoutConfig.aiGatewayJsonMs(), 5000);
     const { text } = await generateText({
       model: this.getLanguageModel(model),
       system: this.promptBuilder.getSystemPrompt(),
@@ -1112,7 +1213,7 @@ RESPUESTA OBLIGATORIA: devuelve solo un objeto JSON valido de receta. No uses Ma
       temperature: 0.15,
       maxOutputTokens: 4096,
       maxRetries: 0,
-      timeout: 28000,
+      timeout: timeoutMs,
     });
 
     return this.parseRecipeJson(text);
@@ -1298,9 +1399,13 @@ class GenerateRecipeHandler {
   private readonly provider = new AiGatewayRecipeProvider(this.promptBuilder);
   private readonly cache = new RecipeCache();
   private readonly detailsValidator = new CulinaryDetailsValidator();
+  private readonly timeoutConfig = new RecipeGenerationTimeoutConfig();
 
   async handle(req: any, res: any): Promise<void> {
     const requestId = this.requestId(req);
+    const logger = new RecipeGenerationLogger(requestId);
+    const budget = new RecipeGenerationBudget(this.timeoutConfig.totalBudgetMs());
+    logger.info("request_started", { method: req.method });
     if (req.method !== "POST") {
       this.sendError(res, 405, new Error("Metodo no permitido"), requestId);
       return;
@@ -1314,33 +1419,47 @@ class GenerateRecipeHandler {
       const mode = body.mode === "fridge" ? "fridge" : "classic";
       const user = await this.guard.getUser(this.guard.getAuthHeader(req));
       await assertUserRateLimit(user.id, "api:generate-recipe");
+      logger.info("request_authorized", { userId: user.id, mode });
       const [access, cached] = await Promise.all([
         this.guard.assertCanGenerate(user.id, mode),
         this.cache.get(user.id, body),
       ]);
       if (cached.recipe) {
+        logger.info("cache_hit", { userId: user.id, latencyMs: budget.elapsedMs() });
         this.sendSuccess(res, cached.recipe, {
           requestId,
           cached: true,
           provider: "cache",
           model: "cache",
+          fallbackUsed: false,
+          latencyMs: budget.elapsedMs(),
         });
         return;
       }
 
-      const recipe = await this.generateWithProviderFallback(body);
-      const postGenerationTasks: Promise<void>[] = [this.cache.set(user.id, cached.key, recipe)];
+      const generation = await this.generateWithProviderFallback(body, budget, logger);
+      const postGenerationTasks: Promise<void>[] = [this.cache.set(user.id, cached.key, generation.recipe)];
       if (!access.isPremium) postGenerationTasks.push(this.guard.incrementUsage(user.id, access.today, mode));
       await Promise.all(postGenerationTasks);
+      logger.info("request_completed", {
+        userId: user.id,
+        provider: generation.provider,
+        model: generation.model,
+        fallbackUsed: generation.fallbackUsed,
+        latencyMs: budget.elapsedMs(),
+      });
 
-      this.sendSuccess(res, recipe, {
+      this.sendSuccess(res, generation.recipe, {
         requestId,
         cached: false,
-        provider: "ai",
-        model: process.env.AI_GATEWAY_TEXT_MODEL || process.env.AI_GATEWAY_MODEL || "xai/grok-4.3",
+        provider: generation.provider,
+        model: generation.model,
+        fallbackUsed: generation.fallbackUsed,
+        latencyMs: budget.elapsedMs(),
       });
     } catch (error) {
       const status = this.statusFor(error);
+      logger.error("request_failed", error, { status, latencyMs: budget.elapsedMs() });
       this.sendError(res, status, error, requestId);
     }
   }
@@ -1348,7 +1467,7 @@ class GenerateRecipeHandler {
   private sendSuccess(
     res: any,
     recipe: unknown,
-    meta: { requestId: string; cached: boolean; provider: string; model: string },
+    meta: { requestId: string; cached: boolean; provider: string; model: string; fallbackUsed: boolean; latencyMs: number },
   ): void {
     res.status(200).json({
       ok: true,
@@ -1358,6 +1477,8 @@ class GenerateRecipeHandler {
         provider: meta.provider,
         model: meta.model,
         cached: meta.cached,
+        fallbackUsed: meta.fallbackUsed,
+        latencyMs: meta.latencyMs,
         schemaVersion: "recipe.v1",
       },
       recipe,
@@ -1396,6 +1517,7 @@ class GenerateRecipeHandler {
     if (status === 429) return "RATE_LIMITED";
     if (status === 400) return "INVALID_REQUEST";
     if (message.includes("json")) return "AI_INVALID_OUTPUT";
+    if (message.includes("no queda tiempo")) return "AI_TIMEOUT";
     if (message.includes("tardando demasiado")) return "AI_TIMEOUT";
     if (message.includes("ai gateway") || message.includes("gemini") || message.includes("proveedor")) return "AI_PROVIDER_ERROR";
     return status >= 500 ? "INTERNAL_ERROR" : "REQUEST_FAILED";
@@ -1412,19 +1534,48 @@ class GenerateRecipeHandler {
     return status === 408 || status === 429 || status === 500 || status === 502 || status === 503 || status === 504;
   }
 
-  private async generateWithProviderFallback(body: RecipeRequestBody): Promise<unknown> {
+  private async generateWithProviderFallback(
+    body: RecipeRequestBody,
+    budget: RecipeGenerationBudget,
+    logger: RecipeGenerationLogger,
+  ): Promise<RecipeGenerationResult> {
     try {
-      return await this.provider.generate(body);
+      const result = await this.provider.generate(body, budget);
+      logger.info("provider_succeeded", {
+        provider: result.provider,
+        model: result.model,
+        fallbackUsed: false,
+        latencyMs: budget.elapsedMs(),
+      });
+      return { ...result, fallbackUsed: false };
     } catch (gatewayError) {
       if (!this.shouldUseGeminiFallback(gatewayError)) throw gatewayError;
+      if (!budget.canStart(4000)) {
+        throw new Error("AI Gateway fallo y no queda tiempo seguro para intentar Gemini sin superar el limite de Vercel.");
+      }
 
+      logger.error("provider_failed_using_fallback", gatewayError, {
+        provider: "vercel-ai-gateway",
+        latencyMs: budget.elapsedMs(),
+      });
       console.error("AI Gateway failed; using Gemini fallback", {
         error: gatewayError instanceof Error ? gatewayError.message : gatewayError,
       });
 
       try {
-        return await this.geminiFallbackProvider.generate(body);
+        const fallback = await this.geminiFallbackProvider.generate(body, budget);
+        logger.info("provider_succeeded", {
+          provider: fallback.provider,
+          model: fallback.model,
+          fallbackUsed: true,
+          latencyMs: budget.elapsedMs(),
+        });
+        return { ...fallback, fallbackUsed: true };
       } catch (geminiError) {
+        logger.error("fallback_failed", geminiError, {
+          provider: "gemini",
+          latencyMs: budget.elapsedMs(),
+        });
         console.error("Gemini fallback failed", {
           error: geminiError instanceof Error ? geminiError.message : geminiError,
         });
@@ -1491,6 +1642,7 @@ class GenerateRecipeHandler {
     if (message.includes("demasiadas solicitudes")) return 429;
     if (message.includes("rate limit exceeded")) return 429;
     if (message.includes("saturado temporalmente")) return 503;
+    if (message.includes("no queda tiempo")) return 503;
     if (message.includes("tardando demasiado")) return 503;
     if (message.includes("no se pudo contactar con gemini")) return 503;
     if (message.includes("receta incompleta")) return 502;

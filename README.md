@@ -4,11 +4,11 @@ Aplicacion web profesional de recetas con IA. Genera, ajusta, cocina paso a paso
 
 ## Stack
 
-React 18 · TypeScript · Vite · Tailwind · shadcn/ui · React Router · TanStack Query · Zustand · React Hook Form + Zod · Framer Motion · Supabase · Gemini · jsPDF
+React 18 · TypeScript · Vite · Tailwind · shadcn/ui · React Router · TanStack Query · Zustand · React Hook Form + Zod · Framer Motion · Supabase · Vercel AI Gateway · Gemini fallback · jsPDF
 
 ## Configuracion
 
-Este proyecto usa Supabase para auth, base de datos y Edge Functions. El frontend puede publicarse en Vercel como una SPA Vite.
+Este proyecto usa Supabase para auth y base de datos. El frontend y los endpoints `/api` se publican en Vercel como una app Vite con funciones serverless.
 
 Variables del frontend:
 
@@ -18,44 +18,42 @@ VITE_SUPABASE_PUBLISHABLE_KEY=
 VITE_SUPABASE_PROJECT_ID=
 ```
 
-Secretos privados de Supabase Edge Functions:
-
-```bash
-SUPABASE_URL=
-SUPABASE_ANON_KEY=
-SUPABASE_PUBLISHABLE_KEY=
-GEMINI_API_KEY=
-SUPABASE_SERVICE_ROLE_KEY=
-STRIPE_SECRET_KEY=
-STRIPE_WEBHOOK_SECRET=
-COUPON_CODES=
-```
-
-Variables privadas que tambien deben existir en Vercel si usas los endpoints `/api` de pagos o los fallbacks de IA:
+Variables privadas de backend en Vercel:
 
 ```bash
 SUPABASE_URL=
 SUPABASE_ANON_KEY=
 SUPABASE_PUBLISHABLE_KEY=
 SUPABASE_SERVICE_ROLE_KEY=
+
+VERCEL_AI_API=
+AI_GATEWAY_MODEL=
+AI_GATEWAY_TEXT_MODEL=
+
 GEMINI_API_KEY=
+GEMINI_RECIPE_MODEL=gemini-2.5-flash
+
 STRIPE_SECRET_KEY=
 STRIPE_WEBHOOK_SECRET=
 STRIPE_MONTHLY_PRICE_ID=
 STRIPE_YEARLY_PRICE_ID=
+
 APP_URL=
 CORS_ALLOWED_ORIGINS=
 ```
 
 `SUPABASE_URL` puede omitirse en Vercel si `VITE_SUPABASE_URL` ya esta configurada, pero `SUPABASE_SERVICE_ROLE_KEY` nunca debe ser `VITE_*`.
-La clave de Gemini y la service role de Supabase no deben exponerse en el cliente ni en variables `VITE_*`.
+Las claves de Gemini, Vercel AI Gateway, Stripe y la service role de Supabase no deben exponerse en el cliente ni en variables `VITE_*`.
 
 ### Backend incluido
 
 - Auth email/password via Supabase.
 - Base de datos Postgres con RLS por usuario.
-- Edge Functions para recetas, batch cooking, imagenes, cupones y webhook de Stripe.
+- Vercel Functions para recetas, importacion, batch cooking, imagenes, pagos y webhooks.
+- Vercel AI Gateway como proveedor principal de IA.
+- Gemini como fallback backend.
 - Cache de recetas por usuario y limites de uso para usuarios gratuitos.
+- Supabase Edge Functions pueden existir por compatibilidad, pero no son el flujo principal de generacion desde la app.
 
 ### Ejecutar localmente
 
@@ -64,9 +62,16 @@ npm install
 npm run dev
 ```
 
+Para desarrollo local con Vercel AI Gateway:
+
+```bash
+vercel.cmd link
+vercel.cmd env pull
+```
+
 ### Publicar
 
-Consulta [DEPLOYMENT.md](./DEPLOYMENT.md) para publicar en Vercel con Supabase y Gemini.
+Consulta [DEPLOYMENT.md](./DEPLOYMENT.md) para publicar en Vercel con Supabase y Vercel AI Gateway.
 
 ## Estructura
 
@@ -75,7 +80,7 @@ Consulta [DEPLOYMENT.md](./DEPLOYMENT.md) para publicar en Vercel con Supabase y
 ## Funcionalidades implementadas
 
 - Auth email/password con perfil auto-creado por trigger en la base de datos.
-- Generacion de recetas con Gemini mediante Edge Function segura.
+- Generacion de recetas mediante `/api/generate-recipe`, con Vercel AI Gateway como proveedor principal y Gemini como fallback backend.
 - Vista de receta con detalles, dificultad, tiempo y kcal.
 - Ajuste dinamico de raciones con escalado proporcional.
 - Edicion de ingredientes y utensilios.

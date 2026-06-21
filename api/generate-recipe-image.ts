@@ -1,6 +1,7 @@
 import { guardCors } from "../server/cors.js";
-import { generateImage } from "ai";
+import { createGateway, generateImage } from "ai";
 import { createClient } from "@supabase/supabase-js";
+import { AiGatewayEnvironment } from "../server/aiGatewayEnv.js";
 import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "../server/supabaseEnv.js";
 import { assertUserRateLimit, statusForRateLimit } from "../server/rateLimit.js";
 import { sanitizeText } from "../server/inputSanitizer.js";
@@ -69,10 +70,17 @@ class SupabaseImageGuard {
 }
 
 class AiGatewayImageProvider {
+  private readonly gatewayEnv = new AiGatewayEnvironment();
+
   async generate(prompt: string): Promise<string> {
-    this.warnIfLocalGatewayEnvIsMissing();
+    this.gatewayEnv.ensureAliases();
+    this.gatewayEnv.assertConfigured();
+    this.gatewayEnv.warnIfLocalGatewayEnvIsMissing();
+    const provider = createGateway({
+      apiKey: this.gatewayEnv.getApiKey() || undefined,
+    });
     const result = await generateImage({
-      model: this.getModel(),
+      model: provider.imageModel(this.getModel()),
       prompt,
       n: 1,
       size: "1024x1024",
@@ -87,11 +95,6 @@ class AiGatewayImageProvider {
     return process.env.AI_GATEWAY_IMAGE_MODEL
       || process.env.DEEPSEEK_IMAGE_MODEL
       || "openai/gpt-image-1-mini";
-  }
-
-  private warnIfLocalGatewayEnvIsMissing(): void {
-    if (process.env.VERCEL || process.env.VERCEL_OIDC_TOKEN || process.env.AI_GATEWAY_API_KEY) return;
-    console.warn("AI Gateway image generation may need VERCEL_OIDC_TOKEN. Run `vc env pull .env.local` for local tests.");
   }
 }
 
@@ -162,8 +165,8 @@ class GenerateRecipeImageHandler {
   private readonly reader = new ImageRequestReader();
   private readonly validator = new ImagePromptValidator();
   private readonly guard = new SupabaseImageGuard();
-  private readonly provider = new AiGatewayImageProvider();
-  private readonly geminiFallback = new GeminiImageProvider();
+  private readonly provider = new GeminiImageProvider();
+  private readonly aiGatewayFallback = new AiGatewayImageProvider();
 
   async handle(req: any, res: any): Promise<void> {
     if (req.method !== "POST") {
@@ -187,17 +190,11 @@ class GenerateRecipeImageHandler {
     try {
       return await this.provider.generate(prompt);
     } catch (error) {
-      if (this.prefersDeepSeekImageOnly()) throw error;
-      console.error("AI Gateway image provider failed; using Gemini image fallback", {
+      console.error("Gemini image provider failed; using AI Gateway image fallback", {
         error: error instanceof Error ? error.message : error,
       });
-      return this.geminiFallback.generate(prompt);
+      return this.aiGatewayFallback.generate(prompt);
     }
-  }
-
-  private prefersDeepSeekImageOnly(): boolean {
-    const model = process.env.AI_GATEWAY_IMAGE_MODEL || process.env.DEEPSEEK_IMAGE_MODEL || "";
-    return model.toLowerCase().startsWith("deepseek/");
   }
 
   private statusFor(error: unknown): number {

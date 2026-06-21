@@ -1,6 +1,7 @@
 import { guardCors } from "../server/cors.js";
-import { generateText } from "ai";
+import { createGateway, generateText } from "ai";
 import { createClient } from "@supabase/supabase-js";
+import { AiGatewayEnvironment } from "../server/aiGatewayEnv.js";
 import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "../server/supabaseEnv.js";
 import { assertUserRateLimit, statusForRateLimit } from "../server/rateLimit.js";
 import { sanitizePositiveInteger, sanitizeText, sanitizeTextArray } from "../server/inputSanitizer.js";
@@ -248,14 +249,22 @@ class BatchCookingPlanNormalizer {
 }
 
 class AiGatewayBatchCookingProvider {
+  private readonly gatewayEnv = new AiGatewayEnvironment();
+
   constructor(
     private readonly promptBuilder: BatchCookingPromptBuilder,
     private readonly parser: BatchCookingJsonParser,
   ) {}
 
   async generate(req: BatchCookingRequestBody): Promise<unknown> {
+    this.gatewayEnv.ensureAliases();
+    this.gatewayEnv.assertConfigured();
+    this.gatewayEnv.warnIfLocalGatewayEnvIsMissing();
+    const provider = createGateway({
+      apiKey: this.gatewayEnv.getApiKey() || undefined,
+    });
     const { text } = await generateText({
-      model: this.getModel(),
+      model: provider.languageModel(this.getModel()),
       system: this.promptBuilder.getSystemPrompt(),
       prompt: this.promptBuilder.buildUserPrompt(req),
       temperature: 0.25,
@@ -304,7 +313,7 @@ class GeminiBatchCookingProvider {
       if (!response.ok) {
         const details = await response.text().catch(() => "");
         console.error("Gemini batch cooking error", response.status, details);
-        throw new Error("Error del proveedor de IA.");
+        throw this.providerError(response.status);
       }
 
       const data = await response.json();
@@ -323,6 +332,14 @@ class GeminiBatchCookingProvider {
     }
     return texts.join("");
   }
+
+  private providerError(status: number): Error {
+    if (status === 429) return new Error("Demasiadas solicitudes a Gemini. Usando fallback de Vercel AI.");
+    if (status === 500 || status === 502 || status === 503 || status === 504) {
+      return new Error("Gemini esta saturado temporalmente. Usando fallback de Vercel AI.");
+    }
+    return new Error("Error del proveedor Gemini.");
+  }
 }
 
 class GenerateBatchCookingHandler {
@@ -331,8 +348,8 @@ class GenerateBatchCookingHandler {
   private readonly promptBuilder = new BatchCookingPromptBuilder();
   private readonly parser = new BatchCookingJsonParser();
   private readonly normalizer = new BatchCookingPlanNormalizer();
-  private readonly provider = new AiGatewayBatchCookingProvider(this.promptBuilder, this.parser);
-  private readonly geminiFallback = new GeminiBatchCookingProvider(this.promptBuilder, this.parser);
+  private readonly provider = new GeminiBatchCookingProvider(this.promptBuilder, this.parser);
+  private readonly aiGatewayFallback = new AiGatewayBatchCookingProvider(this.promptBuilder, this.parser);
 
   async handle(req: any, res: any): Promise<void> {
     if (req.method !== "POST") {
@@ -359,11 +376,22 @@ class GenerateBatchCookingHandler {
     try {
       return await this.provider.generate(body);
     } catch (error) {
-      console.error("AI Gateway batch cooking provider failed; using Gemini fallback", {
+      if (!this.shouldUseAiGatewayFallback(error)) throw error;
+      console.error("Gemini batch cooking provider failed; using AI Gateway fallback", {
         error: error instanceof Error ? error.message : error,
       });
-      return this.geminiFallback.generate(body);
+      return this.aiGatewayFallback.generate(body);
     }
+  }
+
+  private shouldUseAiGatewayFallback(error: unknown): boolean {
+    const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+    return message.includes("gemini")
+      || message.includes("demasiadas solicitudes")
+      || message.includes("saturado")
+      || message.includes("provider")
+      || message.includes("proveedor")
+      || message.includes("json invalido");
   }
 
   private assertConfigured(): void {

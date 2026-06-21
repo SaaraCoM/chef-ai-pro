@@ -1,6 +1,7 @@
 import { guardCors } from "../server/cors.js";
 import { createGateway, generateText } from "ai";
 import { createClient } from "@supabase/supabase-js";
+import { AiGatewayEnvironment } from "../server/aiGatewayEnv.js";
 import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "../server/supabaseEnv.js";
 import { assertUserRateLimit, statusForRateLimit } from "../server/rateLimit.js";
 import { sanitizePositiveInteger, sanitizeText, sanitizeTextArray } from "../server/inputSanitizer.js";
@@ -948,17 +949,18 @@ class GeminiRecipeProvider {
 
 class AiGatewayRecipeProvider {
   private readonly canonicalizer = new RecipeJsonCanonicalizer();
+  private readonly gatewayEnv = new AiGatewayEnvironment();
 
   constructor(private readonly promptBuilder: RecipePromptBuilder) {}
 
   async generate(req: RecipeRequestBody): Promise<unknown> {
     try {
-      this.ensureGatewayApiKeyAlias();
-      this.assertGatewayConfigured();
-      this.warnIfLocalGatewayEnvIsMissing();
+      this.gatewayEnv.ensureAliases();
+      this.gatewayEnv.assertConfigured();
+      this.gatewayEnv.warnIfLocalGatewayEnvIsMissing();
       const model = this.getModel();
       const provider = createGateway({
-        apiKey: process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_AI_GATEWAY_API_KEY,
+        apiKey: this.gatewayEnv.getApiKey() || undefined,
       });
       const { text } = await generateText({
         model: provider.languageModel(model),
@@ -986,22 +988,6 @@ FALLBACK AI GATEWAY: genera el mismo JSON exacto, completo y parseable. No uses 
     return process.env.AI_GATEWAY_TEXT_MODEL
       || process.env.AI_GATEWAY_MODEL
       || "deepseek/deepseek-v3.2";
-  }
-
-  private assertGatewayConfigured(): void {
-    if (process.env.VERCEL || process.env.VERCEL_OIDC_TOKEN || process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_AI_GATEWAY_API_KEY) return;
-    throw new Error("Falta AI_GATEWAY_API_KEY o VERCEL_AI_GATEWAY_API_KEY en Vercel para usar AI Gateway.");
-  }
-
-  private warnIfLocalGatewayEnvIsMissing(): void {
-    if (process.env.VERCEL || process.env.VERCEL_OIDC_TOKEN || process.env.AI_GATEWAY_API_KEY) return;
-    console.warn("AI Gateway fallback may need VERCEL_OIDC_TOKEN. Run `vc env pull .env.local` for local tests.");
-  }
-
-  private ensureGatewayApiKeyAlias(): void {
-    if (!process.env.AI_GATEWAY_API_KEY && process.env.VERCEL_AI_GATEWAY_API_KEY) {
-      process.env.AI_GATEWAY_API_KEY = process.env.VERCEL_AI_GATEWAY_API_KEY;
-    }
   }
 
   private extractJson(text: string): string {
@@ -1160,6 +1146,7 @@ class GenerateRecipeHandler {
   private readonly guard = new SupabaseRecipeGuard();
   private readonly provider = new GeminiRecipeProvider(this.promptBuilder);
   private readonly aiGatewayProvider = new AiGatewayRecipeProvider(this.promptBuilder);
+  private readonly gatewayEnv = new AiGatewayEnvironment();
   private readonly cache = new RecipeCache();
   private readonly detailsValidator = new CulinaryDetailsValidator();
 
@@ -1244,7 +1231,7 @@ class GenerateRecipeHandler {
   }
 
   private hasAiGatewayEnv(): boolean {
-    return !!(process.env.VERCEL_OIDC_TOKEN || process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_AI_GATEWAY_API_KEY);
+    return this.gatewayEnv.hasGatewayAccess();
   }
 
   private assertConfigured(): void {

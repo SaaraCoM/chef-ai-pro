@@ -1,6 +1,7 @@
 import { guardCors } from "../server/cors.js";
-import { generateText } from "ai";
+import { createGateway, generateText } from "ai";
 import { createClient } from "@supabase/supabase-js";
+import { AiGatewayEnvironment } from "../server/aiGatewayEnv.js";
 import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "../server/supabaseEnv.js";
 import { assertUserRateLimit, statusForRateLimit } from "../server/rateLimit.js";
 import { sanitizeHttpUrl, sanitizeText } from "../server/inputSanitizer.js";
@@ -555,8 +556,15 @@ function parseImageDataUrl(value: unknown): { mimeType: string; data: string } |
 }
 
 async function parseWithAiGateway(sourceUrl: string, sourceText: string) {
+  const gatewayEnv = new AiGatewayEnvironment();
+  gatewayEnv.ensureAliases();
+  gatewayEnv.assertConfigured();
+  gatewayEnv.warnIfLocalGatewayEnvIsMissing();
+  const provider = createGateway({
+    apiKey: gatewayEnv.getApiKey() || undefined,
+  });
   const { text } = await generateText({
-    model: getImportModel(),
+    model: provider.languageModel(getImportModel()),
     system: SYSTEM_PROMPT,
     prompt: buildImportPrompt(sourceUrl, sourceText),
     temperature: 0.2,
@@ -573,6 +581,14 @@ async function parseWithAiGateway(sourceUrl: string, sourceText: string) {
   }
 
   return recipe;
+}
+
+function geminiProviderError(status: number): Error {
+  if (status === 429) return new Error("Demasiadas solicitudes a Gemini. Usando fallback de Vercel AI.");
+  if (status === 500 || status === 502 || status === 503 || status === 504) {
+    return new Error("Gemini esta saturado temporalmente. Usando fallback de Vercel AI.");
+  }
+  return new Error("Error del proveedor Gemini.");
 }
 
 async function parseWithGemini(sourceUrl: string, sourceText: string, image?: { mimeType: string; data: string } | null) {
@@ -600,7 +616,7 @@ async function parseWithGemini(sourceUrl: string, sourceText: string, image?: { 
   });
 
   if (!response.ok) {
-    throw new Error("Error del proveedor de IA.");
+    throw geminiProviderError(response.status);
   }
 
   const data = await response.json();
@@ -616,12 +632,14 @@ async function parseWithGemini(sourceUrl: string, sourceText: string, image?: { 
   return recipe;
 }
 
-function shouldUseGeminiFallback(error: unknown): boolean {
-  const message = error instanceof Error ? error.message.toLowerCase() : "";
+function shouldUseAiGatewayFallback(error: unknown): boolean {
+  const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
   return message.includes("json invalido")
     || message.includes("provider")
-    || message.includes("gateway")
-    || message.includes("ai gateway")
+    || message.includes("proveedor")
+    || message.includes("gemini")
+    || message.includes("demasiadas solicitudes")
+    || message.includes("saturado")
     || message.includes("rate")
     || message.includes("503")
     || message.includes("502")
@@ -629,15 +647,15 @@ function shouldUseGeminiFallback(error: unknown): boolean {
 }
 
 async function parseWithProviderFallback(sourceUrl: string, sourceText: string, image?: { mimeType: string; data: string } | null) {
-  if (image) return parseWithGemini(sourceUrl, sourceText, image);
   try {
-    return await parseWithAiGateway(sourceUrl, sourceText);
+    return await parseWithGemini(sourceUrl, sourceText, image);
   } catch (error) {
-    if (!shouldUseGeminiFallback(error)) throw error;
-    console.error("AI Gateway import provider failed; using Gemini fallback", {
+    if (!shouldUseAiGatewayFallback(error)) throw error;
+    if (image && !sourceText.trim()) throw error;
+    console.error("Gemini import provider failed; using AI Gateway fallback", {
       error: error instanceof Error ? error.message : error,
     });
-    return parseWithGemini(sourceUrl, sourceText, null);
+    return parseWithAiGateway(sourceUrl, sourceText);
   }
 }
 

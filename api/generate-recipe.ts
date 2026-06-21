@@ -1,5 +1,5 @@
 import { guardCors } from "../server/cors.js";
-import { createGateway, gateway, generateText, Output } from "ai";
+import { createGateway, gateway, generateText, NoOutputGeneratedError, Output } from "ai";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { AiGatewayEnvironment } from "../server/aiGatewayEnv.js";
@@ -1038,11 +1038,43 @@ FALLBACK AI GATEWAY: genera el mismo JSON exacto, completo y parseable. No uses 
       return this.canonicalizer.normalize(output ?? this.parseRecipeJson(text), req);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
+      if (this.shouldRetryAsJsonText(error)) {
+        console.error("AI Gateway structured output failed; retrying as JSON text", {
+          error: error instanceof Error ? error.message : error,
+        });
+        return this.canonicalizer.normalize(await this.generateJsonText(this.getModel(), req), req);
+      }
       if (message.toLowerCase().includes("delay was aborted")) {
         throw new Error("AI Gateway ha tardado demasiado. La peticion se ha cancelado antes del limite de Vercel.");
       }
       throw error;
     }
+  }
+
+  private async generateJsonText(model: string, req: RecipeRequestBody): Promise<unknown> {
+    const { text } = await generateText({
+      model: this.getLanguageModel(model),
+      system: this.promptBuilder.getSystemPrompt(),
+      prompt: `${this.promptBuilder.buildUserPrompt(req)}
+
+RESPUESTA OBLIGATORIA: devuelve solo un objeto JSON valido de receta. No uses Markdown, no uses bloque de codigo, no incluyas texto antes o despues del JSON.`,
+      temperature: 0.15,
+      maxOutputTokens: 4096,
+      maxRetries: 0,
+      timeout: 28000,
+    });
+
+    return this.parseRecipeJson(text);
+  }
+
+  private shouldRetryAsJsonText(error: unknown): boolean {
+    if (NoOutputGeneratedError.isInstance(error)) return true;
+    const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+    return message.includes("no output generated")
+      || message.includes("invalid error response format")
+      || message.includes("object")
+      || message.includes("schema")
+      || message.includes("json");
   }
 
   private getModel(): string {

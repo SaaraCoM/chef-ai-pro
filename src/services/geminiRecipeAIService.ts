@@ -363,6 +363,15 @@ class GeminiRecipeAIService {
     if (text.includes("ai_provider_auth")) {
       return "La IA no esta bien configurada en el servidor. Revisa VERCEL_AI_API y GEMINI_API_KEY en Vercel.";
     }
+    if (text.includes("ai_provider_bad_request")) {
+      return "El proveedor de IA no acepto la solicitud. Revisa el modelo configurado en Vercel y vuelve a desplegar.";
+    }
+    if (text.includes("ai_provider_model_not_found")) {
+      return "El modelo de IA configurado no esta disponible. Cambia el modelo en Vercel y vuelve a desplegar.";
+    }
+    if (text.includes("ai_provider_unavailable") || text.includes("ai_provider_error")) {
+      return "Los proveedores de IA no estan disponibles temporalmente. Intentalo de nuevo en unos minutos.";
+    }
     if (text.includes("ai_recipe_generation_timeout")) {
       return "La IA tardo demasiado en responder. Intentalo de nuevo en unos minutos.";
     }

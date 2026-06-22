@@ -57,11 +57,14 @@ class AiRecipeGenerationError extends Error {
 
   private static codeFor(attempts: ProviderAttemptTrace[]): string {
     if (attempts.some((attempt) => attempt.errorCode === "AI_PROVIDER_AUTH")) return "AI_PROVIDER_AUTH";
+    if (attempts.some((attempt) => attempt.errorCode === "AI_PROVIDER_BAD_REQUEST")) return "AI_PROVIDER_BAD_REQUEST";
+    if (attempts.some((attempt) => attempt.errorCode === "AI_PROVIDER_MODEL_NOT_FOUND")) return "AI_PROVIDER_MODEL_NOT_FOUND";
     if (attempts.every((attempt) => attempt.errorCode === "AI_PROVIDER_RATE_LIMITED")) return "AI_PROVIDER_RATE_LIMITED";
     if (attempts.every((attempt) => attempt.errorCode === "AI_RECIPE_GENERATION_TIMEOUT")) return "AI_RECIPE_GENERATION_TIMEOUT";
     if (attempts.some((attempt) => attempt.errorCode === "AI_INVALID_OUTPUT")) return "AI_INVALID_OUTPUT";
     if (attempts.some((attempt) => attempt.errorCode === "AI_PROVIDER_RATE_LIMITED")) return "AI_PROVIDER_RATE_LIMITED";
     if (attempts.some((attempt) => attempt.errorCode === "AI_RECIPE_GENERATION_TIMEOUT")) return "AI_RECIPE_GENERATION_TIMEOUT";
+    if (attempts.some((attempt) => attempt.errorCode === "AI_PROVIDER_UNAVAILABLE")) return "AI_PROVIDER_UNAVAILABLE";
     return "AI_PROVIDER_ERROR";
   }
 
@@ -70,13 +73,24 @@ class AiRecipeGenerationError extends Error {
     if (code === "AI_INVALID_OUTPUT") return 502;
     if (code === "AI_RECIPE_GENERATION_TIMEOUT") return 503;
     if (code === "AI_PROVIDER_AUTH") return 503;
+    if (code === "AI_PROVIDER_UNAVAILABLE") return 503;
+    if (code === "AI_PROVIDER_BAD_REQUEST") return 502;
+    if (code === "AI_PROVIDER_MODEL_NOT_FOUND") return 502;
     return 502;
   }
 
   private static userMessageFor(code: string, attempts: ProviderAttemptTrace[]): string {
-    const providerSummary = attempts.map((attempt) => `${attempt.provider}: ${attempt.errorCode}`).join(" / ");
     if (code === "AI_PROVIDER_AUTH") {
       return "La IA no esta bien configurada en el servidor. Revisa las claves de Vercel AI Gateway y Gemini.";
+    }
+    if (code === "AI_PROVIDER_BAD_REQUEST") {
+      return "El proveedor de IA no acepto la solicitud. Revisa el modelo configurado y la respuesta esperada.";
+    }
+    if (code === "AI_PROVIDER_MODEL_NOT_FOUND") {
+      return "El modelo de IA configurado no esta disponible en el proveedor. Cambia el modelo y vuelve a desplegar.";
+    }
+    if (code === "AI_PROVIDER_UNAVAILABLE") {
+      return "Los proveedores de IA no estan disponibles temporalmente. Intentalo de nuevo en unos minutos.";
     }
     if (code === "AI_PROVIDER_RATE_LIMITED") {
       return "El proveedor de IA ha limitado temporalmente las solicitudes. Espera unos minutos o cambia el modelo principal.";
@@ -87,7 +101,7 @@ class AiRecipeGenerationError extends Error {
     if (code === "AI_INVALID_OUTPUT") {
       return "La IA devolvio una receta incompleta o con formato invalido. Prueba de nuevo con una peticion mas concreta.";
     }
-    return `No se pudo generar la receta con los proveedores disponibles. ${providerSummary}`;
+    return "No se pudo generar la receta con los proveedores de IA disponibles. Intentalo de nuevo en unos minutos.";
   }
 }
 
@@ -1171,12 +1185,21 @@ class GeminiRecipeProvider {
 
   private providerError(status: number): Error {
     if (status === 429) {
-      return new Error("Demasiadas solicitudes a Gemini 2.5 Flash. Espera un momento e intentalo de nuevo.");
+      return new Error(`Gemini provider status ${status}: demasiadas solicitudes.`);
+    }
+    if (status === 400) {
+      return new Error("Gemini provider status 400: solicitud rechazada por payload, modelo o formato de respuesta.");
+    }
+    if (status === 401 || status === 403) {
+      return new Error(`Gemini provider status ${status}: API key no autorizada.`);
+    }
+    if (status === 404) {
+      return new Error("Gemini provider status 404: modelo no encontrado o no disponible.");
     }
     if (this.isRetryableStatus(status)) {
-      return new Error("Gemini 2.5 Flash esta saturado temporalmente. Espera unos segundos e intentalo de nuevo.");
+      return new Error(`Gemini provider status ${status}: servicio saturado temporalmente.`);
     }
-    return new Error("Error del proveedor de IA. Intentalo de nuevo.");
+    return new Error(`Gemini provider status ${status}: error del proveedor de IA.`);
   }
 
   private delayForAttempt(attempt: number): number {
@@ -1585,7 +1608,11 @@ class GenerateRecipeHandler {
       });
     } catch (error) {
       const status = this.statusFor(error);
-      logger.error("request_failed", error, { status, latencyMs: budget.elapsedMs() });
+      logger.error("request_failed", error, {
+        status,
+        latencyMs: budget.elapsedMs(),
+        attempts: error instanceof AiRecipeGenerationError ? error.attempts : undefined,
+      });
       this.sendError(res, status, error, requestId);
     }
   }
@@ -1826,6 +1853,8 @@ class GenerateRecipeHandler {
     const text = message.toLowerCase();
     if (this.isProviderRateLimitMessage(text) || text.includes("demasiadas solicitudes")) return "AI_PROVIDER_RATE_LIMITED";
     if (text.includes("api_key") || text.includes("api key") || text.includes("unauthorized") || text.includes("auth")) return "AI_PROVIDER_AUTH";
+    if (text.includes("provider status 400") || text.includes("payload") || text.includes("formato de respuesta")) return "AI_PROVIDER_BAD_REQUEST";
+    if (text.includes("provider status 404") || text.includes("modelo no encontrado") || text.includes("model not found")) return "AI_PROVIDER_MODEL_NOT_FOUND";
     if (text.includes("timeout") || text.includes("aborted") || text.includes("tardando demasiado") || text.includes("no queda tiempo")) return "AI_RECIPE_GENERATION_TIMEOUT";
     if (text.includes("json") || text.includes("receta incompleta") || text.includes("no output generated")) return "AI_INVALID_OUTPUT";
     if (text.includes("saturado") || text.includes("provider status") || text.includes("gateway")) return "AI_PROVIDER_UNAVAILABLE";
@@ -1844,6 +1873,8 @@ class GenerateRecipeHandler {
       || code === "AI_RECIPE_GENERATION_TIMEOUT"
       || code === "AI_INVALID_OUTPUT"
       || code === "AI_PROVIDER_UNAVAILABLE"
+      || code === "AI_PROVIDER_BAD_REQUEST"
+      || code === "AI_PROVIDER_MODEL_NOT_FOUND"
       || code === "AI_PROVIDER_ERROR";
   }
 

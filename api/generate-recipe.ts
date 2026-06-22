@@ -1,7 +1,6 @@
 import { guardCors } from "../server/cors.js";
-import { createGateway, gateway, generateText, NoOutputGeneratedError, Output } from "ai";
+import { createGateway, gateway, generateText } from "ai";
 import { createClient } from "@supabase/supabase-js";
-import { z } from "zod";
 import { AiGatewayEnvironment } from "../server/aiGatewayEnv.js";
 import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "../server/supabaseEnv.js";
 import { assertUserRateLimit, statusForRateLimit } from "../server/rateLimit.js";
@@ -11,7 +10,7 @@ import { CulinaryDetailsValidator } from "../server/culinaryPromptGuard.js";
 
 type RecipeMode = "classic" | "fridge";
 type JsonRecord = Record<string, unknown>;
-type RecipeProviderName = "vercel-ai-gateway" | "gemini";
+type RecipeProviderName = "vercel-ai-gateway" | "gemini" | "local-fallback";
 
 interface RecipeProviderResult {
   recipe: unknown;
@@ -25,19 +24,19 @@ interface RecipeGenerationResult extends RecipeProviderResult {
 
 class RecipeGenerationTimeoutConfig {
   totalBudgetMs(): number {
-    return this.readMilliseconds("RECIPE_GENERATION_TOTAL_BUDGET_MS", 50000, 30000, 55000);
+    return this.readMilliseconds("RECIPE_GENERATION_TOTAL_BUDGET_MS", 52000, 30000, 56000);
   }
 
-  aiGatewayStructuredMs(): number {
-    return this.readMilliseconds("AI_GATEWAY_STRUCTURED_TIMEOUT_MS", 22000, 8000, 30000);
+  aiGatewayMs(): number {
+    return this.readMilliseconds("AI_GATEWAY_TIMEOUT_MS", 38000, 12000, 45000);
   }
 
-  aiGatewayJsonMs(): number {
-    return this.readMilliseconds("AI_GATEWAY_JSON_TIMEOUT_MS", 12000, 5000, 18000);
+  aiGatewayRepairMs(): number {
+    return this.readMilliseconds("AI_GATEWAY_REPAIR_TIMEOUT_MS", 8000, 4000, 12000);
   }
 
   geminiMs(): number {
-    return this.readMilliseconds("GEMINI_RECIPE_TIMEOUT_MS", 10000, 4000, 14000);
+    return this.readMilliseconds("GEMINI_RECIPE_TIMEOUT_MS", 9000, 4000, 12000);
   }
 
   private readMilliseconds(name: string, fallback: number, min: number, max: number): number {
@@ -94,58 +93,6 @@ class RecipeGenerationLogger {
     });
   }
 }
-
-const aiGatewayRecipeOutputSchema = z.object({
-  id: z.string().optional(),
-  title: z.string().optional(),
-  summary: z.object({
-    whatItIs: z.string().optional(),
-    difficulty: z.string().optional(),
-    estimatedTimeMinutes: z.number().optional(),
-  }).passthrough().optional(),
-  assumptions: z.array(z.string()).optional(),
-  kcal: z.number().optional(),
-  servings: z.number().optional(),
-  baseServings: z.number().optional(),
-  ingredients: z.array(z.object({
-    name: z.string().optional(),
-    quantity: z.number().optional(),
-    unit: z.string().optional(),
-    substitutions: z.array(z.string()).optional(),
-    budgetSubstitutions: z.array(z.string()).optional(),
-    baseQuantity: z.number().optional(),
-  }).passthrough()).optional(),
-  tools: z.array(z.object({
-    name: z.string().optional(),
-    alternative: z.string().optional(),
-  }).passthrough()).optional(),
-  steps: z.array(z.object({
-    title: z.string().optional(),
-    instruction: z.string().optional(),
-    text: z.string().optional(),
-    timeMinutes: z.number().optional(),
-    visualCue: z.string().optional(),
-    timerSeconds: z.number().optional(),
-    stepIngredients: z.array(z.string()).optional(),
-    beginnerTip: z.string().optional(),
-    commonMistake: z.string().optional(),
-    visualReference: z.string().optional(),
-  }).passthrough()).optional(),
-  keyPoints: z.object({
-    criticalTechniques: z.array(z.string()).optional(),
-    commonMistakes: z.array(z.string()).optional(),
-    howToKnowItIsDone: z.array(z.string()).optional(),
-  }).passthrough().optional(),
-  nutritionAnalysis: z.record(z.string(), z.unknown()).optional(),
-  budget: z.record(z.string(), z.unknown()).optional(),
-  studentShopping: z.record(z.string(), z.unknown()).optional(),
-  beginnerGuide: z.record(z.string(), z.unknown()).optional(),
-  variations: z.array(z.string()).optional(),
-  imageUrl: z.string().optional(),
-  recipe: z.unknown().optional(),
-  data: z.unknown().optional(),
-  result: z.unknown().optional(),
-}).passthrough();
 
 interface RecipeRequestBody {
   mainIngredient?: string;
@@ -1161,16 +1108,13 @@ class AiGatewayRecipeProvider {
       this.gatewayEnv.assertConfigured();
       this.gatewayEnv.warnIfLocalGatewayEnvIsMissing();
       const model = this.getModel();
-      const timeoutMs = budget.timeoutMs("generar con AI Gateway", this.timeoutConfig.aiGatewayStructuredMs(), 8000);
-      const { output, text } = await generateText({
+      const timeoutMs = budget.timeoutMs("generar con AI Gateway", this.timeoutConfig.aiGatewayMs(), 12000);
+      const { text } = await generateText({
         model: this.getLanguageModel(model),
         system: this.promptBuilder.getSystemPrompt(),
         prompt: `${this.promptBuilder.buildUserPrompt(req)}
 
-FALLBACK AI GATEWAY: genera el mismo JSON exacto, completo y parseable. No uses Markdown, no expliques nada y no añadas campos fuera del esquema.`,
-        output: Output.object({
-          schema: aiGatewayRecipeOutputSchema,
-        }),
+RESPUESTA OBLIGATORIA: devuelve solo un objeto JSON valido y completo de receta. No uses Markdown, no uses bloque de codigo, no incluyas texto antes o despues del JSON. Nunca omitas ingredients ni steps.`,
         temperature: 0.2,
         maxOutputTokens: 4096,
         maxRetries: 0,
@@ -1178,55 +1122,63 @@ FALLBACK AI GATEWAY: genera el mismo JSON exacto, completo y parseable. No uses 
       });
 
       return {
-        recipe: this.canonicalizer.normalize(output ?? this.parseRecipeJson(text), req),
+        recipe: this.canonicalizer.normalize(this.parseRecipeJson(text), req),
         provider: "vercel-ai-gateway",
         model,
       };
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      if (this.shouldRetryAsJsonText(error)) {
-        console.error("AI Gateway structured output failed; retrying as JSON text", {
-          error: error instanceof Error ? error.message : error,
-        });
-        const model = this.getModel();
-        return {
-          recipe: this.canonicalizer.normalize(await this.generateJsonText(model, req, budget), req),
-          provider: "vercel-ai-gateway",
-          model,
-        };
+      if (this.isJsonOrIncompleteError(error) && !this.isTimeoutError(error)) {
+        return this.repairWithJsonText(req, budget, error);
       }
-      if (message.toLowerCase().includes("delay was aborted")) {
+      if (this.isTimeoutError(error)) {
         throw new Error("AI Gateway ha tardado demasiado. La peticion se ha cancelado antes del limite de Vercel.");
       }
       throw error;
     }
   }
 
-  private async generateJsonText(model: string, req: RecipeRequestBody, budget: RecipeGenerationBudget): Promise<unknown> {
-    const timeoutMs = budget.timeoutMs("reparar la respuesta de AI Gateway", this.timeoutConfig.aiGatewayJsonMs(), 5000);
+  private async repairWithJsonText(
+    req: RecipeRequestBody,
+    budget: RecipeGenerationBudget,
+    previousError: unknown,
+  ): Promise<RecipeProviderResult> {
+    console.error("AI Gateway JSON parse failed; retrying with shorter repair prompt", {
+      error: previousError instanceof Error ? previousError.message : previousError,
+    });
+    const model = this.getModel();
+    const timeoutMs = budget.timeoutMs("reparar la respuesta de AI Gateway", this.timeoutConfig.aiGatewayRepairMs(), 4000);
     const { text } = await generateText({
       model: this.getLanguageModel(model),
       system: this.promptBuilder.getSystemPrompt(),
       prompt: `${this.promptBuilder.buildUserPrompt(req)}
 
-RESPUESTA OBLIGATORIA: devuelve solo un objeto JSON valido de receta. No uses Markdown, no uses bloque de codigo, no incluyas texto antes o despues del JSON.`,
+REPARACION: devuelve un JSON de receta mas corto, completo y parseable. Maximo 6 ingredientes y 6 pasos. Sin Markdown ni texto fuera del JSON.`,
       temperature: 0.15,
       maxOutputTokens: 4096,
       maxRetries: 0,
       timeout: timeoutMs,
     });
 
-    return this.parseRecipeJson(text);
+    return {
+      recipe: this.canonicalizer.normalize(this.parseRecipeJson(text), req),
+      provider: "vercel-ai-gateway",
+      model,
+    };
   }
 
-  private shouldRetryAsJsonText(error: unknown): boolean {
-    if (NoOutputGeneratedError.isInstance(error)) return true;
+  private isJsonOrIncompleteError(error: unknown): boolean {
     const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
-    return message.includes("no output generated")
-      || message.includes("invalid error response format")
-      || message.includes("object")
-      || message.includes("schema")
-      || message.includes("json");
+    return message.includes("json")
+      || message.includes("receta incompleta")
+      || message.includes("no output generated");
+  }
+
+  private isTimeoutError(error: unknown): boolean {
+    const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+    return message.includes("timeout")
+      || message.includes("aborted")
+      || message.includes("tardado demasiado")
+      || message.includes("tardando demasiado");
   }
 
   private getModel(): string {
@@ -1295,6 +1247,206 @@ RESPUESTA OBLIGATORIA: devuelve solo un objeto JSON valido de receta. No uses Ma
       .replace(/,\s*([}\]])/g, "$1")
       .replace(/[\u201C\u201D]/g, "\"")
       .replace(/[\u2018\u2019]/g, "'");
+  }
+}
+
+class LocalRecipeFallbackProvider {
+  private readonly canonicalizer = new RecipeJsonCanonicalizer();
+
+  generate(req: RecipeRequestBody): RecipeProviderResult {
+    return {
+      recipe: this.canonicalizer.normalize(this.buildRecipe(req), req),
+      provider: "local-fallback",
+      model: "local-recipe-fallback-v1",
+    };
+  }
+
+  private buildRecipe(req: RecipeRequestBody): JsonRecord {
+    const servings = this.positiveInteger(req.servings, 2);
+    const ingredients = this.ingredients(req);
+    const mainName = ingredients[0]?.name as string;
+    const title = this.title(req, mainName);
+
+    return {
+      title,
+      summary: {
+        whatItIs: "Receta sencilla generada en modo de emergencia cuando los proveedores de IA tardan demasiado.",
+        difficulty: "Facil",
+        estimatedTimeMinutes: 25,
+      },
+      assumptions: [
+        "Los proveedores de IA no respondieron a tiempo, asi que se genero una receta basica y segura.",
+        "Ajusta sal, aceite y especias al gusto.",
+      ],
+      kcal: 420,
+      servings,
+      baseServings: servings,
+      ingredients,
+      tools: [
+        { name: "Sarten u olla", alternative: "Cazuela amplia" },
+        { name: "Cuchillo", alternative: "Tijeras de cocina para ingredientes blandos" },
+      ],
+      steps: this.steps(mainName),
+      keyPoints: {
+        criticalTechniques: ["Corta piezas de tamano parecido", "Cocina a fuego medio", "Prueba y ajusta sal al final"],
+        commonMistakes: ["Usar fuego demasiado alto", "No remover cuando empieza a pegarse", "Servir antes de que el ingrediente principal este tierno"],
+        howToKnowItIsDone: ["El ingrediente principal esta tierno", "La mezcla huele cocinada y no cruda", "No queda exceso de agua en la sarten"],
+      },
+      nutritionAnalysis: {
+        perServing: {
+          kcal: 420,
+          proteinGrams: 18,
+          carbsGrams: 45,
+          fatGrams: 16,
+          fiberGrams: 6,
+          sugarGrams: 5,
+          sodiumMilligrams: 650,
+        },
+        total: {
+          kcal: 420 * servings,
+          proteinGrams: 18 * servings,
+          carbsGrams: 45 * servings,
+          fatGrams: 16 * servings,
+          fiberGrams: 6 * servings,
+          sugarGrams: 5 * servings,
+          sodiumMilligrams: 650 * servings,
+        },
+        healthScore: 70,
+        macroBalance: "Estimacion orientativa para una comida sencilla.",
+        highlights: ["Receta adaptable", "Pocos utensilios", "Preparacion corta"],
+        cautions: ["Valores nutricionales estimados", "Revisa alergenos segun tus ingredientes reales"],
+        stepInsights: [],
+        disclaimer: "Valores estimados; pueden variar segun cantidades exactas y marcas.",
+      },
+      budget: {
+        estimatedTotalEuros: Math.max(2, servings * 1.8),
+        estimatedPerServingEuros: 1.8,
+        confidence: "Estimacion orientativa",
+        savingTips: ["Usa ingredientes que ya tengas", "Cambia verduras por opciones de temporada"],
+      },
+      studentShopping: {
+        buyOnlyIfMissing: this.ingredientNames(ingredients),
+        pantryBasics: ["aceite", "sal", "pimienta"],
+        cheapSwaps: ["verduras congeladas", "legumbres cocidas", "arroz o pasta"],
+      },
+      beginnerGuide: {
+        level: "Nivel cero",
+        techniques: ["cortar", "saltear", "probar punto de sal"],
+        safetyWarnings: ["No dejes la sarten sin vigilancia", "Corta despacio y con la tabla estable"],
+        weeklyCheapMenuIdeas: [],
+      },
+      variations: ["Anade huevo", "Sirve con arroz", "Convierte las sobras en relleno de tortilla"],
+      imageUrl: "",
+    };
+  }
+
+  private title(req: RecipeRequestBody, mainName: string): string {
+    const desiredDish = this.cleanText(req.desiredDish);
+    if (desiredDish) return desiredDish;
+    return `${mainName} facil en sarten`;
+  }
+
+  private ingredients(req: RecipeRequestBody): JsonRecord[] {
+    const names = this.ingredientNamesFromRequest(req);
+    const items: JsonRecord[] = [];
+    for (const name of names) {
+      items.push({
+        name,
+        quantity: items.length === 0 ? 200 : 100,
+        unit: "g",
+        substitutions: [],
+        budgetSubstitutions: [],
+        baseQuantity: items.length === 0 ? 200 : 100,
+      });
+      if (items.length >= 6) break;
+    }
+
+    items.push({
+      name: "aceite de oliva",
+      quantity: 1,
+      unit: "cucharada",
+      substitutions: ["aceite de girasol"],
+      budgetSubstitutions: ["aceite de girasol"],
+      baseQuantity: 1,
+    });
+
+    return items;
+  }
+
+  private ingredientNamesFromRequest(req: RecipeRequestBody): string[] {
+    const names: string[] = [];
+    this.pushClean(names, req.mainIngredient);
+    if (Array.isArray(req.availableIngredients)) {
+      for (const ingredient of req.availableIngredients) this.pushClean(names, ingredient);
+    }
+    if (names.length === 0) this.pushClean(names, req.desiredDish);
+    if (names.length === 0) names.push("ingrediente principal");
+    return names;
+  }
+
+  private ingredientNames(ingredients: JsonRecord[]): string[] {
+    const names: string[] = [];
+    for (const ingredient of ingredients) {
+      const name = this.cleanText(ingredient.name);
+      if (name) names.push(name);
+    }
+    return names;
+  }
+
+  private steps(mainName: string): JsonRecord[] {
+    return [
+      {
+        title: "Preparar ingredientes",
+        instruction: `Lava, seca y corta ${mainName} en piezas medianas para que se cocine de forma uniforme.`,
+        text: `Lava, seca y corta ${mainName} en piezas medianas para que se cocine de forma uniforme.`,
+        timeMinutes: 5,
+        visualCue: "Piezas limpias y de tamano parecido.",
+        timerSeconds: 300,
+        stepIngredients: [mainName],
+        beginnerTip: "Si no sabes el tamano, busca piezas que quepan comodamente en una cuchara.",
+        commonMistake: "Cortar unas piezas enormes y otras muy pequenas.",
+        visualReference: "Los ingredientes se ven ordenados y listos para cocinar.",
+      },
+      {
+        title: "Cocinar base",
+        instruction: `Calienta una cucharada de aceite a fuego medio, anade ${mainName} y cocina removiendo durante 8 a 10 minutos.`,
+        text: `Calienta una cucharada de aceite a fuego medio, anade ${mainName} y cocina removiendo durante 8 a 10 minutos.`,
+        timeMinutes: 10,
+        visualCue: "Empieza a dorarse suavemente sin quemarse.",
+        timerSeconds: 600,
+        stepIngredients: [mainName, "aceite de oliva"],
+        beginnerTip: "Fuego medio significa que chisporrotea suave, no de forma agresiva.",
+        commonMistake: "Subir mucho el fuego para ir mas rapido.",
+        visualReference: "Color mas intenso y textura mas tierna.",
+      },
+      {
+        title: "Ajustar y servir",
+        instruction: "Prueba, ajusta sal y pimienta, cocina 2 minutos mas si hace falta y sirve caliente.",
+        text: "Prueba, ajusta sal y pimienta, cocina 2 minutos mas si hace falta y sirve caliente.",
+        timeMinutes: 3,
+        visualCue: "Sabor equilibrado y textura tierna.",
+        timerSeconds: 180,
+        stepIngredients: ["sal", "pimienta"],
+        beginnerTip: "Anade sal poco a poco; siempre puedes poner mas.",
+        commonMistake: "No probar antes de servir.",
+        visualReference: "Plato caliente, sin exceso de liquido y listo para comer.",
+      },
+    ];
+  }
+
+  private pushClean(target: string[], value: unknown): void {
+    const text = this.cleanText(value);
+    if (text && !target.includes(text)) target.push(text);
+  }
+
+  private cleanText(value: unknown): string {
+    return typeof value === "string" ? value.trim() : "";
+  }
+
+  private positiveInteger(value: unknown, fallback: number): number {
+    const numberValue = Number(value);
+    if (!Number.isFinite(numberValue) || numberValue <= 0) return fallback;
+    return Math.max(1, Math.round(numberValue));
   }
 }
 
@@ -1397,6 +1549,7 @@ class GenerateRecipeHandler {
   private readonly guard = new SupabaseRecipeGuard();
   private readonly geminiFallbackProvider = new GeminiRecipeProvider(this.promptBuilder);
   private readonly provider = new AiGatewayRecipeProvider(this.promptBuilder);
+  private readonly localFallbackProvider = new LocalRecipeFallbackProvider();
   private readonly cache = new RecipeCache();
   private readonly detailsValidator = new CulinaryDetailsValidator();
   private readonly timeoutConfig = new RecipeGenerationTimeoutConfig();
@@ -1438,7 +1591,9 @@ class GenerateRecipeHandler {
       }
 
       const generation = await this.generateWithProviderFallback(body, budget, logger);
-      const postGenerationTasks: Promise<void>[] = [this.cache.set(user.id, cached.key, generation.recipe)];
+      const postGenerationTasks: Promise<void>[] = generation.provider === "local-fallback"
+        ? []
+        : [this.cache.set(user.id, cached.key, generation.recipe)];
       if (!access.isPremium) postGenerationTasks.push(this.guard.incrementUsage(user.id, access.today, mode));
       await Promise.all(postGenerationTasks);
       logger.info("request_completed", {
@@ -1551,7 +1706,7 @@ class GenerateRecipeHandler {
     } catch (gatewayError) {
       if (!this.shouldUseGeminiFallback(gatewayError)) throw gatewayError;
       if (!budget.canStart(4000)) {
-        throw new Error("AI Gateway fallo y no queda tiempo seguro para intentar Gemini sin superar el limite de Vercel.");
+        return this.generateLocalFallback(body, logger, budget, gatewayError, "gateway_timeout_budget_exhausted");
       }
 
       logger.error("provider_failed_using_fallback", gatewayError, {
@@ -1579,11 +1734,27 @@ class GenerateRecipeHandler {
         console.error("Gemini fallback failed", {
           error: geminiError instanceof Error ? geminiError.message : geminiError,
         });
-        const gatewayMessage = gatewayError instanceof Error ? gatewayError.message : "AI Gateway fallo";
-        const geminiMessage = geminiError instanceof Error ? geminiError.message : "Gemini fallo";
-        throw new Error(`${gatewayMessage} Fallback Gemini tambien fallo: ${geminiMessage}`);
+        return this.generateLocalFallback(body, logger, budget, geminiError, "all_ai_providers_failed");
       }
     }
+  }
+
+  private generateLocalFallback(
+    body: RecipeRequestBody,
+    logger: RecipeGenerationLogger,
+    budget: RecipeGenerationBudget,
+    cause: unknown,
+    reason: string,
+  ): RecipeGenerationResult {
+    const local = this.localFallbackProvider.generate(body);
+    logger.error("local_fallback_used", cause, {
+      reason,
+      provider: local.provider,
+      model: local.model,
+      fallbackUsed: true,
+      latencyMs: budget.elapsedMs(),
+    });
+    return { ...local, fallbackUsed: true };
   }
 
   private shouldUseGeminiFallback(error: unknown): boolean {

@@ -52,6 +52,7 @@ Las claves de Gemini, Vercel AI Gateway, Stripe y la service role de Supabase no
 - Vercel Functions para recetas, importacion, batch cooking, imagenes, pagos y webhooks.
 - Vercel AI Gateway como proveedor principal de IA.
 - Gemini como fallback backend.
+- Fallback local de emergencia si los proveedores de IA no responden a tiempo.
 - Cache de recetas por usuario y limites de uso para usuarios gratuitos.
 - Supabase Edge Functions pueden existir por compatibilidad, pero no son el flujo principal de generacion desde la app.
 

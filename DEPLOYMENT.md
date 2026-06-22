@@ -106,10 +106,14 @@ SUPABASE_SERVICE_ROLE_KEY=
 VERCEL_AI_API=
 AI_GATEWAY_MODEL=
 AI_GATEWAY_TEXT_MODEL=
+AI_GATEWAY_TIMEOUT_MS=38000
+AI_GATEWAY_REPAIR_TIMEOUT_MS=8000
+RECIPE_GENERATION_TOTAL_BUDGET_MS=52000
 
 # Fallback Gemini
 GEMINI_API_KEY=
 GEMINI_RECIPE_MODEL=gemini-2.5-flash
+GEMINI_RECIPE_TIMEOUT_MS=9000
 
 # Stripe
 STRIPE_SECRET_KEY=
@@ -147,7 +151,8 @@ vercel.cmd env pull
 4. Vercel comprueba rate limit, premium y cache.
 5. Vercel intenta generar con AI Gateway.
 6. Si AI Gateway falla y queda presupuesto de tiempo, Vercel intenta Gemini.
-7. La respuesta se normaliza, valida, cachea y devuelve con contrato estable:
+7. Si ambos proveedores fallan por timeout o disponibilidad, Vercel devuelve una receta local de emergencia marcada como `provider: "local-fallback"` y no la guarda en cache.
+8. La respuesta se normaliza, valida, cachea cuando procede y devuelve con contrato estable:
 
 ```json
 {

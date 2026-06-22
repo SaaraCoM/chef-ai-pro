@@ -277,7 +277,7 @@ class AiGatewayBatchCookingProvider {
     return process.env.AI_GATEWAY_BATCH_MODEL
       || process.env.AI_GATEWAY_TEXT_MODEL
       || process.env.AI_GATEWAY_MODEL
-      || "deepseek/deepseek-v3.2";
+      || "xiaomi/mimo-v2.5";
   }
 
   private getLanguageModel() {

@@ -1193,7 +1193,7 @@ REPARACION: devuelve un JSON de receta mas corto, completo y parseable. Maximo 6
   private getModel(): string {
     return process.env.AI_GATEWAY_TEXT_MODEL
       || process.env.AI_GATEWAY_MODEL
-      || "deepseek/deepseek-v3.2";
+      || "xiaomi/mimo-v2.5";
   }
 
   private getLanguageModel(model: string) {

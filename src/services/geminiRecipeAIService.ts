@@ -323,7 +323,10 @@ class GeminiRecipeAIService {
     const error = data.error;
     if (typeof error === "string") return error;
     if (error && typeof error === "object" && !Array.isArray(error)) {
-      const message = (error as { message?: unknown }).message;
+      const row = error as { code?: unknown; message?: unknown; user_message?: unknown };
+      if (typeof row.user_message === "string" && row.user_message.trim()) return row.user_message;
+      if (typeof row.code === "string" && row.code.trim()) return row.code;
+      const message = row.message;
       if (typeof message === "string" && message.trim()) return message;
     }
     const message = data.message;
@@ -357,6 +360,18 @@ class GeminiRecipeAIService {
 
   private friendlyGenerationMessage(message: unknown, details?: unknown): string {
     const text = `${String(message ?? "")} ${this.safeDetails(details)}`.toLowerCase();
+    if (text.includes("ai_provider_auth")) {
+      return "La IA no esta bien configurada en el servidor. Revisa VERCEL_AI_API y GEMINI_API_KEY en Vercel.";
+    }
+    if (text.includes("ai_recipe_generation_timeout")) {
+      return "La IA tardo demasiado en responder. Intentalo de nuevo en unos minutos.";
+    }
+    if (text.includes("ai_provider_rate_limited")) {
+      return "El proveedor de IA ha limitado temporalmente las solicitudes. Espera unos minutos o cambia el modelo principal.";
+    }
+    if (text.includes("ai_invalid_output")) {
+      return "La IA devolvio una receta incompleta o con formato invalido. Prueba de nuevo con una peticion mas concreta.";
+    }
     if (this.isVercelGatewayRateLimitText(text)) {
       return "Vercel AI Gateway ha limitado temporalmente este modelo. Si el fallback de Gemini tambien falla, espera unos minutos o cambia el modelo/configura creditos en Vercel.";
     }

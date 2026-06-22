@@ -25,21 +25,87 @@ interface RecipeGenerationResult extends RecipeProviderResult {
   fallbackUsed: boolean;
 }
 
+interface ProviderAttemptTrace {
+  provider: RecipeProviderName;
+  stage: string;
+  durationMs: number;
+  errorCode: string;
+  message: string;
+  retryable: boolean;
+}
+
+class AiRecipeGenerationError extends Error {
+  readonly code: string;
+  readonly userMessage: string;
+  readonly provider: RecipeProviderName | null;
+  readonly retryable: boolean;
+  readonly httpStatus: number;
+  readonly attempts: ProviderAttemptTrace[];
+
+  constructor(attempts: ProviderAttemptTrace[]) {
+    const code = AiRecipeGenerationError.codeFor(attempts);
+    const userMessage = AiRecipeGenerationError.userMessageFor(code, attempts);
+    super(userMessage);
+    this.name = "AiRecipeGenerationError";
+    this.code = code;
+    this.userMessage = userMessage;
+    this.provider = attempts.length > 0 ? attempts[attempts.length - 1].provider : null;
+    this.retryable = attempts.some((attempt) => attempt.retryable);
+    this.httpStatus = AiRecipeGenerationError.statusFor(code);
+    this.attempts = attempts;
+  }
+
+  private static codeFor(attempts: ProviderAttemptTrace[]): string {
+    if (attempts.some((attempt) => attempt.errorCode === "AI_PROVIDER_AUTH")) return "AI_PROVIDER_AUTH";
+    if (attempts.every((attempt) => attempt.errorCode === "AI_PROVIDER_RATE_LIMITED")) return "AI_PROVIDER_RATE_LIMITED";
+    if (attempts.every((attempt) => attempt.errorCode === "AI_RECIPE_GENERATION_TIMEOUT")) return "AI_RECIPE_GENERATION_TIMEOUT";
+    if (attempts.some((attempt) => attempt.errorCode === "AI_INVALID_OUTPUT")) return "AI_INVALID_OUTPUT";
+    if (attempts.some((attempt) => attempt.errorCode === "AI_PROVIDER_RATE_LIMITED")) return "AI_PROVIDER_RATE_LIMITED";
+    if (attempts.some((attempt) => attempt.errorCode === "AI_RECIPE_GENERATION_TIMEOUT")) return "AI_RECIPE_GENERATION_TIMEOUT";
+    return "AI_PROVIDER_ERROR";
+  }
+
+  private static statusFor(code: string): number {
+    if (code === "AI_PROVIDER_RATE_LIMITED") return 429;
+    if (code === "AI_INVALID_OUTPUT") return 502;
+    if (code === "AI_RECIPE_GENERATION_TIMEOUT") return 503;
+    if (code === "AI_PROVIDER_AUTH") return 503;
+    return 502;
+  }
+
+  private static userMessageFor(code: string, attempts: ProviderAttemptTrace[]): string {
+    const providerSummary = attempts.map((attempt) => `${attempt.provider}: ${attempt.errorCode}`).join(" / ");
+    if (code === "AI_PROVIDER_AUTH") {
+      return "La IA no esta bien configurada en el servidor. Revisa las claves de Vercel AI Gateway y Gemini.";
+    }
+    if (code === "AI_PROVIDER_RATE_LIMITED") {
+      return "El proveedor de IA ha limitado temporalmente las solicitudes. Espera unos minutos o cambia el modelo principal.";
+    }
+    if (code === "AI_RECIPE_GENERATION_TIMEOUT") {
+      return "La IA tardo demasiado en responder. Intentalo de nuevo en unos minutos.";
+    }
+    if (code === "AI_INVALID_OUTPUT") {
+      return "La IA devolvio una receta incompleta o con formato invalido. Prueba de nuevo con una peticion mas concreta.";
+    }
+    return `No se pudo generar la receta con los proveedores disponibles. ${providerSummary}`;
+  }
+}
+
 class RecipeGenerationTimeoutConfig {
   totalBudgetMs(): number {
-    return this.readMilliseconds("RECIPE_GENERATION_TOTAL_BUDGET_MS", 52000, 30000, 56000);
+    return this.readMilliseconds("RECIPE_GENERATION_TOTAL_BUDGET_MS", 56000, 30000, 57000);
   }
 
   aiGatewayMs(): number {
-    return this.readMilliseconds("AI_GATEWAY_TIMEOUT_MS", 38000, 12000, 45000);
+    return this.readMilliseconds("AI_GATEWAY_TIMEOUT_MS", 28000, 12000, 38000);
   }
 
   aiGatewayRepairMs(): number {
-    return this.readMilliseconds("AI_GATEWAY_REPAIR_TIMEOUT_MS", 8000, 4000, 12000);
+    return this.readMilliseconds("AI_GATEWAY_REPAIR_TIMEOUT_MS", 6000, 4000, 10000);
   }
 
   geminiMs(): number {
-    return this.readMilliseconds("GEMINI_RECIPE_TIMEOUT_MS", 9000, 4000, 12000);
+    return this.readMilliseconds("GEMINI_RECIPE_TIMEOUT_MS", 14000, 5000, 18000);
   }
 
   maxOutputTokens(): number {
@@ -981,8 +1047,8 @@ class SupabaseRecipeGuard {
 class GeminiRecipeProvider {
   private readonly canonicalizer = new RecipeJsonCanonicalizer();
   private readonly timeoutConfig = new RecipeGenerationTimeoutConfig();
-  private readonly maxAttempts = 1;
-  private readonly retryDelaysMs = [0];
+  private readonly maxAttempts = 2;
+  private readonly retryDelaysMs = [650, 0];
 
   constructor(private readonly promptBuilder: RecipePromptBuilder) {}
 
@@ -1569,15 +1635,23 @@ class GenerateRecipeHandler {
   }
 
   private sendError(res: any, status: number, error: unknown, requestId: string): void {
-    const message = error instanceof Error ? error.message : "Error interno del servidor";
+    const generationError = error instanceof AiRecipeGenerationError ? error : null;
+    const message = generationError?.userMessage ?? (error instanceof Error ? error.message : "Error interno del servidor");
     const code = this.errorCode(status, error);
     res.status(status).json({
       ok: false,
+      success: false,
       error: {
         code,
         message,
+        user_message: message,
         retryable: this.isRetryableStatus(status),
         provider: this.errorProvider(error),
+        details: generationError ? {
+          stage: "ai_generation",
+          fallback_attempted: generationError.attempts.length > 1,
+          attempts: generationError.attempts,
+        } : undefined,
       },
       meta: { requestId },
       code: status,
@@ -1605,6 +1679,7 @@ class GenerateRecipeHandler {
   }
 
   private errorCode(status: number, error: unknown): string {
+    if (error instanceof AiRecipeGenerationError) return error.code;
     const message = error instanceof Error ? error.message.toLowerCase() : "";
     if (status === 401) return "AUTH_REQUIRED";
     if (status === 403) return "PREMIUM_REQUIRED";
@@ -1619,6 +1694,7 @@ class GenerateRecipeHandler {
   }
 
   private errorProvider(error: unknown): string | null {
+    if (error instanceof AiRecipeGenerationError) return error.provider;
     const message = error instanceof Error ? error.message.toLowerCase() : "";
     if (message.includes("gemini")) return "gemini";
     if (this.isProviderRateLimitMessage(message)) return "vercel-ai-gateway";
@@ -1637,9 +1713,13 @@ class GenerateRecipeHandler {
   ): Promise<RecipeGenerationResult> {
     if (!this.circuitBreaker.canCall("vercel-ai-gateway")) {
       logger.info("provider_circuit_open", this.circuitBreaker.snapshot("vercel-ai-gateway"));
-      return this.generateWithGeminiFallback(body, budget, logger, new Error("AI Gateway circuit open"));
+      const circuitError = new Error("AI Gateway circuit open");
+      return this.generateWithGeminiFallback(body, budget, logger, [
+        this.providerAttempt("vercel-ai-gateway", "circuit_open", 0, circuitError),
+      ]);
     }
 
+    const gatewayStartedAt = Date.now();
     try {
       const result = await this.provider.generate(body, budget);
       this.circuitBreaker.recordSuccess("vercel-ai-gateway");
@@ -1652,20 +1732,35 @@ class GenerateRecipeHandler {
       return { ...result, fallbackUsed: false };
     } catch (gatewayError) {
       this.circuitBreaker.recordFailure("vercel-ai-gateway", gatewayError);
+      const gatewayAttempt = this.providerAttempt(
+        "vercel-ai-gateway",
+        "primary_generation",
+        Date.now() - gatewayStartedAt,
+        gatewayError,
+      );
       if (!this.shouldUseGeminiFallback(gatewayError)) throw gatewayError;
       if (!budget.canStart(4000)) {
-        throw new Error("AI Gateway fallo y no queda tiempo seguro para intentar Gemini sin superar el limite de Vercel.");
+        throw new AiRecipeGenerationError([
+          gatewayAttempt,
+          this.providerAttempt(
+            "gemini",
+            "fallback_skipped_no_budget",
+            0,
+            new Error("No queda tiempo seguro para iniciar Gemini sin superar el limite de Vercel."),
+          ),
+        ]);
       }
 
       logger.error("provider_failed_using_fallback", gatewayError, {
         provider: "vercel-ai-gateway",
+        errorCode: gatewayAttempt.errorCode,
         latencyMs: budget.elapsedMs(),
       });
       console.error("AI Gateway failed; using Gemini fallback", {
         error: gatewayError instanceof Error ? gatewayError.message : gatewayError,
       });
 
-      return this.generateWithGeminiFallback(body, budget, logger, gatewayError);
+      return this.generateWithGeminiFallback(body, budget, logger, [gatewayAttempt]);
     }
   }
 
@@ -1673,13 +1768,17 @@ class GenerateRecipeHandler {
     body: RecipeRequestBody,
     budget: RecipeGenerationBudget,
     logger: RecipeGenerationLogger,
-    cause: unknown,
+    attempts: ProviderAttemptTrace[],
   ): Promise<RecipeGenerationResult> {
     if (!this.circuitBreaker.canCall("gemini")) {
       logger.info("provider_circuit_open", this.circuitBreaker.snapshot("gemini"));
-      throw new Error("Gemini esta temporalmente deshabilitado por fallos recientes. Intentalo de nuevo en unos minutos.");
+      throw new AiRecipeGenerationError([
+        ...attempts,
+        this.providerAttempt("gemini", "circuit_open", 0, new Error("Gemini circuit open")),
+      ]);
     }
 
+    const geminiStartedAt = Date.now();
     try {
       const fallback = await this.geminiFallbackProvider.generate(body, budget);
       this.circuitBreaker.recordSuccess("gemini");
@@ -1692,15 +1791,60 @@ class GenerateRecipeHandler {
       return { ...fallback, fallbackUsed: true };
     } catch (geminiError) {
       this.circuitBreaker.recordFailure("gemini", geminiError);
+      const geminiAttempt = this.providerAttempt(
+        "gemini",
+        "fallback_generation",
+        Date.now() - geminiStartedAt,
+        geminiError,
+      );
       logger.error("fallback_failed", geminiError, {
         provider: "gemini",
+        errorCode: geminiAttempt.errorCode,
         latencyMs: budget.elapsedMs(),
       });
       console.error("Gemini fallback failed", {
         error: geminiError instanceof Error ? geminiError.message : geminiError,
       });
-      throw new Error("No se pudo generar una receta con IA. AI Gateway y Gemini fallaron o tardaron demasiado. Intentalo de nuevo en unos minutos.");
+      throw new AiRecipeGenerationError([...attempts, geminiAttempt]);
     }
+  }
+
+  private providerAttempt(provider: RecipeProviderName, stage: string, durationMs: number, error: unknown): ProviderAttemptTrace {
+    const message = error instanceof Error ? error.message : String(error);
+    const errorCode = this.providerAttemptCode(message);
+    return {
+      provider,
+      stage,
+      durationMs,
+      errorCode,
+      message: this.safeProviderMessage(message),
+      retryable: this.isRetryableProviderError(errorCode),
+    };
+  }
+
+  private providerAttemptCode(message: string): string {
+    const text = message.toLowerCase();
+    if (this.isProviderRateLimitMessage(text) || text.includes("demasiadas solicitudes")) return "AI_PROVIDER_RATE_LIMITED";
+    if (text.includes("api_key") || text.includes("api key") || text.includes("unauthorized") || text.includes("auth")) return "AI_PROVIDER_AUTH";
+    if (text.includes("timeout") || text.includes("aborted") || text.includes("tardando demasiado") || text.includes("no queda tiempo")) return "AI_RECIPE_GENERATION_TIMEOUT";
+    if (text.includes("json") || text.includes("receta incompleta") || text.includes("no output generated")) return "AI_INVALID_OUTPUT";
+    if (text.includes("saturado") || text.includes("provider status") || text.includes("gateway")) return "AI_PROVIDER_UNAVAILABLE";
+    return "AI_PROVIDER_ERROR";
+  }
+
+  private safeProviderMessage(message: string): string {
+    return message
+      .replace(/key=([^&\s]+)/gi, "key=[redacted]")
+      .replace(/Bearer\s+[A-Za-z0-9._-]+/g, "Bearer [redacted]")
+      .slice(0, 240);
+  }
+
+  private isRetryableProviderError(code: string): boolean {
+    return code === "AI_PROVIDER_RATE_LIMITED"
+      || code === "AI_RECIPE_GENERATION_TIMEOUT"
+      || code === "AI_INVALID_OUTPUT"
+      || code === "AI_PROVIDER_UNAVAILABLE"
+      || code === "AI_PROVIDER_ERROR";
   }
 
   private shouldUseGeminiFallback(error: unknown): boolean {
@@ -1752,6 +1896,7 @@ class GenerateRecipeHandler {
   }
 
   private statusFor(error: unknown): number {
+    if (error instanceof AiRecipeGenerationError) return error.httpStatus;
     const rateLimitStatus = statusForRateLimit(error);
     if (rateLimitStatus) return rateLimitStatus;
     const message = error instanceof Error ? error.message.toLowerCase() : "";
@@ -1776,6 +1921,12 @@ class GenerateRecipeHandler {
   }
 
   private errorDetails(error: unknown): string {
+    if (error instanceof AiRecipeGenerationError) {
+      return JSON.stringify({
+        code: error.code,
+        attempts: error.attempts,
+      });
+    }
     if (!(error instanceof Error)) return "";
     const message = error.message.toLowerCase();
     if (message.includes("faltan variables de supabase")) {

@@ -385,10 +385,10 @@ class GeminiRecipeAIService {
       return "Vercel AI Gateway ha limitado temporalmente este modelo. Si el fallback de Gemini tambien falla, espera unos minutos o cambia el modelo/configura creditos en Vercel.";
     }
     if (text.includes("provider status 503") || text.includes("status 503") || text.includes("saturado")) {
-      return "Gemini 2.5 Flash esta saturado temporalmente. Espera unos segundos e intentalo de nuevo.";
+      return "Gemini esta saturado temporalmente. Espera unos segundos e intentalo de nuevo.";
     }
     if (text.includes("provider status 429") || text.includes("demasiadas solicitudes")) {
-      return "Demasiadas solicitudes a Gemini 2.5 Flash. Espera un momento e intentalo de nuevo.";
+      return "Demasiadas solicitudes a Gemini. Espera un momento e intentalo de nuevo.";
     }
     if (text.includes("json invalido") || text.includes("json incompleto") || text.includes("receta incompleta")) {
       return "La IA devolvio una receta incompleta. He reforzado el reintento automatico; prueba de nuevo con una peticion un poco mas concreta.";

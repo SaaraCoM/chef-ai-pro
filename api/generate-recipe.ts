@@ -111,11 +111,11 @@ class RecipeGenerationTimeoutConfig {
   }
 
   aiGatewayMs(): number {
-    return this.readMilliseconds("AI_GATEWAY_TIMEOUT_MS", 28000, 12000, 38000);
+    return this.readMilliseconds("AI_GATEWAY_TIMEOUT_MS", 18000, 8000, 28000);
   }
 
   aiGatewayRepairMs(): number {
-    return this.readMilliseconds("AI_GATEWAY_REPAIR_TIMEOUT_MS", 6000, 4000, 10000);
+    return this.readMilliseconds("AI_GATEWAY_REPAIR_TIMEOUT_MS", 5000, 3000, 8000);
   }
 
   geminiMs(): number {
@@ -123,11 +123,11 @@ class RecipeGenerationTimeoutConfig {
   }
 
   maxOutputTokens(): number {
-    return this.readMilliseconds("RECIPE_MAX_OUTPUT_TOKENS", 3072, 1500, 4096);
+    return this.readMilliseconds("RECIPE_MAX_OUTPUT_TOKENS", 2200, 1200, 3200);
   }
 
   repairMaxOutputTokens(): number {
-    return this.readMilliseconds("RECIPE_REPAIR_MAX_OUTPUT_TOKENS", 2048, 1000, 3072);
+    return this.readMilliseconds("RECIPE_REPAIR_MAX_OUTPUT_TOKENS", 1500, 900, 2400);
   }
 
   private readMilliseconds(name: string, fallback: number, min: number, max: number): number {
@@ -852,76 +852,28 @@ class RecipeContentValidator {
 }
 
 class RecipePromptBuilder {
-  private readonly systemPrompt = "Genera recetas reales, claras y cocinables. Respeta raciones, utensilios, presupuesto, nivel de cocina y restricciones. Devuelve siempre JSON valido sin Markdown. Actua como chef docente de nivel cero para personas que no saben cocinar y como agente nutricional prudente. Cada paso debe tener title corto e instruction detallada; text debe repetir la instruction por compatibilidad. La instruction debe empezar con un verbo e indicar accion, ingrediente o utensilio, intensidad, tiempo y senal de exito. Divide la receta en pasos pequenos, pero evita respuestas largas innecesarias. Explica terminos tecnicos dentro de beginnerTip. commonMistake debe advertir errores como fuego demasiado alto, no esperar a que hierva, remover de mas o cortar piezas demasiado grandes. visualReference debe describir como deberia verse el alimento en ese paso, como referencia visual/foto textual. Para pasos con espera o duracion, rellena timeMinutes y timerSeconds; si no hace falta temporizador, usa 0. visualCue debe ser una senal concreta y stepIngredients solo los ingredientes usados en ese paso. Incluye budget, studentShopping y beginnerGuide optimizados para estudiante que vive solo: barato, rapido, pocos utensilios y compra minima. No sugieras menu semanal ni plan semanal dentro de la receta. Calcula nutritionAnalysis con estimaciones coherentes por racion y totales: macros, fibra, azucar, sodio, puntuacion 0-100, balance, puntos positivos y avisos. stepInsights puede ser [] o contener maximo 3 notas muy utiles. No des consejos medicos ni prometas precision clinica.";
+  private readonly systemPrompt = "Genera recetas reales, claras y cocinables. Devuelve solo JSON valido sin Markdown. Prioriza latencia baja: receta compacta, util y completa, sin explicaciones fuera del JSON. Respeta raciones, utensilios disponibles, restricciones y presupuesto estudiante. Cada paso debe ser accionable para alguien principiante: verbo inicial, utensilio/ingrediente, tiempo si aplica y senal de exito. No des consejos medicos ni prometas precision clinica.";
 
-  private readonly schemaHint = `JSON exacto:
+  private readonly schemaHint = `Devuelve un unico objeto JSON con esta forma compacta:
 {
-  "id": "uuid",
   "title": "",
-  "summary": { "whatItIs": "", "difficulty": "", "estimatedTimeMinutes": 0 },
+  "summary": { "whatItIs": "", "difficulty": "Facil", "estimatedTimeMinutes": 0 },
   "assumptions": [],
   "kcal": 0,
   "servings": 0,
-  "baseServings": 0,
   "ingredients": [ { "name": "", "quantity": 0, "unit": "", "substitutions": [], "budgetSubstitutions": [], "baseQuantity": 0 } ],
   "tools": [ { "name": "", "alternative": "" } ],
-  "steps": [ { "title": "", "instruction": "", "text": "", "timeMinutes": 0, "visualCue": "", "timerSeconds": 0, "stepIngredients": [], "beginnerTip": "", "commonMistake": "", "visualReference": "" } ],
-  "machineInstructions": [
-    {
-      "type": "cafetera_universal",
-      "appliesToStep": 1,
-      "data": {
-        "titulo": "Extraccion de cafe",
-        "tipoExtraccion": "espresso",
-        "cafeGramos": "18 g",
-        "molienda": "fina",
-        "aguaMl": "36 ml",
-        "ratio": "1:2",
-        "tiempoExtraccionSegundos": "25-30",
-        "temperaturaC": "90-94",
-        "presionBar": "9",
-        "resultadoEsperado": "",
-        "senalesCorrectas": "",
-        "ajustes": { "saleAcido": "", "saleAmargo": "", "saleAguado": "", "sobreextraido": "" },
-        "alternativaCapsula": ""
-      }
-    },
-    {
-      "type": "thermomix",
-      "appliesToStep": 1,
-      "data": {
-        "titulo": "Paso con Thermomix",
-        "accion": "",
-        "tiempo": "",
-        "temperatura": "",
-        "velocidad": "",
-        "giroInverso": false,
-        "mariposa": false,
-        "varoma": false,
-        "cubilete": "",
-        "espatula": "",
-        "estadoEsperado": ""
-      }
-    }
-  ],
+  "steps": [ { "title": "", "instruction": "", "text": "", "timeMinutes": 0, "timerSeconds": 0, "visualCue": "", "stepIngredients": [], "beginnerTip": "", "commonMistake": "", "visualReference": "" } ],
+  "machineInstructions": [],
   "keyPoints": { "criticalTechniques": [], "commonMistakes": [], "howToKnowItIsDone": [] },
-  "nutritionAnalysis": {
-    "perServing": { "kcal": 0, "proteinGrams": 0, "carbsGrams": 0, "fatGrams": 0, "fiberGrams": 0, "sugarGrams": 0, "sodiumMilligrams": 0 },
-    "total": { "kcal": 0, "proteinGrams": 0, "carbsGrams": 0, "fatGrams": 0, "fiberGrams": 0, "sugarGrams": 0, "sodiumMilligrams": 0 },
-    "healthScore": 0,
-    "macroBalance": "",
-    "highlights": [],
-    "cautions": [],
-    "stepInsights": [ { "title": "", "instruction": "" } ],
-    "disclaimer": ""
-  },
+  "nutritionAnalysis": { "perServing": { "kcal": 0, "proteinGrams": 0, "carbsGrams": 0, "fatGrams": 0, "fiberGrams": 0, "sugarGrams": 0, "sodiumMilligrams": 0 }, "total": { "kcal": 0, "proteinGrams": 0, "carbsGrams": 0, "fatGrams": 0, "fiberGrams": 0, "sugarGrams": 0, "sodiumMilligrams": 0 }, "healthScore": 0, "macroBalance": "", "highlights": [], "cautions": [], "stepInsights": [], "disclaimer": "" },
   "budget": { "estimatedTotalEuros": 0, "estimatedPerServingEuros": 0, "confidence": "", "savingTips": [] },
   "studentShopping": { "buyOnlyIfMissing": [], "pantryBasics": [], "cheapSwaps": [] },
   "beginnerGuide": { "level": "Nivel cero", "techniques": [], "safetyWarnings": [], "weeklyCheapMenuIdeas": [] },
   "variations": [],
   "imageUrl": ""
 }
-Maximo: 10 ingredientes, 10 pasos, 12 machineInstructions, 3 puntos por lista, 4 savingTips, 4 cheapSwaps, 3 highlights, 3 cautions, 3 stepInsights y 3 variaciones. weeklyCheapMenuIdeas debe ser siempre []. imageUrl debe ser "". Cada paso debe tener title visible, instruction detallada, beginnerTip, commonMistake y visualReference. machineInstructions debe ser [] si no hay cafetera universal ni Thermomix. nutritionAnalysis debe ser completo pero conciso. Budget y compra son estimaciones orientativas para supermercado barato en Espana.`;
+Limites: 5-8 ingredientes, 5-7 pasos, 0-3 elementos por lista. text debe repetir instruction. imageUrl siempre "". weeklyCheapMenuIdeas siempre []. machineInstructions solo si hay Thermomix o cafetera.`;
 
   getSystemPrompt(): string {
     return this.systemPrompt;
@@ -943,13 +895,9 @@ Utensilios permitidos solo si son necesarios, pero evita priorizarlos=${this.joi
 Restricciones=${this.joinValues(req.dietaryRestrictions) || "(ninguna)"}
 ${fridgeLine}
 
-Regla de utensilios: no incluyas en tools ni en pasos ningun utensilio marcado como no disponible. Si una tecnica requiere uno de esos utensilios, adapta la receta o da una alternativa con utensilios disponibles/preferidos. Los utensilios de evitar solo pueden aparecer cuando no haya alternativa simple.
+Regla de utensilios: no incluyas en tools ni pasos utensilios no disponibles. Si una tecnica requiere uno, adapta la receta o da una alternativa simple con utensilios disponibles/preferidos. Los utensilios de evitar solo pueden aparecer si no hay alternativa simple.
 
-Thermomix: si el usuario marca Thermomix, robot de cocina o procesador de alimentos, trata ese equipo como Thermomix y adapta la receta para hacer todo o casi todo con Thermomix. Prioriza Thermomix para mezclar, triturar, batir, amasar, cocinar, sofreir, calentar, emulsionar, vapor y pasos guiados por tiempo/temperatura/velocidad. Solo usa otros utensilios cuando Thermomix no sea adecuada, haya una razon de seguridad, mejore claramente el resultado o sea imprescindible. En cada paso realizado con Thermomix incluye una entrada type="thermomix" en machineInstructions con appliesToStep y data: accion, tiempo, temperatura, velocidad, giroInverso, mariposa, varoma, cubilete, espatula y estadoEsperado. No metas esos parametros tecnicos dentro del texto principal salvo una referencia breve al uso de Thermomix.
-
-Maquina espresso: si el plato es cafe o bebida barista y el usuario tiene maquina espresso, da indicaciones domesticas concretas: dosis de cafe, molienda, ratio, tiempo de extraccion, peso en taza, temperatura aproximada si aplica, presion si aplica, textura de leche si aplica y ajustes de sabor para mas acidez, amargor, cuerpo o dulzor. Cubre espresso, ristretto, lungo, americano, latte, cappuccino, flat white, macchiato y moka cuando encaje.
-
-Cafetera universal: si el usuario tiene seleccionadas Cafetera Dolce Gusto y Maquina espresso, tratalas como una sola herramienta llamada Cafetera universal. No dupliques instrucciones para ambas maquinas ni incluyas ambas por separado en tools. Si cualquier paso requiere extraer cafe, espresso, ristretto, lungo, brew, cafe concentrado, cafe filtrado o equivalente, incluye una entrada type="cafetera_universal" en machineInstructions con appliesToStep y data: tipoExtraccion, cafeGramos, molienda, aguaMl o volumen final, ratio si aplica, tiempoExtraccionSegundos, temperaturaC si aplica, presionBar si aplica, resultadoEsperado, senalesCorrectas, ajustes para cafe acido/amargo/aguado/sobreextraido y alternativaCapsula. El texto principal del paso solo debe indicar que se prepare el cafe; los parametros tecnicos van en machineInstructions. Si solo aparece Dolce Gusto sin espresso, incluye al menos el nivel de agua en el paso o en machineInstructions si se extrae cafe.
+${this.specialToolRules(req)}
 
 ${this.schemaHint}`;
   }
@@ -971,6 +919,30 @@ ${this.schemaHint}`;
       if (typeof item === "string" && item.trim()) items.push(item.trim());
     }
     return items.join(", ");
+  }
+
+  private specialToolRules(req: RecipeRequestBody): string {
+    const tools = [
+      ...(Array.isArray(req.availableTools) ? req.availableTools : []),
+      ...(Array.isArray(req.avoidedTools) ? req.avoidedTools : []),
+    ]
+      .filter((tool): tool is string => typeof tool === "string")
+      .map((tool) => tool.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""));
+
+    const hasThermomix = tools.some((tool) => tool.includes("thermomix") || tool.includes("robot") || tool.includes("procesador"));
+    const hasEspresso = tools.some((tool) => tool.includes("espresso") || tool.includes("cafetera universal"));
+    const hasCapsule = tools.some((tool) => tool.includes("dolce gusto") || tool.includes("capsula") || tool.includes("cafetera universal"));
+    const lines: string[] = [];
+
+    if (hasThermomix) {
+      lines.push("Thermomix: priorizala para mezclar, triturar, cocinar, sofreir, vapor o amasar cuando encaje. En pasos Thermomix agrega machineInstructions type=\"thermomix\" con accion, tiempo, temperatura, velocidad, giroInverso, mariposa, varoma, cubilete, espatula y estadoEsperado.");
+    }
+
+    if (hasEspresso || hasCapsule) {
+      lines.push("Cafe: si hay extraccion, usa machineInstructions type=\"cafetera_universal\" con tipoExtraccion, cafeGramos, molienda, aguaMl, ratio, tiempoExtraccionSegundos, temperaturaC, presionBar, resultadoEsperado, senalesCorrectas y alternativaCapsula. El texto principal solo debe decir que se prepare el cafe.");
+    }
+
+    return lines.join("\n");
   }
 }
 
@@ -1070,7 +1042,18 @@ class GeminiRecipeProvider {
     const apiKey = this.getApiKey();
     if (!apiKey) throw new Error("Falta GEMINI_API_KEY en Vercel.");
 
-    return this.generateWithModel(req, apiKey, process.env.GEMINI_RECIPE_MODEL || "gemini-2.5-flash", budget);
+    const errors: string[] = [];
+    for (const model of this.getModels()) {
+      if (!budget.canStart(4000)) break;
+      try {
+        return await this.generateWithModel(req, apiKey, model, budget);
+      } catch (error) {
+        errors.push(`${model}: ${error instanceof Error ? error.message : String(error)}`);
+        if (!this.shouldTryNextModel(error)) throw error;
+      }
+    }
+
+    throw new Error(`Gemini no pudo generar con ningun modelo configurado. ${this.describeModelErrors(errors)}`);
   }
 
   private getApiKey(): string {
@@ -1080,6 +1063,29 @@ class GeminiRecipeProvider {
       || "";
   }
 
+  private getModels(): string[] {
+    const configured = typeof process.env.GEMINI_RECIPE_MODEL === "string"
+      ? process.env.GEMINI_RECIPE_MODEL.trim()
+      : "";
+    const preferConfigured = configured && configured !== "gemini-2.5-flash";
+    const models = preferConfigured
+      ? [configured, "gemini-2.0-flash-lite", "gemini-2.0-flash", "gemini-1.5-flash", "gemini-2.5-flash"]
+      : ["gemini-2.0-flash-lite", "gemini-2.0-flash", "gemini-1.5-flash", configured || "gemini-2.5-flash"];
+    return this.uniqueModels(models);
+  }
+
+  private uniqueModels(models: string[]): string[] {
+    const unique: string[] = [];
+    const seen = new Set<string>();
+    for (const model of models) {
+      const normalized = model.trim();
+      if (!normalized || seen.has(normalized)) continue;
+      seen.add(normalized);
+      unique.push(normalized);
+    }
+    return unique;
+  }
+
   private async generateWithModel(req: RecipeRequestBody, apiKey: string, model: string, budget: RecipeGenerationBudget): Promise<RecipeProviderResult> {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
@@ -1087,7 +1093,7 @@ class GeminiRecipeProvider {
       let response: Response;
       try {
         const timeoutMs = budget.timeoutMs("intentar Gemini", this.timeoutConfig.geminiMs(), 4000);
-        response = await this.requestProvider(url, this.buildPayload(req, attempt > 1), timeoutMs);
+        response = await this.requestProvider(url, this.buildPayload(req, attempt > 1), timeoutMs, model);
       } catch (error) {
         if (this.isTimeoutError(error) || attempt === this.maxAttempts) throw error;
         console.error("Gemini provider request failed", {
@@ -1158,7 +1164,7 @@ class GeminiRecipeProvider {
     };
   }
 
-  private async requestProvider(url: string, payload: unknown, timeoutMs: number): Promise<Response> {
+  private async requestProvider(url: string, payload: unknown, timeoutMs: number, model: string): Promise<Response> {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -1171,9 +1177,9 @@ class GeminiRecipeProvider {
       });
     } catch (error) {
       if (this.isAbortError(error)) {
-        throw new Error("Gemini 2.5 Flash esta tardando demasiado. Espera unos segundos e intentalo de nuevo.");
+        throw new Error(`Gemini (${model}) esta tardando demasiado. Espera unos segundos e intentalo de nuevo.`);
       }
-      throw new Error("No se pudo contactar con Gemini 2.5 Flash. Intentalo de nuevo.");
+      throw new Error(`No se pudo contactar con Gemini (${model}). Intentalo de nuevo.`);
     } finally {
       clearTimeout(timeout);
     }
@@ -1214,6 +1220,28 @@ class GeminiRecipeProvider {
 
   private isTimeoutError(error: unknown): boolean {
     return error instanceof Error && error.message.toLowerCase().includes("tardando demasiado");
+  }
+
+  private shouldTryNextModel(error: unknown): boolean {
+    const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+    if (message.includes("api key") || message.includes("api_key") || message.includes("no autorizada")) return false;
+    return message.includes("tardando demasiado")
+      || message.includes("timeout")
+      || message.includes("provider status")
+      || message.includes("modelo no encontrado")
+      || message.includes("model not found")
+      || message.includes("payload")
+      || message.includes("formato de respuesta")
+      || message.includes("json invalido")
+      || message.includes("receta incompleta")
+      || message.includes("no se pudo contactar");
+  }
+
+  private describeModelErrors(errors: string[]): string {
+    return errors
+      .map((error) => error.slice(0, 180))
+      .join(" | ")
+      .slice(0, 420);
   }
 
   private isModelJsonError(error: unknown): boolean {
@@ -1299,12 +1327,29 @@ class AiGatewayRecipeProvider {
   constructor(private readonly promptBuilder: RecipePromptBuilder) {}
 
   async generate(req: RecipeRequestBody, budget: RecipeGenerationBudget): Promise<RecipeProviderResult> {
+    this.gatewayEnv.ensureAliases();
+    this.gatewayEnv.assertConfigured();
+    this.gatewayEnv.warnIfLocalGatewayEnvIsMissing();
+
+    const models = this.getModels();
+    const errors: string[] = [];
+    for (const model of models) {
+      if (!budget.canStart(7000)) break;
+      try {
+        const timeoutMs = this.timeoutForModelAttempt(models.length);
+        return await this.generateWithModel(req, budget, model, timeoutMs);
+      } catch (error) {
+        errors.push(`${model}: ${error instanceof Error ? error.message : String(error)}`);
+        if (!this.shouldTryNextModel(error)) throw error;
+      }
+    }
+
+    throw new Error(`AI Gateway no pudo generar con ningun modelo configurado. ${this.describeModelErrors(errors)}`);
+  }
+
+  private async generateWithModel(req: RecipeRequestBody, budget: RecipeGenerationBudget, model: string, desiredTimeoutMs: number): Promise<RecipeProviderResult> {
     try {
-      this.gatewayEnv.ensureAliases();
-      this.gatewayEnv.assertConfigured();
-      this.gatewayEnv.warnIfLocalGatewayEnvIsMissing();
-      const model = this.getModel();
-      const timeoutMs = budget.timeoutMs("generar con AI Gateway", this.timeoutConfig.aiGatewayMs(), 12000);
+      const timeoutMs = budget.timeoutMs(`generar con AI Gateway (${model})`, desiredTimeoutMs, 7000);
       const { text } = await generateText({
         model: this.getLanguageModel(model),
         system: this.promptBuilder.getSystemPrompt(),
@@ -1324,10 +1369,10 @@ RESPUESTA OBLIGATORIA: devuelve solo un objeto JSON valido y completo de receta.
       };
     } catch (error) {
       if (this.isJsonOrIncompleteError(error) && !this.isTimeoutError(error)) {
-        return this.repairWithJsonText(req, budget, error);
+        return this.repairWithJsonText(req, budget, model, error);
       }
       if (this.isTimeoutError(error)) {
-        throw new Error("AI Gateway ha tardado demasiado. La peticion se ha cancelado antes del limite de Vercel.");
+        throw new Error(`AI Gateway (${model}) ha tardado demasiado. La peticion se ha cancelado antes del limite de Vercel.`);
       }
       throw error;
     }
@@ -1336,12 +1381,13 @@ RESPUESTA OBLIGATORIA: devuelve solo un objeto JSON valido y completo de receta.
   private async repairWithJsonText(
     req: RecipeRequestBody,
     budget: RecipeGenerationBudget,
+    model: string,
     previousError: unknown,
   ): Promise<RecipeProviderResult> {
     console.error("AI Gateway JSON parse failed; retrying with shorter repair prompt", {
+      model,
       error: previousError instanceof Error ? previousError.message : previousError,
     });
-    const model = this.getModel();
     const timeoutMs = budget.timeoutMs("reparar la respuesta de AI Gateway", this.timeoutConfig.aiGatewayRepairMs(), 4000);
     const { text } = await generateText({
       model: this.getLanguageModel(model),
@@ -1377,10 +1423,63 @@ REPARACION: devuelve un JSON de receta mas corto, completo y parseable. Maximo 6
       || message.includes("tardando demasiado");
   }
 
-  private getModel(): string {
-    return process.env.AI_GATEWAY_TEXT_MODEL
-      || process.env.AI_GATEWAY_MODEL
-      || "openai/gpt-4o-mini";
+  private getModels(): string[] {
+    const configured = [
+      process.env.AI_GATEWAY_TEXT_MODEL,
+      process.env.AI_GATEWAY_MODEL,
+    ].filter((model): model is string => typeof model === "string" && model.trim().length > 0);
+
+    return this.uniqueModels([
+      ...configured,
+      "openai/gpt-4o-mini",
+    ]);
+  }
+
+  private timeoutForModelAttempt(modelCount: number): number {
+    const configuredTimeoutMs = this.timeoutConfig.aiGatewayMs();
+    if (modelCount <= 1) return configuredTimeoutMs;
+    return Math.min(configuredTimeoutMs, 12000);
+  }
+
+  private uniqueModels(models: string[]): string[] {
+    const unique: string[] = [];
+    const seen = new Set<string>();
+    for (const model of models) {
+      const normalized = model.trim();
+      if (!normalized || seen.has(normalized)) continue;
+      seen.add(normalized);
+      unique.push(normalized);
+    }
+    return unique;
+  }
+
+  private shouldTryNextModel(error: unknown): boolean {
+    const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+    if (message.includes("api_key") || message.includes("api key") || message.includes("unauthorized") || message.includes("oidc")) {
+      return false;
+    }
+    return message.includes("timeout")
+      || message.includes("aborted")
+      || message.includes("rate")
+      || message.includes("quota")
+      || message.includes("free tier")
+      || message.includes("paid credits")
+      || message.includes("top-up")
+      || message.includes("provider")
+      || message.includes("gateway")
+      || message.includes("model")
+      || message.includes("no output")
+      || message.includes("json")
+      || message.includes("receta incompleta")
+      || message.includes("bad request")
+      || message.includes("invalid");
+  }
+
+  private describeModelErrors(errors: string[]): string {
+    return errors
+      .map((error) => error.slice(0, 180))
+      .join(" | ")
+      .slice(0, 420);
   }
 
   private getLanguageModel(model: string) {

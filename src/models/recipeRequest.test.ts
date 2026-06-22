@@ -29,7 +29,7 @@ describe("recipeRequestSchema", () => {
     expect(() => recipeRequestSchema.parse({ mode: "admin" })).toThrow();
   });
 
-  it("normalizes kitchen tool aliases for Thermomix, espresso and capsule coffee makers", () => {
+  it("normalizes kitchen tool aliases and merges espresso plus capsule coffee makers", () => {
     const parsed = recipeRequestSchema.parse({
       availableTools: [
         "procesador de alimentos",
@@ -41,7 +41,14 @@ describe("recipeRequestSchema", () => {
       ],
     });
 
-    expect(parsed.availableTools).toEqual(["Thermomix", "Máquina espresso", "Cafetera Dolce Gusto"]);
+    expect(parsed.availableTools).toEqual(["Thermomix", "Cafetera universal"]);
+  });
+
+  it("does not collapse a single espresso or Dolce Gusto machine", () => {
+    expect(recipeRequestSchema.parse({ availableTools: ["cafetera espresso"] }).availableTools)
+      .toEqual(["Máquina espresso"]);
+    expect(recipeRequestSchema.parse({ availableTools: ["dolce gusto"] }).availableTools)
+      .toEqual(["Cafetera Dolce Gusto"]);
   });
 
   it("accepts coffee details for the recipe prompt", () => {

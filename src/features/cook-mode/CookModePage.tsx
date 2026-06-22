@@ -55,13 +55,11 @@ import type { Recipe } from "@/models/recipe";
 import type { RecipeStep } from "@/models/recipeStep";
 import { Seo } from "@/components/Seo";
 import {
-  DolceGustoWaterGraph,
   ThermomixStepBadge,
-  ThermomixStepPanel,
-  getDolceGustoWaterLevel,
   stepUsesDolceGusto,
   stepUsesThermomix,
 } from "@/components/KitchenStepIndicators";
+import { MachineInstructionWidget } from "@/components/MachineInstructionWidget";
 
 type CheckMap = Record<number, string[]>;
 type NoteMap = Record<number, string>;
@@ -537,8 +535,12 @@ function StepGameSlide(props: {
   const missingCount = Math.max(0, stepIngredients.length - selectedBowlItems.length);
   const tools = getStepTools(recipe, step);
   const timer = useStepTimer(step.timerSeconds);
-  const usesThermomix = stepUsesThermomix(recipe, step);
-  const usesDolceGusto = stepUsesDolceGusto(recipe, step);
+  const machineInstructions = recipe.machineInstructions ?? [];
+  const stepInstructions = machineInstructions.filter((instruction) => instruction.appliesToStep === stepIndex + 1 || instruction.appliesToStep === stepIndex);
+  const usesThermomix = stepInstructions.some((instruction) => instruction.type === "thermomix")
+    || (machineInstructions.length === 0 && stepUsesThermomix(recipe, step));
+  const usesDolceGusto = stepInstructions.some((instruction) => instruction.type === "cafetera_universal")
+    || (machineInstructions.length === 0 && stepUsesDolceGusto(recipe, step));
 
   const checklist = useMemo(() => {
     const items = professionalMode ? ["Mise en place revisada"] : ["Leí la instrucción"];
@@ -558,10 +560,10 @@ function StepGameSlide(props: {
             <div className="mb-4 flex flex-wrap items-center gap-2">
               <h2 className="text-4xl font-heading text-[#333] font-bold leading-tight">{buildStepTitle(step.text, stepIndex)}</h2>
               {usesThermomix ? <ThermomixStepBadge compact /> : null}
+              {usesDolceGusto ? <span className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-bold text-sky-800">Cafetera universal</span> : null}
             </div>
             <p className={cn("text-gray-600 leading-relaxed", handsFree ? "text-xl" : "text-base")}>{step.text}</p>
-            {usesThermomix ? <ThermomixStepPanel step={step} compact /> : null}
-            {usesDolceGusto ? <DolceGustoWaterGraph level={getDolceGustoWaterLevel(step)} step={step} compact /> : null}
+            {stepInstructions.length > 0 ? <MachineInstructionWidget instructions={stepInstructions} compact /> : null}
           </div>
 
           <div className="flex gap-4">

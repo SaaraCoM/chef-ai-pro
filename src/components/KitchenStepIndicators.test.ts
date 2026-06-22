@@ -82,4 +82,11 @@ describe("KitchenStepIndicators", () => {
       format: "Cafe molido",
     });
   });
+
+  it("detects direct universal coffee maker tools on coffee steps", () => {
+    const recipe = { tools: [{ name: "Cafetera universal" }] } as Recipe;
+    const coffeeStep = { ...baseStep, text: "Extrae un espresso con 18 g de cafe y 36 ml en taza." };
+
+    expect(stepUsesDolceGusto(recipe, coffeeStep)).toBe(true);
+  });
 });

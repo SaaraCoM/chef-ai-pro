@@ -159,6 +159,7 @@ function adaptRecipeCandidate(candidate: Recipe, req: RecipeRequest): Recipe {
     ...source,
     servings,
     steps,
+    machineInstructions: source.machineInstructions ?? source.machine_instructions ?? [],
     kcal: Number(source.kcal) >= 0 ? Number(source.kcal) : 0,
   } as Recipe;
 }
@@ -301,7 +302,18 @@ class GeminiRecipeAIService {
     if (data.recipe) return data.recipe;
     const payload = data.data;
     if (payload && typeof payload === "object" && !Array.isArray(payload)) {
-      return (payload as { recipe?: unknown }).recipe ?? null;
+      const row = payload as { recipe?: unknown; machineInstructions?: unknown; machine_instructions?: unknown };
+      if (row.recipe && typeof row.recipe === "object" && !Array.isArray(row.recipe)) {
+        const recipe = row.recipe as Record<string, unknown>;
+        return {
+          ...recipe,
+          machineInstructions: recipe.machineInstructions
+            ?? row.machineInstructions
+            ?? row.machine_instructions
+            ?? [],
+        };
+      }
+      return row.recipe ?? null;
     }
     return null;
   }

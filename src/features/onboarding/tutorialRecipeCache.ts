@@ -35,6 +35,7 @@ const arrozConPolloTutorialRecipe: Recipe = {
     { name: "Tabla de cortar", alternative: "Plato grande estable" },
     { name: "Cuchara de madera", alternative: "Espátula" },
   ],
+  machineInstructions: [],
   steps: [
     {
       title: "Corta y sala el pollo",

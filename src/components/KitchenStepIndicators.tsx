@@ -85,7 +85,7 @@ export function stepUsesDolceGusto(recipe: Recipe, step: RecipeStep): boolean {
   const recipeHasEspresso = tools.includes("maquina espresso")
     || tools.includes("cafetera espresso")
     || tools.includes("espresso");
-  const recipeHasUniversalCoffeeMaker = recipeHasDolceGusto && recipeHasEspresso;
+  const recipeHasUniversalCoffeeMaker = tools.includes("cafetera universal") || (recipeHasDolceGusto && recipeHasEspresso);
 
   if (text.includes("dolce gusto")
     || text.includes("dolcegusto")

@@ -8,6 +8,8 @@ import { sanitizePositiveInteger, sanitizeText, sanitizeTextArray } from "../ser
 import { hasPremiumEntitlement } from "../server/entitlements.js";
 import { CulinaryDetailsValidator } from "../server/culinaryPromptGuard.js";
 import { AiProviderCircuitBreaker } from "../server/aiProviderCircuitBreaker.js";
+import { normalizeKitchenToolList } from "../src/models/kitchenToolNormalizer.js";
+import { normalizeMachineInstructions } from "../src/models/machineInstruction.js";
 
 type RecipeMode = "classic" | "fridge";
 type JsonRecord = Record<string, unknown>;
@@ -132,6 +134,7 @@ class RecipeResponseSchema {
         "ingredients",
         "tools",
         "steps",
+        "machineInstructions",
         "keyPoints",
         "nutritionAnalysis",
         "budget",
@@ -201,6 +204,42 @@ class RecipeResponseSchema {
               beginnerTip: this.stringSchema(),
               commonMistake: this.stringSchema(),
               visualReference: this.stringSchema(),
+            },
+          },
+        },
+        machineInstructions: {
+          type: "ARRAY",
+          maxItems: 12,
+          items: {
+            type: "OBJECT",
+            required: ["type", "appliesToStep", "data"],
+            properties: {
+              type: this.stringSchema(),
+              appliesToStep: this.numberSchema(),
+              data: {
+                type: "OBJECT",
+                properties: {
+                  titulo: this.stringSchema(),
+                  tipoExtraccion: this.stringSchema(),
+                  cafeGramos: this.stringSchema(),
+                  molienda: this.stringSchema(),
+                  aguaMl: this.stringSchema(),
+                  ratio: this.stringSchema(),
+                  tiempoExtraccionSegundos: this.stringSchema(),
+                  temperaturaC: this.stringSchema(),
+                  presionBar: this.stringSchema(),
+                  resultadoEsperado: this.stringSchema(),
+                  senalesCorrectas: this.stringSchema(),
+                  alternativaCapsula: this.stringSchema(),
+                  accion: this.stringSchema(),
+                  tiempo: this.stringSchema(),
+                  temperatura: this.stringSchema(),
+                  velocidad: this.stringSchema(),
+                  cubilete: this.stringSchema(),
+                  espatula: this.stringSchema(),
+                  estadoEsperado: this.stringSchema(),
+                },
+              },
             },
           },
         },
@@ -421,6 +460,7 @@ class RecipeJsonCanonicalizer {
       ingredients: this.ingredients(source.ingredients),
       tools: this.tools(source.tools),
       steps: this.steps(source.steps),
+      machineInstructions: this.machineInstructions(candidate, source),
       keyPoints: this.keyPoints(source.keyPoints),
       nutritionAnalysis: this.nutritionAnalysis(source.nutritionAnalysis, source.kcal, servings),
       budget: this.budget(source.budget),
@@ -488,7 +528,14 @@ class RecipeJsonCanonicalizer {
       if (items.length >= 10) break;
     }
 
-    return items;
+    const normalizedNames = normalizeKitchenToolList(items.map((item) => this.stringValue(item.name)));
+    return normalizedNames.map((name) => {
+      const original = items.find((item) => this.stringValue(item.name) === name);
+      return {
+        name,
+        alternative: original ? this.stringValue(original.alternative) : "",
+      };
+    });
   }
 
   private steps(value: unknown): JsonRecord[] {
@@ -527,6 +574,19 @@ class RecipeJsonCanonicalizer {
     }
 
     return items;
+  }
+
+  private machineInstructions(candidate: unknown, source: JsonRecord): JsonRecord[] {
+    const envelope = this.isRecord(candidate) ? candidate : {};
+    const data = this.isRecord(envelope.data) ? envelope.data : {};
+    const raw = source.machineInstructions
+      ?? source.machine_instructions
+      ?? envelope.machineInstructions
+      ?? envelope.machine_instructions
+      ?? data.machineInstructions
+      ?? data.machine_instructions
+      ?? [];
+    return normalizeMachineInstructions(raw) as unknown as JsonRecord[];
   }
 
   private keyPoints(value: unknown): JsonRecord {
@@ -726,6 +786,44 @@ class RecipePromptBuilder {
   "ingredients": [ { "name": "", "quantity": 0, "unit": "", "substitutions": [], "budgetSubstitutions": [], "baseQuantity": 0 } ],
   "tools": [ { "name": "", "alternative": "" } ],
   "steps": [ { "title": "", "instruction": "", "text": "", "timeMinutes": 0, "visualCue": "", "timerSeconds": 0, "stepIngredients": [], "beginnerTip": "", "commonMistake": "", "visualReference": "" } ],
+  "machineInstructions": [
+    {
+      "type": "cafetera_universal",
+      "appliesToStep": 1,
+      "data": {
+        "titulo": "Extraccion de cafe",
+        "tipoExtraccion": "espresso",
+        "cafeGramos": "18 g",
+        "molienda": "fina",
+        "aguaMl": "36 ml",
+        "ratio": "1:2",
+        "tiempoExtraccionSegundos": "25-30",
+        "temperaturaC": "90-94",
+        "presionBar": "9",
+        "resultadoEsperado": "",
+        "senalesCorrectas": "",
+        "ajustes": { "saleAcido": "", "saleAmargo": "", "saleAguado": "", "sobreextraido": "" },
+        "alternativaCapsula": ""
+      }
+    },
+    {
+      "type": "thermomix",
+      "appliesToStep": 1,
+      "data": {
+        "titulo": "Paso con Thermomix",
+        "accion": "",
+        "tiempo": "",
+        "temperatura": "",
+        "velocidad": "",
+        "giroInverso": false,
+        "mariposa": false,
+        "varoma": false,
+        "cubilete": "",
+        "espatula": "",
+        "estadoEsperado": ""
+      }
+    }
+  ],
   "keyPoints": { "criticalTechniques": [], "commonMistakes": [], "howToKnowItIsDone": [] },
   "nutritionAnalysis": {
     "perServing": { "kcal": 0, "proteinGrams": 0, "carbsGrams": 0, "fatGrams": 0, "fiberGrams": 0, "sugarGrams": 0, "sodiumMilligrams": 0 },
@@ -743,7 +841,7 @@ class RecipePromptBuilder {
   "variations": [],
   "imageUrl": ""
 }
-Maximo: 10 ingredientes, 10 pasos, 3 puntos por lista, 4 savingTips, 4 cheapSwaps, 3 highlights, 3 cautions, 3 stepInsights y 3 variaciones. weeklyCheapMenuIdeas debe ser siempre []. imageUrl debe ser "". Cada paso debe tener title visible, instruction detallada, beginnerTip, commonMistake y visualReference. nutritionAnalysis debe ser completo pero conciso. Budget y compra son estimaciones orientativas para supermercado barato en Espana.`;
+Maximo: 10 ingredientes, 10 pasos, 12 machineInstructions, 3 puntos por lista, 4 savingTips, 4 cheapSwaps, 3 highlights, 3 cautions, 3 stepInsights y 3 variaciones. weeklyCheapMenuIdeas debe ser siempre []. imageUrl debe ser "". Cada paso debe tener title visible, instruction detallada, beginnerTip, commonMistake y visualReference. machineInstructions debe ser [] si no hay cafetera universal ni Thermomix. nutritionAnalysis debe ser completo pero conciso. Budget y compra son estimaciones orientativas para supermercado barato en Espana.`;
 
   getSystemPrompt(): string {
     return this.systemPrompt;
@@ -767,11 +865,11 @@ ${fridgeLine}
 
 Regla de utensilios: no incluyas en tools ni en pasos ningun utensilio marcado como no disponible. Si una tecnica requiere uno de esos utensilios, adapta la receta o da una alternativa con utensilios disponibles/preferidos. Los utensilios de evitar solo pueden aparecer cuando no haya alternativa simple.
 
-Thermomix: si el usuario marca Thermomix, robot de cocina o procesador de alimentos, trata ese equipo como Thermomix. SOLO en los pasos donde se use realmente la Thermomix, escribe de forma explicita modo o funcion recomendada, velocidad, temperatura cuando aplique, tiempo, sentido inverso si conviene y mariposa si conviene. En los pasos donde no se use la Thermomix, no menciones Thermomix ni incluyas modo, velocidad o temperatura de Thermomix. Usa rangos culinarios razonables; si no hay un parametro seguro, indicalo como orientativo dentro de ese mismo paso.
+Thermomix: si el usuario marca Thermomix, robot de cocina o procesador de alimentos, trata ese equipo como Thermomix y adapta la receta para hacer todo o casi todo con Thermomix. Prioriza Thermomix para mezclar, triturar, batir, amasar, cocinar, sofreir, calentar, emulsionar, vapor y pasos guiados por tiempo/temperatura/velocidad. Solo usa otros utensilios cuando Thermomix no sea adecuada, haya una razon de seguridad, mejore claramente el resultado o sea imprescindible. En cada paso realizado con Thermomix incluye una entrada type="thermomix" en machineInstructions con appliesToStep y data: accion, tiempo, temperatura, velocidad, giroInverso, mariposa, varoma, cubilete, espatula y estadoEsperado. No metas esos parametros tecnicos dentro del texto principal salvo una referencia breve al uso de Thermomix.
 
 Maquina espresso: si el plato es cafe o bebida barista y el usuario tiene maquina espresso, da indicaciones domesticas concretas: dosis de cafe, molienda, ratio, tiempo de extraccion, peso en taza, temperatura aproximada si aplica, presion si aplica, textura de leche si aplica y ajustes de sabor para mas acidez, amargor, cuerpo o dulzor. Cubre espresso, ristretto, lungo, americano, latte, cappuccino, flat white, macchiato y moka cuando encaje.
 
-Dolce Gusto + maquina espresso: si el usuario tiene seleccionadas Cafetera Dolce Gusto y Maquina espresso, deduce que tiene una cafetera universal: conserva niveles de agua tipo Dolce Gusto, sirve para capsulas Dolce/Nespresso y puede usar cafe molido si la receta lo requiere. En cada paso de cafe con esa cafetera indica nivel de agua con 1-7 barras/rayas o mililitros aproximados, gramos de cafe, molienda necesaria, formato recomendado (capsula Dolce, capsula Nespresso o cafe molido), tiempo de extraccion si aplica y ajustes de sabor. Si solo aparece Dolce Gusto sin espresso, incluye al menos el nivel de agua. Si dudas, da un nivel orientativo y explica que debe ajustarse al gusto y a la capsula.
+Cafetera universal: si el usuario tiene seleccionadas Cafetera Dolce Gusto y Maquina espresso, tratalas como una sola herramienta llamada Cafetera universal. No dupliques instrucciones para ambas maquinas ni incluyas ambas por separado en tools. Si cualquier paso requiere extraer cafe, espresso, ristretto, lungo, brew, cafe concentrado, cafe filtrado o equivalente, incluye una entrada type="cafetera_universal" en machineInstructions con appliesToStep y data: tipoExtraccion, cafeGramos, molienda, aguaMl o volumen final, ratio si aplica, tiempoExtraccionSegundos, temperaturaC si aplica, presionBar si aplica, resultadoEsperado, senalesCorrectas, ajustes para cafe acido/amargo/aguado/sobreextraido y alternativaCapsula. El texto principal del paso solo debe indicar que se prepare el cafe; los parametros tecnicos van en machineInstructions. Si solo aparece Dolce Gusto sin espresso, incluye al menos el nivel de agua en el paso o en machineInstructions si se extrae cafe.
 
 ${this.schemaHint}`;
   }
@@ -1431,9 +1529,28 @@ class GenerateRecipeHandler {
     recipe: unknown,
     meta: { requestId: string; cached: boolean; provider: string; model: string; fallbackUsed: boolean; latencyMs: number },
   ): void {
+    const recipeRecord = recipe && typeof recipe === "object" && !Array.isArray(recipe) ? recipe as JsonRecord : {};
+    const machineInstructions = Array.isArray(recipeRecord.machineInstructions) ? recipeRecord.machineInstructions : [];
+    const normalizedUtensils = Array.isArray(recipeRecord.tools)
+      ? recipeRecord.tools
+        .map((tool) => tool && typeof tool === "object" && !Array.isArray(tool) ? String((tool as JsonRecord).name ?? "").trim() : "")
+        .filter(Boolean)
+      : [];
+    const warnings = machineInstructions.flatMap((instruction) => {
+      if (!instruction || typeof instruction !== "object" || Array.isArray(instruction)) return [];
+      const data = (instruction as JsonRecord).data;
+      if (!data || typeof data !== "object" || Array.isArray(data)) return [];
+      return Array.isArray((data as JsonRecord).warnings) ? (data as JsonRecord).warnings : [];
+    });
+
     res.status(200).json({
       ok: true,
-      data: { recipe },
+      success: true,
+      data: {
+        recipe,
+        machineInstructions,
+        machine_instructions: machineInstructions,
+      },
       meta: {
         requestId: meta.requestId,
         provider: meta.provider,
@@ -1442,6 +1559,9 @@ class GenerateRecipeHandler {
         fallbackUsed: meta.fallbackUsed,
         latencyMs: meta.latencyMs,
         schemaVersion: "recipe.v1",
+        normalizedUtensils,
+        normalized_utensils: normalizedUtensils,
+        warnings,
       },
       recipe,
       cached: meta.cached,
@@ -1621,9 +1741,9 @@ class GenerateRecipeHandler {
       desiredDish: sanitizeText(body.desiredDish, 160),
       recipeDetails: this.detailsValidator.validate(body.recipeDetails),
       servings: sanitizePositiveInteger(body.servings, 2, 1, 20),
-      availableTools: sanitizeTextArray(body.availableTools, 20, 80),
-      unavailableTools: sanitizeTextArray(body.unavailableTools, 20, 80),
-      avoidedTools: sanitizeTextArray(body.avoidedTools, 20, 80),
+      availableTools: normalizeKitchenToolList(sanitizeTextArray(body.availableTools, 20, 80)),
+      unavailableTools: normalizeKitchenToolList(sanitizeTextArray(body.unavailableTools, 20, 80)),
+      avoidedTools: normalizeKitchenToolList(sanitizeTextArray(body.avoidedTools, 20, 80)),
       dietaryRestrictions: sanitizeTextArray(body.dietaryRestrictions, 20, 80),
       availableIngredients: sanitizeTextArray(body.availableIngredients, 80, 80),
       mode: body.mode === "fridge" ? "fridge" : "classic",

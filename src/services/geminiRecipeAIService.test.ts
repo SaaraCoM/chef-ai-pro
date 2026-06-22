@@ -26,6 +26,7 @@ function baseRecipe(overrides: Partial<Recipe> = {}): Recipe {
       },
     ],
     tools: [],
+    machineInstructions: [],
     steps: [
       {
         title: "Cuajar",

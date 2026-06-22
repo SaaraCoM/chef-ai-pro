@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ingredientSchema } from "./ingredient";
 import { kitchenToolSchema } from "./kitchenTool";
+import { machineInstructionsSchema } from "./machineInstruction";
 import { recipeStepSchema } from "./recipeStep";
 
 export const recipeSummarySchema = z.object({
@@ -72,6 +73,7 @@ export const recipeSchema = z.object({
   ingredients: z.array(ingredientSchema).default([]),
   tools: z.array(kitchenToolSchema).default([]),
   steps: z.array(recipeStepSchema).default([]),
+  machineInstructions: machineInstructionsSchema.default([]),
   keyPoints: recipeKeyPointsSchema,
   nutritionAnalysis: nutritionAnalysisSchema.optional(),
   budget: recipeBudgetSchema.optional(),

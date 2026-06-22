@@ -147,6 +147,7 @@ function normalizeRecipeJson(candidate: unknown): Recipe {
     ingredients: asArray(raw.ingredients).map(normalizeIngredient).filter((ingredient) => ingredient.name),
     tools: asArray(raw.tools).map(normalizeTool).filter((tool) => tool.name),
     steps: asArray(raw.steps).map(normalizeStep).filter((step) => step.text),
+    machineInstructions: raw.machineInstructions ?? raw.machine_instructions ?? [],
     keyPoints: {
       criticalTechniques: asStringArray(keyPoints.criticalTechniques),
       commonMistakes: asStringArray(keyPoints.commonMistakes),

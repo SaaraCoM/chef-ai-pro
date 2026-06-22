@@ -1,5 +1,14 @@
 const TOOL_ALIASES: Array<{ canonical: string; aliases: string[] }> = [
   {
+    canonical: "Cafetera universal",
+    aliases: [
+      "cafetera universal",
+      "maquina cafe universal",
+      "maquina de cafe universal",
+      "maquina cafetera universal",
+    ],
+  },
+  {
     canonical: "Thermomix",
     aliases: [
       "thermomix",
@@ -62,4 +71,30 @@ export function normalizeKitchenToolName(value: string): string {
     }
   }
   return value;
+}
+
+export function normalizeKitchenToolList(values: string[]): string[] {
+  const normalized: string[] = [];
+  const seen = new Set<string>();
+
+  for (const value of values) {
+    const tool = normalizeKitchenToolName(value);
+    const key = normalizeKey(tool);
+    if (!tool || seen.has(key)) continue;
+    seen.add(key);
+    normalized.push(tool);
+  }
+
+  const hasEspresso = normalized.some((tool) => normalizeKey(tool) === "maquina espresso");
+  const hasDolceGusto = normalized.some((tool) => normalizeKey(tool) === "cafetera dolce gusto");
+  if (!hasEspresso || !hasDolceGusto) return normalized;
+
+  const result = normalized.filter((tool) => {
+    const key = normalizeKey(tool);
+    return key !== "maquina espresso" && key !== "cafetera dolce gusto";
+  });
+  if (!result.some((tool) => normalizeKey(tool) === "cafetera universal")) {
+    result.push("Cafetera universal");
+  }
+  return result;
 }

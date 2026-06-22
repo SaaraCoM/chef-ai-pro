@@ -25,13 +25,11 @@ import { Seo } from "@/components/Seo";
 import { geminiRecipeAIService } from "@/services/geminiRecipeAIService";
 import { shoppingListService } from "@/services/shoppingListService";
 import {
-  DolceGustoWaterGraph,
   ThermomixStepBadge,
-  ThermomixStepPanel,
-  getDolceGustoWaterLevel,
   stepUsesDolceGusto,
   stepUsesThermomix,
 } from "@/components/KitchenStepIndicators";
+import { MachineInstructionWidget } from "@/components/MachineInstructionWidget";
 
 export default function RecipeViewPage() {
   const { id } = useParams();
@@ -215,6 +213,7 @@ export default function RecipeViewPage() {
       setGenImg(false);
     }
   };
+  const machineInstructions = recipe.machineInstructions ?? [];
 
   return (
     <div className="space-y-6">
@@ -403,10 +402,18 @@ export default function RecipeViewPage() {
       </div>
 
       <SectionCard title="Preparación">
+        {machineInstructions.length > 0 ? (
+          <div className="mb-5">
+            <MachineInstructionWidget instructions={machineInstructions} />
+          </div>
+        ) : null}
         <ol className="space-y-4">
           {recipe.steps.map((s, i) => {
-            const usesThermomix = stepUsesThermomix(recipe, s);
-            const usesDolceGusto = stepUsesDolceGusto(recipe, s);
+            const stepInstructions = machineInstructions.filter((instruction) => instruction.appliesToStep === i + 1 || instruction.appliesToStep === i);
+            const usesThermomix = stepInstructions.some((instruction) => instruction.type === "thermomix")
+              || (machineInstructions.length === 0 && stepUsesThermomix(recipe, s));
+            const usesDolceGusto = stepInstructions.some((instruction) => instruction.type === "cafetera_universal")
+              || (machineInstructions.length === 0 && stepUsesDolceGusto(recipe, s));
             return (
             <li key={i} className="flex gap-4 border-b border-border/80 bg-background/45 py-4">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-foreground text-sm font-extrabold text-background">{i + 1}</span>
@@ -414,10 +421,9 @@ export default function RecipeViewPage() {
                 <div className="mb-1 flex flex-wrap items-center gap-2">
                   {s.title ? <h4 className="font-semibold">{s.title}</h4> : null}
                   {usesThermomix ? <ThermomixStepBadge compact /> : null}
+                  {usesDolceGusto ? <span className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-bold text-sky-800">Cafetera universal</span> : null}
                 </div>
                 <p className="leading-7">{s.instruction || s.text}</p>
-                {usesThermomix ? <ThermomixStepPanel step={s} /> : null}
-                {usesDolceGusto ? <DolceGustoWaterGraph level={getDolceGustoWaterLevel(s)} step={s} /> : null}
                 {s.visualCue && <p className="mt-1 text-sm text-muted-foreground">Señal visual: {s.visualCue}</p>}
                 {s.visualReference && <p className="mt-1 text-sm text-muted-foreground">Referencia visual: {s.visualReference}</p>}
                 {s.beginnerTip && <p className="mt-2 text-sm text-primary">Tip nivel cero: {s.beginnerTip}</p>}

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { normalizeKitchenToolName } from "./kitchenToolNormalizer";
+import { normalizeKitchenToolList, normalizeKitchenToolName } from "./kitchenToolNormalizer";
 
 function cleanText(value: unknown, maxLength = 160): string {
   if (typeof value !== "string") return "";
@@ -28,6 +28,10 @@ function cleanArray(value: unknown, maxItems: number, maxLength = 80): string[] 
     if (result.length >= maxItems) break;
   }
   return result;
+}
+
+function cleanToolArray(value: unknown, maxItems: number, maxLength = 80): string[] {
+  return normalizeKitchenToolList(cleanArray(value, maxItems, maxLength));
 }
 
 const CULINARY_DETAIL_TERMS = [
@@ -72,9 +76,9 @@ export const recipeRequestSchema = z.object({
       .refine(isValidRecipeDetails, "Usa este campo solo para detalles culinarios de la receta."),
   ).default(""),
   servings: z.number().int().min(1).max(20).default(2),
-  availableTools: z.preprocess((value) => cleanArray(value, 20), z.array(z.string())).default([]),
-  unavailableTools: z.preprocess((value) => cleanArray(value, 20), z.array(z.string())).default([]),
-  avoidedTools: z.preprocess((value) => cleanArray(value, 20), z.array(z.string())).default([]),
+  availableTools: z.preprocess((value) => cleanToolArray(value, 20), z.array(z.string())).default([]),
+  unavailableTools: z.preprocess((value) => cleanToolArray(value, 20), z.array(z.string())).default([]),
+  avoidedTools: z.preprocess((value) => cleanToolArray(value, 20), z.array(z.string())).default([]),
   dietaryRestrictions: z.preprocess((value) => cleanArray(value, 20), z.array(z.string())).default([]),
   availableIngredients: z.preprocess((value) => cleanArray(value, 80), z.array(z.string())).default([]),
   mode: z.enum(["classic", "fridge"]).default("classic"),

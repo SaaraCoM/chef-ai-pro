@@ -6,6 +6,7 @@ import { recipeImageStorageService } from "@/services/recipeImageStorageService"
 interface ImageCallResult {
   imageUrl: string | null;
   rateLimited: boolean;
+  retryable: boolean;
 }
 
 function isRateLimitedError(error: unknown): boolean {
@@ -28,18 +29,25 @@ function isRateLimitedError(error: unknown): boolean {
 async function callEdgeImage(prompt: string): Promise<ImageCallResult> {
   try {
     const { data, error } = await supabase.functions.invoke("generate-recipe-image", { body: { prompt } });
-    if (error) return { imageUrl: null, rateLimited: isRateLimitedError(error) };
-    return { imageUrl: (data?.imageUrl as string) ?? null, rateLimited: false };
-  } catch {
-    return { imageUrl: null, rateLimited: false };
+    if (error) {
+      return {
+        imageUrl: null,
+        rateLimited: isRateLimitedError(error),
+        retryable: isRetryableImageError(error),
+      };
+    }
+    return { imageUrl: (data?.imageUrl as string) ?? null, rateLimited: false, retryable: false };
+  } catch (error) {
+    console.warn("No se pudo generar imagen con Supabase Edge", error);
+    return { imageUrl: null, rateLimited: false, retryable: true };
   }
 }
 
-async function callVercelImage(prompt: string): Promise<string | null> {
+async function callVercelImage(prompt: string): Promise<ImageCallResult> {
   try {
     const { data: sessionData } = await supabase.auth.getSession();
     const accessToken = sessionData.session?.access_token;
-    if (!accessToken) return null;
+    if (!accessToken) return { imageUrl: null, rateLimited: false, retryable: false };
 
     const response = await fetch("/api/generate-recipe-image", {
       method: "POST",
@@ -50,19 +58,46 @@ async function callVercelImage(prompt: string): Promise<string | null> {
       body: JSON.stringify({ prompt }),
     });
 
-    if (!response.ok) return null;
     const data = await response.json().catch(() => null);
-    return typeof data?.imageUrl === "string" ? data.imageUrl : null;
-  } catch {
-    return null;
+    if (!response.ok) {
+      console.warn("No se pudo generar imagen con Vercel", {
+        status: response.status,
+        error: data?.error,
+      });
+      return {
+        imageUrl: null,
+        rateLimited: response.status === 429,
+        retryable: isRetryableStatus(response.status),
+      };
+    }
+    const imageUrl = typeof data?.imageUrl === "string" ? data.imageUrl : null;
+    return {
+      imageUrl,
+      rateLimited: false,
+      retryable: !imageUrl,
+    };
+  } catch (error) {
+    console.warn("No se pudo contactar con Vercel para generar imagen", error);
+    return { imageUrl: null, rateLimited: false, retryable: true };
   }
 }
 
 async function callImage(prompt: string): Promise<string | null> {
-  const edge = await callEdgeImage(prompt);
-  const imageUrl = edge.imageUrl ?? (edge.rateLimited ? null : await callVercelImage(prompt));
+  const vercel = await callVercelImage(prompt);
+  const imageUrl = vercel.imageUrl ?? (vercel.retryable || vercel.rateLimited ? (await callEdgeImage(prompt)).imageUrl : null);
   if (!imageUrl) return null;
   return recipeImageStorageService.persist(imageUrl);
+}
+
+function isRetryableStatus(status: number): boolean {
+  return status === 408 || status === 429 || status === 500 || status === 502 || status === 503 || status === 504;
+}
+
+function isRetryableImageError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return true;
+  const row = error as { status?: unknown; context?: { status?: unknown } };
+  const status = typeof row.status === "number" ? row.status : row.context?.status;
+  return typeof status === "number" ? isRetryableStatus(status) : true;
 }
 
 export const recipeImageService = {

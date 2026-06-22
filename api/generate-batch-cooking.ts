@@ -277,7 +277,7 @@ class AiGatewayBatchCookingProvider {
     return process.env.AI_GATEWAY_BATCH_MODEL
       || process.env.AI_GATEWAY_TEXT_MODEL
       || process.env.AI_GATEWAY_MODEL
-      || "openai/gpt-4o-mini";
+      || "openai/gpt-4.1-mini";
   }
 
   private getLanguageModel() {

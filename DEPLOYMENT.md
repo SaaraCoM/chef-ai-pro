@@ -103,9 +103,10 @@ SUPABASE_PUBLISHABLE_KEY=
 SUPABASE_SERVICE_ROLE_KEY=
 
 # Vercel AI Gateway
+AI_GATEWAY_API_KEY=
 VERCEL_AI_API=
-AI_GATEWAY_MODEL=openai/gpt-4o-mini
-AI_GATEWAY_TEXT_MODEL=openai/gpt-4o-mini
+AI_GATEWAY_MODEL=openai/gpt-4.1-mini
+AI_GATEWAY_TEXT_MODEL=openai/gpt-4.1-mini
 AI_GATEWAY_IMAGE_MODEL=openai/gpt-image-1-mini
 AI_GATEWAY_TIMEOUT_MS=18000
 AI_GATEWAY_REPAIR_TIMEOUT_MS=5000
@@ -131,7 +132,9 @@ APP_URL=
 CORS_ALLOWED_ORIGINS=
 ```
 
-`SUPABASE_SERVICE_ROLE_KEY`, `VERCEL_AI_API`, `GEMINI_API_KEY` y secretos de Stripe deben existir solo en backend. Nunca deben tener prefijo `VITE_*`.
+`SUPABASE_SERVICE_ROLE_KEY`, `AI_GATEWAY_API_KEY`/`VERCEL_AI_API`, `GEMINI_API_KEY` y secretos de Stripe deben existir solo en backend. Nunca deben tener prefijo `VITE_*`.
+
+Si los logs muestran `Unauthenticated request to AI Gateway`, no es un fallo del modelo. Falta `AI_GATEWAY_API_KEY` valida en el entorno de Vercel o el OIDC del proyecto no esta disponible. Configura `AI_GATEWAY_API_KEY` en Preview y Production y vuelve a desplegar.
 
 ## OIDC local de Vercel AI Gateway
 

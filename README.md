@@ -26,9 +26,10 @@ SUPABASE_ANON_KEY=
 SUPABASE_PUBLISHABLE_KEY=
 SUPABASE_SERVICE_ROLE_KEY=
 
+AI_GATEWAY_API_KEY=
 VERCEL_AI_API=
-AI_GATEWAY_MODEL=openai/gpt-4o-mini
-AI_GATEWAY_TEXT_MODEL=openai/gpt-4o-mini
+AI_GATEWAY_MODEL=openai/gpt-4.1-mini
+AI_GATEWAY_TEXT_MODEL=openai/gpt-4.1-mini
 AI_GATEWAY_IMAGE_MODEL=openai/gpt-image-1-mini
 AI_GATEWAY_TIMEOUT_MS=18000
 AI_GATEWAY_REPAIR_TIMEOUT_MS=5000
@@ -49,6 +50,31 @@ CORS_ALLOWED_ORIGINS=
 
 `SUPABASE_URL` puede omitirse en Vercel si `VITE_SUPABASE_URL` ya esta configurada, pero `SUPABASE_SERVICE_ROLE_KEY` nunca debe ser `VITE_*`.
 Las claves de Gemini, Vercel AI Gateway, Stripe y la service role de Supabase no deben exponerse en el cliente ni en variables `VITE_*`.
+
+### Verificar AI Gateway localmente
+
+Guarda tu clave en `.env.local`:
+
+```bash
+AI_GATEWAY_API_KEY=
+AI_GATEWAY_TEXT_MODEL=openai/gpt-4.1-mini
+```
+
+Despues ejecuta:
+
+```bash
+npm run verify:ai-gateway
+```
+
+Si este comando falla, el problema esta en la clave/modelo/cuota de Vercel AI Gateway, no en la pantalla de recetas.
+
+Si aparece `Unauthenticated request to AI Gateway`, falta autenticacion valida. Solucion recomendada:
+
+```bash
+AI_GATEWAY_API_KEY=tu_clave_de_vercel_ai_gateway
+```
+
+En local debe estar en `.env.local`. En Vercel debe existir en Project Settings -> Environment Variables para Preview y Production. `VERCEL_OIDC_TOKEN` solo funciona si el proyecto esta correctamente linkado con Vercel; para evitar fallos opacos, usa `AI_GATEWAY_API_KEY`.
 
 ### Backend incluido
 

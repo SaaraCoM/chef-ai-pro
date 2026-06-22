@@ -522,7 +522,7 @@ function getImportModel(): string {
   return process.env.AI_GATEWAY_IMPORT_MODEL
     || process.env.AI_GATEWAY_TEXT_MODEL
     || process.env.AI_GATEWAY_MODEL
-    || "openai/gpt-4o-mini";
+    || "openai/gpt-4.1-mini";
 }
 
 function buildImportPrompt(sourceUrl: string, sourceText: string): string {

@@ -1431,6 +1431,7 @@ REPARACION: devuelve un JSON de receta mas corto, completo y parseable. Maximo 6
 
     return this.uniqueModels([
       ...configured,
+      "openai/gpt-4.1-mini",
       "openai/gpt-4o-mini",
     ]);
   }

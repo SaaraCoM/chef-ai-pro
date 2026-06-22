@@ -3,7 +3,7 @@ import { createGateway, gateway, generateImage } from "ai";
 import { createClient } from "@supabase/supabase-js";
 import { AiGatewayEnvironment } from "../server/aiGatewayEnv.js";
 import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "../server/supabaseEnv.js";
-import { assertUserRateLimit, statusForRateLimit } from "../server/rateLimit.js";
+import { assertUserRateLimit, retryAfterForRateLimit, sourceForRateLimit, statusForRateLimit } from "../server/rateLimit.js";
 import { sanitizeText } from "../server/inputSanitizer.js";
 import { hasPremiumEntitlement } from "../server/entitlements.js";
 
@@ -194,7 +194,20 @@ class GenerateRecipeImageHandler {
       res.status(200).json({ imageUrl });
     } catch (error) {
       const status = this.statusFor(error);
-      res.status(status).json({ error: error instanceof Error ? error.message : "Error interno del servidor" });
+      const retryAfterSeconds = this.retryAfterSeconds(status, error);
+      if (retryAfterSeconds) res.setHeader("Retry-After", String(retryAfterSeconds));
+      res.status(status).json({
+        ok: false,
+        success: false,
+        error: {
+          code: this.errorCode(status, error),
+          message: error instanceof Error ? error.message : "Error interno del servidor",
+          user_message: this.userMessage(status, error),
+          retryable: this.isRetryableStatus(status),
+          retry_after_seconds: retryAfterSeconds,
+          source: this.errorSource(status, error),
+        },
+      });
     }
   }
 
@@ -221,6 +234,49 @@ class GenerateRecipeImageHandler {
     if (message.includes("ai gateway")) return 502;
     if (message.includes("provider status") || message.includes("no image returned")) return 502;
     return 500;
+  }
+
+  private errorCode(status: number, error: unknown): string {
+    if (sourceForRateLimit(error)) return "RATE_LIMIT_EXCEEDED";
+    const message = error instanceof Error ? error.message.toLowerCase() : "";
+    if (this.isProviderRateLimitMessage(message) || message.includes("demasiadas solicitudes")) return "AI_PROVIDER_RATE_LIMITED";
+    if (status === 401) return "AUTH_REQUIRED";
+    if (status === 403) return "PREMIUM_REQUIRED";
+    if (status === 400) return "INVALID_REQUEST";
+    if (status === 429) return "RATE_LIMITED";
+    return status >= 500 ? "IMAGE_GENERATION_FAILED" : "REQUEST_FAILED";
+  }
+
+  private userMessage(status: number, error: unknown): string {
+    if (sourceForRateLimit(error)) {
+      return "Hay demasiadas solicitudes en este momento. Espera unos segundos y vuelve a intentarlo.";
+    }
+    const message = error instanceof Error ? error.message.toLowerCase() : "";
+    if (this.isProviderRateLimitMessage(message) || message.includes("demasiadas solicitudes")) {
+      return "El proveedor de imagenes ha limitado temporalmente las solicitudes. Intentalo de nuevo mas tarde.";
+    }
+    if (status === 403) return "La generacion de imagenes es Premium.";
+    return error instanceof Error ? error.message : "No se pudo generar la imagen.";
+  }
+
+  private retryAfterSeconds(status: number, error: unknown): number | null {
+    const appRetryAfter = retryAfterForRateLimit(error);
+    if (appRetryAfter) return appRetryAfter;
+    if (status === 429) return 60;
+    return null;
+  }
+
+  private errorSource(status: number, error: unknown): string {
+    const rateLimitSource = sourceForRateLimit(error);
+    if (rateLimitSource) return rateLimitSource;
+    const message = error instanceof Error ? error.message.toLowerCase() : "";
+    if (status === 429 && (this.isProviderRateLimitMessage(message) || message.includes("demasiadas solicitudes"))) return "ai_provider";
+    if (status === 429) return "app";
+    return "server";
+  }
+
+  private isRetryableStatus(status: number): boolean {
+    return status === 408 || status === 429 || status === 500 || status === 502 || status === 503 || status === 504;
   }
 
   private isProviderRateLimitMessage(message: string): boolean {

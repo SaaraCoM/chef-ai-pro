@@ -378,6 +378,12 @@ class GeminiRecipeAIService {
     if (text.includes("ai_provider_rate_limited")) {
       return "El proveedor de IA ha limitado temporalmente las solicitudes. Espera unos minutos o cambia el modelo principal.";
     }
+    if (text.includes("rate_limit_exceeded")) {
+      return "Hay demasiadas solicitudes en este momento. Espera unos segundos y vuelve a intentarlo.";
+    }
+    if (text.includes("daily_quota_exceeded")) {
+      return "Has alcanzado el limite diario gratuito. Hazte Premium para generar sin limites.";
+    }
     if (text.includes("ai_invalid_output")) {
       return "La IA devolvio una receta incompleta o con formato invalido. Prueba de nuevo con una peticion mas concreta.";
     }

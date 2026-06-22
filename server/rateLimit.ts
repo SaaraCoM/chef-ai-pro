@@ -2,7 +2,10 @@ import { createClient } from "@supabase/supabase-js";
 import { getSupabaseServiceRoleKey, getSupabaseUrl } from "./supabaseEnv.js";
 
 export class RateLimitError extends Error {
-  constructor(public readonly retryAfterSeconds: number) {
+  constructor(
+    public readonly retryAfterSeconds: number,
+    public readonly scope: string,
+  ) {
     super(`Demasiadas peticiones. Espera ${retryAfterSeconds} segundos e intentalo de nuevo.`);
     this.name = "RateLimitError";
   }
@@ -36,10 +39,18 @@ export async function assertUserRateLimit(userId: string, scope: string): Promis
 
   const result = data as { allowed?: boolean; retryAfterSeconds?: number } | null;
   if (result?.allowed === false) {
-    throw new RateLimitError(Math.max(1, Number(result.retryAfterSeconds ?? readWindowSeconds())));
+    throw new RateLimitError(Math.max(1, Number(result.retryAfterSeconds ?? readWindowSeconds())), scope);
   }
 }
 
 export function statusForRateLimit(error: unknown): number | null {
   return error instanceof RateLimitError ? 429 : null;
+}
+
+export function retryAfterForRateLimit(error: unknown): number | null {
+  return error instanceof RateLimitError ? error.retryAfterSeconds : null;
+}
+
+export function sourceForRateLimit(error: unknown): string | null {
+  return error instanceof RateLimitError ? "app_rate_limit" : null;
 }

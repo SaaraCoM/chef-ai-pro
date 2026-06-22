@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Apple,
@@ -127,6 +127,7 @@ export default function FridgePage() {
   const [draft, setDraft] = useState("");
   const [servings, setServings] = useState(2);
   const [premiumOpen, setPremiumOpen] = useState(false);
+  const submittingRef = useRef(false);
 
   const remaining = useMemo(() => SUGGESTIONS.filter((suggestion) => !items.includes(suggestion)), [items]);
 
@@ -146,12 +147,17 @@ export default function FridgePage() {
   };
 
   const onSubmit = async () => {
+    if (submittingRef.current || generator.isPending || usage.loading) return;
+    submittingRef.current = true;
+
     if (items.length === 0) {
       toast.error("Añade al menos un ingrediente.");
+      submittingRef.current = false;
       return;
     }
     if (!usage.canUseFridge || !usage.canGenerate) {
       setPremiumOpen(true);
+      submittingRef.current = false;
       return;
     }
 
@@ -174,6 +180,8 @@ export default function FridgePage() {
       navigate("/recipe");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "No se pudo generar la receta");
+    } finally {
+      submittingRef.current = false;
     }
   };
 

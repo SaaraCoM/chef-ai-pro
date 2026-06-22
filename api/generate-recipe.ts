@@ -3,7 +3,7 @@ import { createGateway, gateway, generateText } from "ai";
 import { createClient } from "@supabase/supabase-js";
 import { AiGatewayEnvironment } from "../server/aiGatewayEnv.js";
 import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "../server/supabaseEnv.js";
-import { assertUserRateLimit, statusForRateLimit } from "../server/rateLimit.js";
+import { assertUserRateLimit, retryAfterForRateLimit, sourceForRateLimit, statusForRateLimit } from "../server/rateLimit.js";
 import { sanitizePositiveInteger, sanitizeText, sanitizeTextArray } from "../server/inputSanitizer.js";
 import { hasPremiumEntitlement } from "../server/entitlements.js";
 import { CulinaryDetailsValidator } from "../server/culinaryPromptGuard.js";
@@ -1765,6 +1765,9 @@ class GenerateRecipeHandler {
     const generationError = error instanceof AiRecipeGenerationError ? error : null;
     const message = generationError?.userMessage ?? (error instanceof Error ? error.message : "Error interno del servidor");
     const code = this.errorCode(status, error);
+    const retryAfterSeconds = this.retryAfterSeconds(status, error);
+    const source = this.errorSource(status, error);
+    if (retryAfterSeconds) res.setHeader("Retry-After", String(retryAfterSeconds));
     res.status(status).json({
       ok: false,
       success: false,
@@ -1773,6 +1776,8 @@ class GenerateRecipeHandler {
         message,
         user_message: message,
         retryable: this.isRetryableStatus(status),
+        retry_after_seconds: retryAfterSeconds,
+        source,
         provider: this.errorProvider(error),
         details: generationError ? {
           stage: "ai_generation",
@@ -1810,6 +1815,8 @@ class GenerateRecipeHandler {
     const message = error instanceof Error ? error.message.toLowerCase() : "";
     if (status === 401) return "AUTH_REQUIRED";
     if (status === 403) return "PREMIUM_REQUIRED";
+    if (sourceForRateLimit(error)) return "RATE_LIMIT_EXCEEDED";
+    if (message.includes("limite diario")) return "DAILY_QUOTA_EXCEEDED";
     if (this.isProviderRateLimitMessage(message)) return "RATE_LIMITED";
     if (status === 429) return "RATE_LIMITED";
     if (status === 400) return "INVALID_REQUEST";
@@ -1818,6 +1825,25 @@ class GenerateRecipeHandler {
     if (message.includes("tardando demasiado")) return "AI_TIMEOUT";
     if (message.includes("ai gateway") || message.includes("gemini") || message.includes("proveedor")) return "AI_PROVIDER_ERROR";
     return status >= 500 ? "INTERNAL_ERROR" : "REQUEST_FAILED";
+  }
+
+  private retryAfterSeconds(status: number, error: unknown): number | null {
+    const appRetryAfter = retryAfterForRateLimit(error);
+    if (appRetryAfter) return appRetryAfter;
+    if (error instanceof AiRecipeGenerationError && error.code === "AI_PROVIDER_RATE_LIMITED") return 60;
+    if (status === 429) return 60;
+    return null;
+  }
+
+  private errorSource(status: number, error: unknown): string {
+    const rateLimitSource = sourceForRateLimit(error);
+    if (rateLimitSource) return rateLimitSource;
+    if (error instanceof AiRecipeGenerationError) return "ai_provider";
+    const message = error instanceof Error ? error.message.toLowerCase() : "";
+    if (message.includes("limite diario")) return "daily_quota";
+    if (status === 429 && this.isProviderRateLimitMessage(message)) return "ai_provider";
+    if (status === 429) return "app";
+    return "server";
   }
 
   private errorProvider(error: unknown): string | null {

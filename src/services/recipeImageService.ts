@@ -84,7 +84,8 @@ async function callVercelImage(prompt: string): Promise<ImageCallResult> {
 
 async function callImage(prompt: string): Promise<string | null> {
   const vercel = await callVercelImage(prompt);
-  const imageUrl = vercel.imageUrl ?? (vercel.retryable || vercel.rateLimited ? (await callEdgeImage(prompt)).imageUrl : null);
+  if (vercel.rateLimited) return null;
+  const imageUrl = vercel.imageUrl ?? (vercel.retryable ? (await callEdgeImage(prompt)).imageUrl : null);
   if (!imageUrl) return null;
   return recipeImageStorageService.persist(imageUrl);
 }

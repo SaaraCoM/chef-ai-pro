@@ -155,7 +155,7 @@ vercel.cmd env pull
 4. Vercel comprueba rate limit, premium y cache.
 5. Vercel intenta generar con AI Gateway.
 6. Si AI Gateway falla y queda presupuesto de tiempo, Vercel intenta Gemini.
-7. Si ambos proveedores fallan por timeout o disponibilidad, Vercel devuelve una receta local de emergencia marcada como `provider: "local-fallback"` y no la guarda en cache.
+7. Si ambos proveedores fallan por timeout o disponibilidad, Vercel devuelve un error recuperable y no guarda ninguna receta.
 8. La respuesta se normaliza, valida, cachea cuando procede y devuelve con contrato estable:
 
 ```json

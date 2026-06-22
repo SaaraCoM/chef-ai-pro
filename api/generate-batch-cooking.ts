@@ -353,8 +353,8 @@ class GenerateBatchCookingHandler {
   private readonly promptBuilder = new BatchCookingPromptBuilder();
   private readonly parser = new BatchCookingJsonParser();
   private readonly normalizer = new BatchCookingPlanNormalizer();
-  private readonly provider = new GeminiBatchCookingProvider(this.promptBuilder, this.parser);
-  private readonly aiGatewayFallback = new AiGatewayBatchCookingProvider(this.promptBuilder, this.parser);
+  private readonly provider = new AiGatewayBatchCookingProvider(this.promptBuilder, this.parser);
+  private readonly geminiFallback = new GeminiBatchCookingProvider(this.promptBuilder, this.parser);
 
   async handle(req: any, res: any): Promise<void> {
     if (req.method !== "POST") {
@@ -381,17 +381,18 @@ class GenerateBatchCookingHandler {
     try {
       return await this.provider.generate(body);
     } catch (error) {
-      if (!this.shouldUseAiGatewayFallback(error)) throw error;
-      console.error("Gemini batch cooking provider failed; using AI Gateway fallback", {
+      if (!this.shouldUseGeminiFallback(error)) throw error;
+      console.error("AI Gateway batch cooking provider failed; using Gemini fallback", {
         error: error instanceof Error ? error.message : error,
       });
-      return this.aiGatewayFallback.generate(body);
+      return this.geminiFallback.generate(body);
     }
   }
 
-  private shouldUseAiGatewayFallback(error: unknown): boolean {
+  private shouldUseGeminiFallback(error: unknown): boolean {
     const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
-    return message.includes("gemini")
+    return message.includes("ai gateway")
+      || message.includes("gateway")
       || message.includes("demasiadas solicitudes")
       || message.includes("saturado")
       || message.includes("provider")

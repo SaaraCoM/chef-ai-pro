@@ -7,6 +7,7 @@ import { assertUserRateLimit, statusForRateLimit } from "../server/rateLimit.js"
 import { sanitizePositiveInteger, sanitizeText, sanitizeTextArray } from "../server/inputSanitizer.js";
 import { hasPremiumEntitlement } from "../server/entitlements.js";
 import { CulinaryDetailsValidator } from "../server/culinaryPromptGuard.js";
+import { AiProviderCircuitBreaker } from "../server/aiProviderCircuitBreaker.js";
 
 type RecipeMode = "classic" | "fridge";
 type JsonRecord = Record<string, unknown>;
@@ -37,6 +38,14 @@ class RecipeGenerationTimeoutConfig {
 
   geminiMs(): number {
     return this.readMilliseconds("GEMINI_RECIPE_TIMEOUT_MS", 9000, 4000, 12000);
+  }
+
+  maxOutputTokens(): number {
+    return this.readMilliseconds("RECIPE_MAX_OUTPUT_TOKENS", 3072, 1500, 4096);
+  }
+
+  repairMaxOutputTokens(): number {
+    return this.readMilliseconds("RECIPE_REPAIR_MAX_OUTPUT_TOKENS", 2048, 1000, 3072);
   }
 
   private readMilliseconds(name: string, fallback: number, min: number, max: number): number {
@@ -966,7 +975,7 @@ class GeminiRecipeProvider {
       generationConfig: {
         responseMimeType: "application/json",
         temperature: strictJson ? 0.15 : 0.35,
-        maxOutputTokens: 4096,
+        maxOutputTokens: this.timeoutConfig.maxOutputTokens(),
       },
     };
   }
@@ -1116,7 +1125,7 @@ class AiGatewayRecipeProvider {
 
 RESPUESTA OBLIGATORIA: devuelve solo un objeto JSON valido y completo de receta. No uses Markdown, no uses bloque de codigo, no incluyas texto antes o despues del JSON. Nunca omitas ingredients ni steps.`,
         temperature: 0.2,
-        maxOutputTokens: 4096,
+        maxOutputTokens: this.timeoutConfig.maxOutputTokens(),
         maxRetries: 0,
         timeout: timeoutMs,
       });
@@ -1154,7 +1163,7 @@ RESPUESTA OBLIGATORIA: devuelve solo un objeto JSON valido y completo de receta.
 
 REPARACION: devuelve un JSON de receta mas corto, completo y parseable. Maximo 6 ingredientes y 6 pasos. Sin Markdown ni texto fuera del JSON.`,
       temperature: 0.15,
-      maxOutputTokens: 4096,
+      maxOutputTokens: this.timeoutConfig.repairMaxOutputTokens(),
       maxRetries: 0,
       timeout: timeoutMs,
     });
@@ -1184,7 +1193,7 @@ REPARACION: devuelve un JSON de receta mas corto, completo y parseable. Maximo 6
   private getModel(): string {
     return process.env.AI_GATEWAY_TEXT_MODEL
       || process.env.AI_GATEWAY_MODEL
-      || "xai/grok-4.3";
+      || "deepseek/deepseek-v3.2";
   }
 
   private getLanguageModel(model: string) {
@@ -1553,6 +1562,7 @@ class GenerateRecipeHandler {
   private readonly cache = new RecipeCache();
   private readonly detailsValidator = new CulinaryDetailsValidator();
   private readonly timeoutConfig = new RecipeGenerationTimeoutConfig();
+  private readonly circuitBreaker = new AiProviderCircuitBreaker();
 
   async handle(req: any, res: any): Promise<void> {
     const requestId = this.requestId(req);
@@ -1694,8 +1704,14 @@ class GenerateRecipeHandler {
     budget: RecipeGenerationBudget,
     logger: RecipeGenerationLogger,
   ): Promise<RecipeGenerationResult> {
+    if (!this.circuitBreaker.canCall("vercel-ai-gateway")) {
+      logger.info("provider_circuit_open", this.circuitBreaker.snapshot("vercel-ai-gateway"));
+      return this.generateWithGeminiOrLocalFallback(body, budget, logger, new Error("AI Gateway circuit open"));
+    }
+
     try {
       const result = await this.provider.generate(body, budget);
+      this.circuitBreaker.recordSuccess("vercel-ai-gateway");
       logger.info("provider_succeeded", {
         provider: result.provider,
         model: result.model,
@@ -1704,6 +1720,7 @@ class GenerateRecipeHandler {
       });
       return { ...result, fallbackUsed: false };
     } catch (gatewayError) {
+      this.circuitBreaker.recordFailure("vercel-ai-gateway", gatewayError);
       if (!this.shouldUseGeminiFallback(gatewayError)) throw gatewayError;
       if (!budget.canStart(4000)) {
         return this.generateLocalFallback(body, logger, budget, gatewayError, "gateway_timeout_budget_exhausted");
@@ -1717,25 +1734,41 @@ class GenerateRecipeHandler {
         error: gatewayError instanceof Error ? gatewayError.message : gatewayError,
       });
 
-      try {
-        const fallback = await this.geminiFallbackProvider.generate(body, budget);
-        logger.info("provider_succeeded", {
-          provider: fallback.provider,
-          model: fallback.model,
-          fallbackUsed: true,
-          latencyMs: budget.elapsedMs(),
-        });
-        return { ...fallback, fallbackUsed: true };
-      } catch (geminiError) {
-        logger.error("fallback_failed", geminiError, {
-          provider: "gemini",
-          latencyMs: budget.elapsedMs(),
-        });
-        console.error("Gemini fallback failed", {
-          error: geminiError instanceof Error ? geminiError.message : geminiError,
-        });
-        return this.generateLocalFallback(body, logger, budget, geminiError, "all_ai_providers_failed");
-      }
+      return this.generateWithGeminiOrLocalFallback(body, budget, logger, gatewayError);
+    }
+  }
+
+  private async generateWithGeminiOrLocalFallback(
+    body: RecipeRequestBody,
+    budget: RecipeGenerationBudget,
+    logger: RecipeGenerationLogger,
+    cause: unknown,
+  ): Promise<RecipeGenerationResult> {
+    if (!this.circuitBreaker.canCall("gemini")) {
+      logger.info("provider_circuit_open", this.circuitBreaker.snapshot("gemini"));
+      return this.generateLocalFallback(body, logger, budget, cause, "gemini_circuit_open");
+    }
+
+    try {
+      const fallback = await this.geminiFallbackProvider.generate(body, budget);
+      this.circuitBreaker.recordSuccess("gemini");
+      logger.info("provider_succeeded", {
+        provider: fallback.provider,
+        model: fallback.model,
+        fallbackUsed: true,
+        latencyMs: budget.elapsedMs(),
+      });
+      return { ...fallback, fallbackUsed: true };
+    } catch (geminiError) {
+      this.circuitBreaker.recordFailure("gemini", geminiError);
+      logger.error("fallback_failed", geminiError, {
+        provider: "gemini",
+        latencyMs: budget.elapsedMs(),
+      });
+      console.error("Gemini fallback failed", {
+        error: geminiError instanceof Error ? geminiError.message : geminiError,
+      });
+      return this.generateLocalFallback(body, logger, budget, geminiError, "all_ai_providers_failed");
     }
   }
 

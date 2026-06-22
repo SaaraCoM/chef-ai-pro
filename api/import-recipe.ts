@@ -663,7 +663,36 @@ function shouldUseAiGatewayFallback(error: unknown): boolean {
     || message.includes("500");
 }
 
+function shouldUseGeminiFallback(error: unknown): boolean {
+  const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+  return message.includes("json invalido")
+    || message.includes("provider")
+    || message.includes("proveedor")
+    || message.includes("ai gateway")
+    || message.includes("gateway")
+    || message.includes("demasiadas solicitudes")
+    || message.includes("saturado")
+    || message.includes("rate")
+    || message.includes("503")
+    || message.includes("502")
+    || message.includes("500")
+    || message.includes("timeout")
+    || message.includes("tardado demasiado");
+}
+
 async function parseWithProviderFallback(sourceUrl: string, sourceText: string, image?: { mimeType: string; data: string } | null) {
+  if (!image) {
+    try {
+      return await parseWithAiGateway(sourceUrl, sourceText);
+    } catch (error) {
+      if (!shouldUseGeminiFallback(error)) throw error;
+      console.error("AI Gateway import provider failed; using Gemini fallback", {
+        error: error instanceof Error ? error.message : error,
+      });
+      return parseWithGemini(sourceUrl, sourceText, image);
+    }
+  }
+
   try {
     return await parseWithGemini(sourceUrl, sourceText, image);
   } catch (error) {

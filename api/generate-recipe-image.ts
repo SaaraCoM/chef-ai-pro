@@ -177,8 +177,8 @@ class GenerateRecipeImageHandler {
   private readonly reader = new ImageRequestReader();
   private readonly validator = new ImagePromptValidator();
   private readonly guard = new SupabaseImageGuard();
-  private readonly provider = new GeminiImageProvider();
-  private readonly aiGatewayFallback = new AiGatewayImageProvider();
+  private readonly provider = new AiGatewayImageProvider();
+  private readonly geminiFallback = new GeminiImageProvider();
 
   async handle(req: any, res: any): Promise<void> {
     if (req.method !== "POST") {
@@ -202,10 +202,10 @@ class GenerateRecipeImageHandler {
     try {
       return await this.provider.generate(prompt);
     } catch (error) {
-      console.error("Gemini image provider failed; using AI Gateway image fallback", {
+      console.error("AI Gateway image provider failed; using Gemini image fallback", {
         error: error instanceof Error ? error.message : error,
       });
-      return this.aiGatewayFallback.generate(prompt);
+      return this.geminiFallback.generate(prompt);
     }
   }
 

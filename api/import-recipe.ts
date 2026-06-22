@@ -651,7 +651,8 @@ async function parseWithGemini(sourceUrl: string, sourceText: string, image?: { 
 
 function shouldUseAiGatewayFallback(error: unknown): boolean {
   const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
-  return message.includes("json invalido")
+  return isProviderRateLimitMessage(message)
+    || message.includes("json invalido")
     || message.includes("provider")
     || message.includes("proveedor")
     || message.includes("gemini")
@@ -665,7 +666,8 @@ function shouldUseAiGatewayFallback(error: unknown): boolean {
 
 function shouldUseGeminiFallback(error: unknown): boolean {
   const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
-  return message.includes("json invalido")
+  return isProviderRateLimitMessage(message)
+    || message.includes("json invalido")
     || message.includes("provider")
     || message.includes("proveedor")
     || message.includes("ai gateway")
@@ -678,6 +680,18 @@ function shouldUseGeminiFallback(error: unknown): boolean {
     || message.includes("500")
     || message.includes("timeout")
     || message.includes("tardado demasiado");
+}
+
+function isProviderRateLimitMessage(message: string): boolean {
+  return message.includes("rate-limited")
+    || message.includes("rate limited")
+    || message.includes("rate limit exceeded")
+    || message.includes("free tier")
+    || message.includes("paid credits")
+    || message.includes("top-up")
+    || message.includes("quota")
+    || message.includes("too many requests")
+    || message.includes("429");
 }
 
 async function parseWithProviderFallback(sourceUrl: string, sourceText: string, image?: { mimeType: string; data: string } | null) {

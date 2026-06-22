@@ -1472,10 +1472,23 @@ class GenerateRecipeHandler {
     return `recipe-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
   }
 
+  private isProviderRateLimitMessage(message: string): boolean {
+    return message.includes("rate-limited")
+      || message.includes("rate limited")
+      || message.includes("rate limit exceeded")
+      || message.includes("free tier")
+      || message.includes("paid credits")
+      || message.includes("top-up")
+      || message.includes("quota")
+      || message.includes("too many requests")
+      || message.includes("429");
+  }
+
   private errorCode(status: number, error: unknown): string {
     const message = error instanceof Error ? error.message.toLowerCase() : "";
     if (status === 401) return "AUTH_REQUIRED";
     if (status === 403) return "PREMIUM_REQUIRED";
+    if (this.isProviderRateLimitMessage(message)) return "RATE_LIMITED";
     if (status === 429) return "RATE_LIMITED";
     if (status === 400) return "INVALID_REQUEST";
     if (message.includes("json")) return "AI_INVALID_OUTPUT";
@@ -1488,6 +1501,7 @@ class GenerateRecipeHandler {
   private errorProvider(error: unknown): string | null {
     const message = error instanceof Error ? error.message.toLowerCase() : "";
     if (message.includes("gemini")) return "gemini";
+    if (this.isProviderRateLimitMessage(message)) return "vercel-ai-gateway";
     if (message.includes("ai gateway") || message.includes("gateway")) return "vercel-ai-gateway";
     return null;
   }
@@ -1503,7 +1517,7 @@ class GenerateRecipeHandler {
   ): Promise<RecipeGenerationResult> {
     if (!this.circuitBreaker.canCall("vercel-ai-gateway")) {
       logger.info("provider_circuit_open", this.circuitBreaker.snapshot("vercel-ai-gateway"));
-      return this.generateWithGeminiOrLocalFallback(body, budget, logger, new Error("AI Gateway circuit open"));
+      return this.generateWithGeminiFallback(body, budget, logger, new Error("AI Gateway circuit open"));
     }
 
     try {
@@ -1531,11 +1545,11 @@ class GenerateRecipeHandler {
         error: gatewayError instanceof Error ? gatewayError.message : gatewayError,
       });
 
-      return this.generateWithGeminiOrLocalFallback(body, budget, logger, gatewayError);
+      return this.generateWithGeminiFallback(body, budget, logger, gatewayError);
     }
   }
 
-  private async generateWithGeminiOrLocalFallback(
+  private async generateWithGeminiFallback(
     body: RecipeRequestBody,
     budget: RecipeGenerationBudget,
     logger: RecipeGenerationLogger,
@@ -1571,7 +1585,8 @@ class GenerateRecipeHandler {
 
   private shouldUseGeminiFallback(error: unknown): boolean {
     const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
-    return message.includes("ai gateway")
+    return this.isProviderRateLimitMessage(message)
+      || message.includes("ai gateway")
       || message.includes("gateway")
       || message.includes("provider")
       || message.includes("proveedor")
@@ -1623,7 +1638,7 @@ class GenerateRecipeHandler {
     if (message.includes("unauthorized")) return 401;
     if (message.includes("limite diario")) return 429;
     if (message.includes("demasiadas solicitudes")) return 429;
-    if (message.includes("rate limit exceeded")) return 429;
+    if (this.isProviderRateLimitMessage(message)) return 429;
     if (message.includes("saturado temporalmente")) return 503;
     if (message.includes("temporalmente deshabilitado")) return 503;
     if (message.includes("no queda tiempo")) return 503;

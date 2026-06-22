@@ -391,13 +391,26 @@ class GenerateBatchCookingHandler {
 
   private shouldUseGeminiFallback(error: unknown): boolean {
     const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
-    return message.includes("ai gateway")
+    return this.isProviderRateLimitMessage(message)
+      || message.includes("ai gateway")
       || message.includes("gateway")
       || message.includes("demasiadas solicitudes")
       || message.includes("saturado")
       || message.includes("provider")
       || message.includes("proveedor")
       || message.includes("json invalido");
+  }
+
+  private isProviderRateLimitMessage(message: string): boolean {
+    return message.includes("rate-limited")
+      || message.includes("rate limited")
+      || message.includes("rate limit exceeded")
+      || message.includes("free tier")
+      || message.includes("paid credits")
+      || message.includes("top-up")
+      || message.includes("quota")
+      || message.includes("too many requests")
+      || message.includes("429");
   }
 
   private assertConfigured(): void {
@@ -412,6 +425,7 @@ class GenerateBatchCookingHandler {
     const message = error instanceof Error ? error.message.toLowerCase() : "";
     if (message.includes("unauthorized")) return 401;
     if (message.includes("premium")) return 403;
+    if (this.isProviderRateLimitMessage(message)) return 429;
     if (message.includes("json invalido")) return 502;
     return 500;
   }

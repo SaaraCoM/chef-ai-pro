@@ -345,6 +345,9 @@ class GeminiRecipeAIService {
 
   private friendlyGenerationMessage(message: unknown, details?: unknown): string {
     const text = `${String(message ?? "")} ${this.safeDetails(details)}`.toLowerCase();
+    if (this.isVercelGatewayRateLimitText(text)) {
+      return "Vercel AI Gateway ha limitado temporalmente este modelo. Si el fallback de Gemini tambien falla, espera unos minutos o cambia el modelo/configura creditos en Vercel.";
+    }
     if (text.includes("provider status 503") || text.includes("status 503") || text.includes("saturado")) {
       return "Gemini 2.5 Flash esta saturado temporalmente. Espera unos segundos e intentalo de nuevo.";
     }
@@ -370,8 +373,19 @@ class GeminiRecipeAIService {
     return "No se pudo generar la receta.";
   }
 
+  private isVercelGatewayRateLimitText(text: string): boolean {
+    return text.includes("free tier")
+      || text.includes("rate-limited")
+      || text.includes("rate limited")
+      || text.includes("paid credits")
+      || text.includes("top-up")
+      || text.includes("too many requests")
+      || text.includes("quota");
+  }
+
   private errorText(error: unknown): string {
-    if (error instanceof AppError || error instanceof Error) return error.message;
+    if (error instanceof AppError) return error.message;
+    if (error instanceof Error) return error.message;
     return String(error);
   }
 

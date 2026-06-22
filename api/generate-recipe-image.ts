@@ -216,10 +216,23 @@ class GenerateRecipeImageHandler {
     if (message.includes("unauthorized")) return 401;
     if (message.includes("premium")) return 403;
     if (message.includes("prompt invalido")) return 400;
+    if (this.isProviderRateLimitMessage(message)) return 429;
     if (message.includes("demasiadas solicitudes")) return 429;
     if (message.includes("ai gateway")) return 502;
     if (message.includes("provider status") || message.includes("no image returned")) return 502;
     return 500;
+  }
+
+  private isProviderRateLimitMessage(message: string): boolean {
+    return message.includes("rate-limited")
+      || message.includes("rate limited")
+      || message.includes("rate limit exceeded")
+      || message.includes("free tier")
+      || message.includes("paid credits")
+      || message.includes("top-up")
+      || message.includes("quota")
+      || message.includes("too many requests")
+      || message.includes("429");
   }
 }
 

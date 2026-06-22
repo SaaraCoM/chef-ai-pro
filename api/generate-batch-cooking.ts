@@ -277,7 +277,7 @@ class AiGatewayBatchCookingProvider {
     return process.env.AI_GATEWAY_BATCH_MODEL
       || process.env.AI_GATEWAY_TEXT_MODEL
       || process.env.AI_GATEWAY_MODEL
-      || "xiaomi/mimo-v2.5";
+      || "openai/gpt-4o-mini";
   }
 
   private getLanguageModel() {

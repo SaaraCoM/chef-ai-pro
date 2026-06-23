@@ -18,11 +18,23 @@ import { cn } from "@/lib/utils";
 import type { Recipe } from "@/models/recipe";
 import type { RecipeStep } from "@/models/recipeStep";
 
-interface DolceGustoWaterLevel {
+export interface DolceGustoWaterLevel {
   bars: number;
   label: string;
+  milliliters: number;
+  volumeLabel: string;
   confidence: "explicit" | "estimated";
 }
+
+const DOLCE_GUSTO_LEVELS = [
+  { bars: 1, milliliters: 35, examples: "Ristretto, Espresso" },
+  { bars: 2, milliliters: 50, examples: "Espresso intenso" },
+  { bars: 3, milliliters: 80, examples: "Cortado, Lungo" },
+  { bars: 4, milliliters: 120, examples: "Cafe lungo, Americano" },
+  { bars: 5, milliliters: 150, examples: "Cafe con leche" },
+  { bars: 6, milliliters: 180, examples: "Grande intenso" },
+  { bars: 7, milliliters: 200, examples: "Cappuccino, Latte, Chocolate" },
+] as const;
 
 interface CoffeeMachineSettings {
   grams: string;
@@ -130,26 +142,22 @@ export function getThermomixSettings(step: RecipeStep): ThermomixSettings {
 }
 
 export function getDolceGustoWaterLevel(step: RecipeStep): DolceGustoWaterLevel {
-  const text = normalizeText(stepText(step));
-  const explicitBars = text.match(/\b(?:nivel|barra|barras|raya|rayas)\s*(?:de agua)?\s*(\d)\b/)
-    ?? text.match(/\b(\d)\s*(?:barra|barras|raya|rayas)\b/);
+  return getDolceGustoWaterLevelFromText(stepText(step));
+}
+
+export function getDolceGustoWaterLevelFromText(value: string): DolceGustoWaterLevel {
+  const text = normalizeText(value);
+  const explicitBars = text.match(/\b(?:nivel|barra|barras|barrita|barritas|raya|rayas|rayita|rayitas)\s*(?:de agua)?\s*(\d)\b/)
+    ?? text.match(/\b(\d)\s*(?:barra|barras|barrita|barritas|raya|rayas|rayita|rayitas)\b/);
 
   if (explicitBars) {
-    return {
-      bars: clampBars(Number(explicitBars[1])),
-      label: `${clampBars(Number(explicitBars[1]))} barras`,
-      confidence: "explicit",
-    };
+    return waterLevelFromBars(Number(explicitBars[1]), "explicit");
   }
 
   const milliliters = text.match(/\b(\d{2,3})\s*(?:ml|mililitros)\b/);
   if (milliliters) {
     const ml = Number(milliliters[1]);
-    return {
-      bars: barsFromMilliliters(ml),
-      label: `${ml} ml aprox.`,
-      confidence: "explicit",
-    };
+    return waterLevelFromMilliliters(ml, "explicit");
   }
 
   return estimateWaterLevel(text);
@@ -244,25 +252,57 @@ function clampBars(value: number): number {
   return Math.min(7, Math.max(1, Math.round(value)));
 }
 
+function waterLevelFromBars(value: number, confidence: DolceGustoWaterLevel["confidence"]): DolceGustoWaterLevel {
+  const bars = clampBars(value);
+  const level = DOLCE_GUSTO_LEVELS[bars - 1];
+  return {
+    bars,
+    label: `${bars} ${bars === 1 ? "rayita" : "rayitas"}`,
+    milliliters: level.milliliters,
+    volumeLabel: `${level.milliliters} ml aprox.`,
+    confidence,
+  };
+}
+
+function waterLevelFromMilliliters(ml: number, confidence: DolceGustoWaterLevel["confidence"]): DolceGustoWaterLevel {
+  const bars = barsFromMilliliters(ml);
+  return {
+    ...waterLevelFromBars(bars, confidence),
+    volumeLabel: `${ml} ml`,
+  };
+}
+
 function barsFromMilliliters(ml: number): number {
-  if (ml <= 40) return 1;
-  if (ml <= 60) return 2;
-  if (ml <= 90) return 3;
-  if (ml <= 130) return 4;
-  if (ml <= 160) return 5;
-  if (ml <= 200) return 6;
-  return 7;
+  if (!Number.isFinite(ml) || ml <= 0) return 3;
+  if (ml >= 200) return 7;
+
+  let closest = DOLCE_GUSTO_LEVELS[0];
+  for (const level of DOLCE_GUSTO_LEVELS) {
+    const currentDiff = Math.abs(level.milliliters - ml);
+    const closestDiff = Math.abs(closest.milliliters - ml);
+    if (currentDiff < closestDiff) closest = level;
+  }
+  return closest.bars;
 }
 
 function estimateWaterLevel(text: string): DolceGustoWaterLevel {
-  if (text.includes("ristretto")) return { bars: 1, label: "corto", confidence: "estimated" };
-  if (text.includes("espresso") || text.includes("expreso")) return { bars: 2, label: "espresso", confidence: "estimated" };
-  if (text.includes("lungo")) return { bars: 4, label: "lungo", confidence: "estimated" };
-  if (text.includes("americano")) return { bars: 5, label: "americano", confidence: "estimated" };
-  if (text.includes("latte") || text.includes("cappuccino") || text.includes("capuchino") || text.includes("flat white")) {
-    return { bars: 3, label: "cafe con leche", confidence: "estimated" };
+  if (text.includes("cappuccino")
+    || text.includes("capuchino")
+    || text.includes("latte")
+    || text.includes("macchiato")
+    || text.includes("flat white")
+    || text.includes("chocolate")) {
+    return waterLevelFromBars(7, "estimated");
   }
-  return { bars: 3, label: "orientativo", confidence: "estimated" };
+  if (text.includes("grande intenso")) return waterLevelFromBars(6, "estimated");
+  if (text.includes("cafe con leche") || text.includes("cafe leche") || text.includes("con leche")) {
+    return waterLevelFromBars(5, "estimated");
+  }
+  if (text.includes("americano") || text.includes("cafe lungo")) return waterLevelFromBars(4, "estimated");
+  if (text.includes("cortado") || text.includes("lungo")) return waterLevelFromBars(3, "estimated");
+  if (text.includes("intenso")) return waterLevelFromBars(2, "estimated");
+  if (text.includes("ristretto") || text.includes("espresso") || text.includes("expreso")) return waterLevelFromBars(1, "estimated");
+  return waterLevelFromBars(3, "estimated");
 }
 
 function ThermomixModeIcon({ icon }: { icon: ThermomixSettings["icon"] }) {
@@ -374,7 +414,6 @@ export function DolceGustoWaterGraph({
   step?: RecipeStep;
   compact?: boolean;
 }) {
-  const bars = Array.from({ length: 7 }, (_, index) => index + 1);
   const coffee = step ? getCoffeeMachineSettings(step) : null;
 
   return (
@@ -400,25 +439,72 @@ export function DolceGustoWaterGraph({
           <MachineMetric tone="sky" icon={<Sparkles className="h-3.5 w-3.5" />} label="Formato" value={coffee.format} />
         </div>
       ) : null}
-      <div className="flex h-16 items-end gap-1.5" aria-label={`Nivel de agua Dolce Gusto: ${level.bars} de 7 barras`}>
-        {bars.map((bar) => (
-          <div
-            key={bar}
-            className={cn(
-              "w-full rounded-t-md border transition-colors",
-              bar <= level.bars ? "border-sky-600 bg-sky-500" : "border-sky-200 bg-white",
-            )}
-            style={{ height: `${24 + bar * 8}%` }}
-          />
-        ))}
+      <DolceGustoWaterBars level={level} compact={compact} />
+    </div>
+  );
+}
+
+export function DolceGustoWaterBars({ level, compact = false }: { level: DolceGustoWaterLevel; compact?: boolean }) {
+  const bars = Array.from({ length: 7 }, (_, index) => index + 1);
+  const activeColor = "#0284c7";
+  const inactiveColor = "#e0f2fe";
+  const borderColor = "#7dd3fc";
+
+  return (
+    <div className={cn("rounded-xl border border-sky-200 bg-white/80", compact ? "p-3" : "p-4")}>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div className="text-sm font-black text-sky-950">Nivel Dolce Gusto</div>
+          <div className="text-xs font-semibold text-sky-800">
+            {level.confidence === "explicit" ? "Indicado por receta" : "Equivalencia aproximada"}
+          </div>
+        </div>
+        <div className="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-sm font-black text-sky-900">
+          {level.label} · {level.volumeLabel}
+        </div>
       </div>
-      <div className="mt-2 flex items-center justify-between text-xs text-sky-800">
-        <span>1</span>
-        <span className="flex items-center gap-1">
-          <Timer className="h-3.5 w-3.5" />
-          {level.confidence === "explicit" ? "segun la receta" : "estimacion domestica"}
-        </span>
-        <span>7</span>
+      <svg
+        viewBox="0 0 188 86"
+        className="h-20 w-full"
+        role="img"
+        aria-label={`Nivel de agua Dolce Gusto: ${level.label}, ${level.volumeLabel}`}
+      >
+        <title>{`Nivel de agua Dolce Gusto: ${level.label}, ${level.volumeLabel}`}</title>
+        <line x1="8" y1="76" x2="180" y2="76" stroke="#bae6fd" strokeWidth="2" strokeLinecap="round" />
+        {bars.map((bar) => {
+          const height = 18 + bar * 7;
+          const x = 10 + (bar - 1) * 25;
+          const y = 76 - height;
+          const active = bar <= level.bars;
+          return (
+            <g key={bar}>
+              <rect
+                x={x}
+                y={y}
+                width="14"
+                height={height}
+                rx="6"
+                fill={active ? activeColor : inactiveColor}
+                stroke={active ? activeColor : borderColor}
+                strokeWidth="2"
+              />
+              <text
+                x={x + 7}
+                y="84"
+                textAnchor="middle"
+                fontSize="8"
+                fontWeight="700"
+                fill={active ? "#075985" : "#7dd3fc"}
+              >
+                {bar}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+      <div className="mt-2 grid grid-cols-2 gap-2 text-[11px] font-semibold text-sky-800">
+        <span>1 rayita = 35 ml</span>
+        <span className="text-right">7 rayitas = 200 ml o mas</span>
       </div>
     </div>
   );

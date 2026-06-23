@@ -35,8 +35,29 @@ describe("MachineInstructionWidget", () => {
 
     expect(screen.getByText("Extraccion de cafe")).toBeInTheDocument();
     expect(screen.getByText("espresso")).toBeInTheDocument();
+    expect(screen.getByLabelText(/Nivel de agua Dolce Gusto: 1 rayita, 36 ml/i)).toBeInTheDocument();
     expect(screen.getByText("Paso con Thermomix")).toBeInTheDocument();
     expect(screen.getByText("sofrito")).toBeInTheDocument();
+  });
+
+  it("renders Dolce Gusto water bars as a vector from capsule water data", () => {
+    const instructions = normalizeMachineInstructions([
+      {
+        type: "cafetera_universal",
+        appliesToStep: 1,
+        data: {
+          tipoExtraccion: "cafe lungo",
+          aguaMl: "120 ml",
+          alternativaCapsula: "Dolce Gusto con 4 rayitas",
+        },
+      },
+    ]);
+
+    render(<MachineInstructionWidget instructions={instructions} />);
+
+    expect(screen.getByLabelText(/Nivel de agua Dolce Gusto: 4 rayitas, 120 ml/i)).toBeInTheDocument();
+    expect(screen.getByText("1 rayita = 35 ml")).toBeInTheDocument();
+    expect(screen.getByText("7 rayitas = 200 ml o mas")).toBeInTheDocument();
   });
 
   it("shows warnings when critical machine data is missing", () => {

@@ -55,7 +55,9 @@ import type { Recipe } from "@/models/recipe";
 import type { RecipeStep } from "@/models/recipeStep";
 import { Seo } from "@/components/Seo";
 import {
+  DolceGustoWaterGraph,
   ThermomixStepBadge,
+  getDolceGustoWaterLevel,
   stepUsesDolceGusto,
   stepUsesThermomix,
 } from "@/components/KitchenStepIndicators";
@@ -564,6 +566,9 @@ function StepGameSlide(props: {
             </div>
             <p className={cn("text-gray-600 leading-relaxed", handsFree ? "text-xl" : "text-base")}>{step.text}</p>
             {stepInstructions.length > 0 ? <MachineInstructionWidget instructions={stepInstructions} compact /> : null}
+            {stepInstructions.length === 0 && usesDolceGusto ? (
+              <DolceGustoWaterGraph level={getDolceGustoWaterLevel(step)} step={step} compact />
+            ) : null}
           </div>
 
           <div className="flex gap-4">

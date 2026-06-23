@@ -56,9 +56,11 @@ describe("KitchenStepIndicators", () => {
   it("detects Dolce Gusto and reads explicit water bars", () => {
     const step = { ...baseStep, text: "Prepara el espresso en Dolce Gusto con 3 barras de agua." };
     expect(stepUsesDolceGusto(baseRecipe, step)).toBe(true);
-    expect(getDolceGustoWaterLevel(step)).toEqual({
+    expect(getDolceGustoWaterLevel(step)).toMatchObject({
       bars: 3,
-      label: "3 barras",
+      label: "3 rayitas",
+      milliliters: 80,
+      volumeLabel: "80 ml aprox.",
       confidence: "explicit",
     });
   });
@@ -66,6 +68,15 @@ describe("KitchenStepIndicators", () => {
   it("estimates Dolce Gusto bars from milliliters", () => {
     const step = { ...baseStep, text: "Usa 120 ml en la capsula Dolce Gusto." };
     expect(getDolceGustoWaterLevel(step).bars).toBe(4);
+  });
+
+  it("maps 200 ml or more to seven Dolce Gusto water bars", () => {
+    const step = { ...baseStep, text: "Usa 200 ml en la capsula Dolce Gusto." };
+    expect(getDolceGustoWaterLevel(step)).toMatchObject({
+      bars: 7,
+      label: "7 rayitas",
+      volumeLabel: "200 ml",
+    });
   });
 
   it("treats Dolce Gusto plus espresso as a universal coffee maker on coffee steps", () => {

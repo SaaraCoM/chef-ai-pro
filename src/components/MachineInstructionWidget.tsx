@@ -15,6 +15,7 @@ import {
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import type { MachineInstruction } from "@/models/machineInstruction";
+import { DolceGustoWaterBars, getDolceGustoWaterLevelFromText } from "./KitchenStepIndicators";
 
 interface MachineInstructionWidgetProps {
   instructions: MachineInstruction[];
@@ -37,6 +38,14 @@ export function MachineInstructionWidget({ instructions, compact = false }: Mach
 
 function CoffeeInstructionCard({ instruction, compact }: { instruction: Extract<MachineInstruction, { type: "cafetera_universal" }>; compact: boolean }) {
   const data = instruction.data;
+  const waterLevel = getDolceGustoWaterLevelFromText([
+    data.tipoExtraccion,
+    data.aguaMl,
+    data.ratio,
+    data.resultadoEsperado,
+    data.senalesCorrectas,
+    data.alternativaCapsula,
+  ].join(" "));
   return (
     <article className={cn(
       "rounded-2xl border border-sky-200 bg-sky-50/90 text-sky-950 shadow-sm",
@@ -58,6 +67,9 @@ function CoffeeInstructionCard({ instruction, compact }: { instruction: Extract<
         <Metric icon={<Thermometer className="h-3.5 w-3.5" />} label="Temperatura" value={data.temperaturaC} tone="sky" />
         <Metric icon={<Gauge className="h-3.5 w-3.5" />} label="Presion" value={data.presionBar} tone="sky" />
         <Metric icon={<Waves className="h-3.5 w-3.5" />} label="Capsula" value={data.alternativaCapsula} tone="sky" />
+      </div>
+      <div className="mt-3">
+        <DolceGustoWaterBars level={waterLevel} compact={compact} />
       </div>
       <InstructionText label="Resultado esperado" value={data.resultadoEsperado} />
       <InstructionText label="Senales correctas" value={data.senalesCorrectas} />

@@ -9,6 +9,8 @@
     "build:dev": "vite build --mode development",
     "lint": "eslint .",
     "preview": "vite preview",
+    "typecheck": "npm run typecheck:api",
+    "typecheck:api": "tsc --noEmit -p tsconfig.api.json",
     "verify:ai-gateway": "tsx scripts/verify-ai-gateway.ts",
     "test": "vitest run",
     "test:watch": "vitest",

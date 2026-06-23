@@ -522,7 +522,7 @@ function getImportModel(): string {
   return process.env.AI_GATEWAY_IMPORT_MODEL
     || process.env.AI_GATEWAY_TEXT_MODEL
     || process.env.AI_GATEWAY_MODEL
-    || "mistral/mistral-small";
+    || "xai/grok-4.1-fast-non-reasoning";
 }
 
 function buildImportPrompt(sourceUrl: string, sourceText: string): string {

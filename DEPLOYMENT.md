@@ -105,8 +105,8 @@ SUPABASE_SERVICE_ROLE_KEY=
 # Vercel AI Gateway
 AI_GATEWAY_API_KEY=
 VERCEL_AI_API=
-AI_GATEWAY_MODEL=mistral/mistral-small
-AI_GATEWAY_TEXT_MODEL=mistral/mistral-small
+AI_GATEWAY_MODEL=xai/grok-4.1-fast-non-reasoning
+AI_GATEWAY_TEXT_MODEL=xai/grok-4.1-fast-non-reasoning
 AI_GATEWAY_IMAGE_MODEL=openai/gpt-image-1-mini
 AI_GATEWAY_TIMEOUT_MS=18000
 AI_GATEWAY_REPAIR_TIMEOUT_MS=5000
@@ -193,5 +193,5 @@ npm run build
 Para revisar el backend de generacion:
 
 ```bash
-npx tsc --noEmit --target ES2022 --lib ES2023,DOM --module ESNext --moduleResolution bundler --skipLibCheck --strict false api/generate-recipe.ts server/aiGatewayEnv.ts server/cors.ts server/supabaseEnv.ts server/rateLimit.ts server/inputSanitizer.ts server/entitlements.ts server/culinaryPromptGuard.ts
+npm run typecheck:api
 ```

@@ -277,7 +277,7 @@ class AiGatewayBatchCookingProvider {
     return process.env.AI_GATEWAY_BATCH_MODEL
       || process.env.AI_GATEWAY_TEXT_MODEL
       || process.env.AI_GATEWAY_MODEL
-      || "mistral/mistral-small";
+      || "xai/grok-4.1-fast-non-reasoning";
   }
 
   private getLanguageModel() {

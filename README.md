@@ -28,8 +28,8 @@ SUPABASE_SERVICE_ROLE_KEY=
 
 AI_GATEWAY_API_KEY=
 VERCEL_AI_API=
-AI_GATEWAY_MODEL=mistral/mistral-small
-AI_GATEWAY_TEXT_MODEL=mistral/mistral-small
+AI_GATEWAY_MODEL=xai/grok-4.1-fast-non-reasoning
+AI_GATEWAY_TEXT_MODEL=xai/grok-4.1-fast-non-reasoning
 AI_GATEWAY_IMAGE_MODEL=openai/gpt-image-1-mini
 AI_GATEWAY_TIMEOUT_MS=18000
 AI_GATEWAY_REPAIR_TIMEOUT_MS=5000
@@ -59,7 +59,7 @@ Guarda tu clave en `.env.local`:
 
 ```bash
 AI_GATEWAY_API_KEY=
-AI_GATEWAY_TEXT_MODEL=mistral/mistral-small
+AI_GATEWAY_TEXT_MODEL=xai/grok-4.1-fast-non-reasoning
 ```
 
 Despues ejecuta:

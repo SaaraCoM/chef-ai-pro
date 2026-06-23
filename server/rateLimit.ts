@@ -1,6 +1,8 @@
 import { createClient } from "@supabase/supabase-js";
 import { getSupabaseServiceRoleKey, getSupabaseUrl } from "./supabaseEnv.js";
 
+const warnedRateLimitRpcErrors = new Set<string>();
+
 export class RateLimitError extends Error {
   constructor(
     public readonly retryAfterSeconds: number,
@@ -33,7 +35,15 @@ export async function assertUserRateLimit(userId: string, scope: string): Promis
   });
 
   if (error) {
-    console.error("Rate limit check failed", { scope, message: error.message });
+    if (isMissingRateLimitRpcError(error)) {
+      warnOnce("missing_rpc", {
+        scope,
+        message: "Rate limit RPC missing from Supabase schema cache. Apply migrations and reload PostgREST schema.",
+      });
+      return;
+    }
+
+    warnOnce(`rpc_error:${scope}:${error.message}`, { scope, message: error.message });
     return;
   }
 
@@ -53,4 +63,18 @@ export function retryAfterForRateLimit(error: unknown): number | null {
 
 export function sourceForRateLimit(error: unknown): string | null {
   return error instanceof RateLimitError ? "app_rate_limit" : null;
+}
+
+function isMissingRateLimitRpcError(error: { message?: string; code?: string }): boolean {
+  const message = String(error.message ?? "").toLowerCase();
+  const code = String(error.code ?? "").toUpperCase();
+  return code === "PGRST202"
+    || (message.includes("could not find the function") && message.includes("check_user_rate_limit"))
+    || (message.includes("schema cache") && message.includes("check_user_rate_limit"));
+}
+
+function warnOnce(key: string, payload: Record<string, unknown>): void {
+  if (warnedRateLimitRpcErrors.has(key)) return;
+  warnedRateLimitRpcErrors.add(key);
+  console.warn("Rate limit check skipped", payload);
 }

@@ -12,6 +12,15 @@ const TOOL_ALIASES: Array<{ canonical: string; aliases: string[] }> = [
     canonical: "Thermomix",
     aliases: [
       "thermomix",
+      "thermomix tm5",
+      "thermomix tm6",
+      "robot thermomix",
+      "tm5",
+      "tm 5",
+      "tm6",
+      "tm 6",
+      "tm31",
+      "tm 31",
       "robot de cocina",
       "robot cocina",
       "procesador de alimentos",
@@ -54,13 +63,17 @@ const TOOL_ALIASES: Array<{ canonical: string; aliases: string[] }> = [
   },
 ];
 
-function normalizeKey(value: string): string {
+export function normalizeKitchenToolKey(value: string): string {
   return value
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+function normalizeKey(value: string): string {
+  return normalizeKitchenToolKey(value);
 }
 
 export function normalizeKitchenToolName(value: string): string {
@@ -97,4 +110,8 @@ export function normalizeKitchenToolList(values: string[]): string[] {
     result.push("Cafetera universal");
   }
   return result;
+}
+
+export function hasThermomixTool(values: string[]): boolean {
+  return values.some((value) => normalizeKey(normalizeKitchenToolName(value)) === "thermomix");
 }

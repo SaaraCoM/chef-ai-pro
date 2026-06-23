@@ -8,7 +8,8 @@ import { sanitizePositiveInteger, sanitizeText, sanitizeTextArray } from "../ser
 import { hasPremiumEntitlement } from "../server/entitlements.js";
 import { CulinaryDetailsValidator } from "../server/culinaryPromptGuard.js";
 import { AiProviderCircuitBreaker } from "../server/aiProviderCircuitBreaker.js";
-import { normalizeKitchenToolList } from "../src/models/kitchenToolNormalizer.js";
+import { hasThermomixTool, normalizeKitchenToolList } from "../src/models/kitchenToolNormalizer.js";
+import { buildRecipeGenerationMode, type RecipeGenerationMode } from "../src/models/recipeGenerationMode.js";
 import { normalizeMachineInstructions } from "../src/models/machineInstruction.js";
 
 type RecipeMode = "classic" | "fridge";
@@ -523,6 +524,7 @@ class StepTimingNormalizer {
 class RecipeJsonCanonicalizer {
   private readonly timingNormalizer = new StepTimingNormalizer();
   private readonly contentValidator = new RecipeContentValidator();
+  private readonly thermomixValidator = new ThermomixRecipeValidator();
 
   normalize(candidate: unknown, req: RecipeRequestBody): JsonRecord {
     const source = this.unwrapRecipe(candidate);
@@ -550,8 +552,10 @@ class RecipeJsonCanonicalizer {
       imageUrl: this.stringValue(source.imageUrl),
     };
 
+    this.ensureRequestedPrimaryTool(recipe, req);
     const normalized = this.timingNormalizer.normalizeRecipe(recipe) as JsonRecord;
     this.contentValidator.assertUseful(normalized);
+    this.thermomixValidator.assertAligned(normalized, req);
     return normalized;
   }
 
@@ -667,6 +671,19 @@ class RecipeJsonCanonicalizer {
       ?? data.machine_instructions
       ?? [];
     return normalizeMachineInstructions(raw) as unknown as JsonRecord[];
+  }
+
+  private ensureRequestedPrimaryTool(recipe: JsonRecord, req: RecipeRequestBody): void {
+    const generationMode = buildRecipeGenerationMode(Array.isArray(req.availableTools) ? req.availableTools : []);
+    if (generationMode.recipe_mode !== "thermomix_first") return;
+
+    const tools = Array.isArray(recipe.tools) ? recipe.tools : [];
+    const toolNames = tools
+      .map((tool) => this.isRecord(tool) ? this.stringValue(tool.name) : "")
+      .filter(Boolean);
+    if (hasThermomixTool(toolNames)) return;
+
+    recipe.tools = [{ name: "Thermomix", alternative: "" }, ...tools];
   }
 
   private keyPoints(value: unknown): JsonRecord {
@@ -851,6 +868,125 @@ class RecipeContentValidator {
   }
 }
 
+class ThermomixRecipeValidator {
+  private readonly compatibleKeywords = [
+    "mezcla", "mezclar", "tritura", "triturar", "bate", "batir", "amasa", "amasar",
+    "emulsiona", "emulsionar", "calienta", "calentar", "sofrie", "sofreir", "sofrÃ­e", "sofreÃ­r",
+    "cocina", "cocinar", "cuece", "cocer", "vapor", "varoma", "trocea", "trocear",
+    "pica", "picar", "remueve", "remover", "pesa", "pesar",
+  ];
+
+  assertAligned(recipe: JsonRecord, req: RecipeRequestBody): void {
+    const generationMode = buildRecipeGenerationMode(Array.isArray(req.availableTools) ? req.availableTools : []);
+    if (generationMode.recipe_mode !== "thermomix_first") return;
+
+    const problems: string[] = [];
+    const instructions = this.thermomixInstructions(recipe.machineInstructions);
+    if (instructions.length === 0) {
+      problems.push("falta machineInstructions type=thermomix");
+    }
+
+    if (instructions.length > 0 && !instructions.some((instruction) => this.hasCoreSettings(instruction))) {
+      problems.push("faltan tiempo, temperatura y velocidad en Thermomix");
+    }
+
+    const steps = this.steps(recipe.steps);
+    const coveredSteps = this.coveredThermomixSteps(steps, instructions);
+    if (coveredSteps.size === 0) {
+      problems.push("ningun paso queda vinculado a Thermomix");
+    }
+
+    const compatibleStepIndexes = steps
+      .map((step, index) => this.isCompatibleStep(step) ? index : -1)
+      .filter((index) => index >= 0);
+    if (compatibleStepIndexes.length >= 2) {
+      const coveredCompatible = compatibleStepIndexes.filter((index) => coveredSteps.has(index)).length;
+      const requiredCoverage = Math.ceil(compatibleStepIndexes.length / 2);
+      if (coveredCompatible < requiredCoverage) {
+        problems.push("la mayoria de pasos compatibles no usan Thermomix");
+      }
+    }
+
+    if (problems.length > 0) {
+      throw new Error(`La IA devolvio una receta incompleta para Thermomix: ${problems.join("; ")}.`);
+    }
+  }
+
+  private thermomixInstructions(value: unknown): JsonRecord[] {
+    if (!Array.isArray(value)) return [];
+    return value.filter((instruction): instruction is JsonRecord => {
+      if (!this.isRecord(instruction)) return false;
+      return this.normalizeText(this.stringValue(instruction.type)).includes("thermomix");
+    });
+  }
+
+  private hasCoreSettings(instruction: JsonRecord): boolean {
+    const data = this.isRecord(instruction.data) ? instruction.data : {};
+    return !!this.stringValue(data.tiempo)
+      && !!this.stringValue(data.temperatura)
+      && !!this.stringValue(data.velocidad);
+  }
+
+  private coveredThermomixSteps(steps: JsonRecord[], instructions: JsonRecord[]): Set<number> {
+    const covered = new Set<number>();
+    for (let index = 0; index < steps.length; index += 1) {
+      if (this.stepMentionsThermomix(steps[index])) covered.add(index);
+    }
+
+    for (const instruction of instructions) {
+      const appliesToStep = Number(instruction.appliesToStep ?? instruction.applies_to_step);
+      if (!Number.isFinite(appliesToStep)) continue;
+      const normalizedStep = Math.round(appliesToStep);
+      covered.add(normalizedStep <= 0 ? 0 : normalizedStep - 1);
+    }
+
+    return covered;
+  }
+
+  private steps(value: unknown): JsonRecord[] {
+    if (!Array.isArray(value)) return [];
+    return value.filter((step): step is JsonRecord => this.isRecord(step));
+  }
+
+  private isCompatibleStep(step: JsonRecord): boolean {
+    const text = this.stepText(step);
+    return this.compatibleKeywords.some((keyword) => text.includes(this.normalizeText(keyword)));
+  }
+
+  private stepMentionsThermomix(step: JsonRecord): boolean {
+    const text = this.stepText(step);
+    return text.includes("thermomix")
+      || text.includes("velocidad")
+      || text.includes("varoma")
+      || text.includes("giro inverso")
+      || text.includes("sentido inverso")
+      || text.includes("mariposa");
+  }
+
+  private stepText(step: JsonRecord): string {
+    return this.normalizeText([
+      step.title,
+      step.instruction,
+      step.text,
+      step.visualCue,
+    ].map((value) => this.stringValue(value)).join(" "));
+  }
+
+  private normalizeText(value: string): string {
+    return value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  }
+
+  private stringValue(value: unknown): string {
+    if (typeof value === "string") return value.trim();
+    if (typeof value === "number" && Number.isFinite(value)) return String(value);
+    return "";
+  }
+
+  private isRecord(value: unknown): value is JsonRecord {
+    return !!value && typeof value === "object" && !Array.isArray(value);
+  }
+}
+
 class RecipePromptBuilder {
   private readonly systemPrompt = "Genera recetas reales, claras y cocinables. Devuelve solo JSON valido sin Markdown. Prioriza latencia baja: receta compacta, util y completa, sin explicaciones fuera del JSON. Respeta raciones, utensilios disponibles, restricciones y presupuesto estudiante. Cada paso debe ser accionable para alguien principiante: verbo inicial, utensilio/ingrediente, tiempo si aplica y senal de exito. No des consejos medicos ni prometas precision clinica.";
 
@@ -864,7 +1000,7 @@ class RecipePromptBuilder {
   "ingredients": [ { "name": "", "quantity": 0, "unit": "", "substitutions": [], "budgetSubstitutions": [], "baseQuantity": 0 } ],
   "tools": [ { "name": "", "alternative": "" } ],
   "steps": [ { "title": "", "instruction": "", "text": "", "timeMinutes": 0, "timerSeconds": 0, "visualCue": "", "stepIngredients": [], "beginnerTip": "", "commonMistake": "", "visualReference": "" } ],
-  "machineInstructions": [],
+  "machineInstructions": [ { "type": "thermomix", "appliesToStep": 1, "data": { "titulo": "", "accion": "", "tiempo": "", "temperatura": "", "velocidad": "", "giroInverso": false, "mariposa": false, "varoma": false, "cubilete": "puesto|quitado|no_aplica", "espatula": "", "estadoEsperado": "" } } ],
   "keyPoints": { "criticalTechniques": [], "commonMistakes": [], "howToKnowItIsDone": [] },
   "nutritionAnalysis": { "perServing": { "kcal": 0, "proteinGrams": 0, "carbsGrams": 0, "fatGrams": 0, "fiberGrams": 0, "sugarGrams": 0, "sodiumMilligrams": 0 }, "total": { "kcal": 0, "proteinGrams": 0, "carbsGrams": 0, "fatGrams": 0, "fiberGrams": 0, "sugarGrams": 0, "sodiumMilligrams": 0 }, "healthScore": 0, "macroBalance": "", "highlights": [], "cautions": [], "stepInsights": [], "disclaimer": "" },
   "budget": { "estimatedTotalEuros": 0, "estimatedPerServingEuros": 0, "confidence": "", "savingTips": [] },
@@ -881,6 +1017,7 @@ Limites: 5-8 ingredientes, 5-7 pasos, 0-3 elementos por lista. text debe repetir
 
   buildUserPrompt(req: RecipeRequestBody): string {
     const mode = req.mode === "fridge" ? "fridge" : "classic";
+    const generationMode = buildRecipeGenerationMode(Array.isArray(req.availableTools) ? req.availableTools : []);
     const fridgeLine = mode === "fridge"
       ? `Nevera: usar preferentemente ${this.joinValues(req.availableIngredients) || "(ninguno)"}.`
       : "";
@@ -892,10 +1029,14 @@ Raciones=${this.servings(req.servings)}
 Utensilios disponibles y preferidos=${this.joinValues(req.availableTools) || "(ninguno marcado como preferido)"}
 Utensilios que NO tiene el usuario y NO debes usar=${this.joinValues(req.unavailableTools) || "(ninguno)"}
 Utensilios permitidos solo si son necesarios, pero evita priorizarlos=${this.joinValues(req.avoidedTools) || "(ninguno)"}
+Modo de generacion=${generationMode.recipe_mode}
+Herramienta principal=${generationMode.primary_tool || "(ninguna)"}
 Restricciones=${this.joinValues(req.dietaryRestrictions) || "(ninguna)"}
 ${fridgeLine}
 
 Regla de utensilios: no incluyas en tools ni pasos utensilios no disponibles. Si una tecnica requiere uno, adapta la receta o da una alternativa simple con utensilios disponibles/preferidos. Los utensilios de evitar solo pueden aparecer si no hay alternativa simple.
+
+${this.generationModeRules(generationMode)}
 
 ${this.specialToolRules(req)}
 
@@ -922,10 +1063,7 @@ ${this.schemaHint}`;
   }
 
   private specialToolRules(req: RecipeRequestBody): string {
-    const tools = [
-      ...(Array.isArray(req.availableTools) ? req.availableTools : []),
-      ...(Array.isArray(req.avoidedTools) ? req.avoidedTools : []),
-    ]
+    const tools = (Array.isArray(req.availableTools) ? req.availableTools : [])
       .filter((tool): tool is string => typeof tool === "string")
       .map((tool) => tool.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""));
 
@@ -943,6 +1081,30 @@ ${this.schemaHint}`;
     }
 
     return lines.join("\n");
+  }
+
+  private generationModeRules(generationMode: RecipeGenerationMode): string {
+    if (generationMode.recipe_mode !== "thermomix_first") return "";
+    return `REGLA CRITICA DE THERMOMIX:
+Si los utensilios normalizados contienen "thermomix", debes generar una receta para Thermomix, no una receta generica.
+
+Prioriza Thermomix para mezclar, triturar, batir, amasar, emulsionar, calentar, sofreir, cocinar y vapor.
+
+Cada paso realizado con Thermomix debe incluir obligatoriamente dentro de machineInstructions:
+- type: "thermomix"
+- appliesToStep con el numero de paso
+- data.tiempo
+- data.temperatura
+- data.velocidad
+- data.giroInverso
+- data.mariposa
+- data.varoma
+- data.cubilete
+- data.estadoEsperado
+
+Solo puedes usar otros utensilios si Thermomix no es adecuada, si hay una razon de seguridad o si el utensilio alternativo es imprescindible. En ese caso, justifica brevemente el motivo en el texto del paso.
+
+Devuelve las instrucciones Thermomix en formato estructurado dentro de machineInstructions, no como texto libre mezclado sin estructura.`;
   }
 }
 
@@ -1355,7 +1517,7 @@ class AiGatewayRecipeProvider {
         system: this.promptBuilder.getSystemPrompt(),
         prompt: `${this.promptBuilder.buildUserPrompt(req)}
 
-RESPUESTA OBLIGATORIA: devuelve solo un objeto JSON valido y completo de receta. No uses Markdown, no uses bloque de codigo, no incluyas texto antes o despues del JSON. Nunca omitas ingredients ni steps.`,
+RESPUESTA OBLIGATORIA: devuelve solo un objeto JSON valido y completo de receta. No uses Markdown, no uses bloque de codigo, no incluyas texto antes o despues del JSON. Nunca omitas ingredients ni steps. Si el modo es thermomix_first, machineInstructions type="thermomix" es obligatorio.`,
         temperature: 0.2,
         maxOutputTokens: this.timeoutConfig.maxOutputTokens(),
         maxRetries: 0,
@@ -1394,7 +1556,7 @@ RESPUESTA OBLIGATORIA: devuelve solo un objeto JSON valido y completo de receta.
       system: this.promptBuilder.getSystemPrompt(),
       prompt: `${this.promptBuilder.buildUserPrompt(req)}
 
-REPARACION: devuelve un JSON de receta mas corto, completo y parseable. Maximo 6 ingredientes y 6 pasos. Sin Markdown ni texto fuera del JSON.`,
+REPARACION: devuelve un JSON de receta mas corto, completo y parseable. Maximo 6 ingredientes y 6 pasos. Sin Markdown ni texto fuera del JSON. Si el modo es thermomix_first, reescribe la receta para Thermomix y no omitas machineInstructions.`,
       temperature: 0.15,
       maxOutputTokens: this.timeoutConfig.repairMaxOutputTokens(),
       maxRetries: 0,
@@ -1683,7 +1845,7 @@ class GenerateRecipeHandler {
           model: "cache",
           fallbackUsed: false,
           latencyMs: budget.elapsedMs(),
-        });
+        }, body);
         return;
       }
 
@@ -1706,7 +1868,7 @@ class GenerateRecipeHandler {
         model: generation.model,
         fallbackUsed: generation.fallbackUsed,
         latencyMs: budget.elapsedMs(),
-      });
+      }, body);
     } catch (error) {
       const status = this.statusFor(error);
       logger.error("request_failed", error, {
@@ -1722,14 +1884,23 @@ class GenerateRecipeHandler {
     res: any,
     recipe: unknown,
     meta: { requestId: string; cached: boolean; provider: string; model: string; fallbackUsed: boolean; latencyMs: number },
+    body?: RecipeRequestBody,
   ): void {
     const recipeRecord = recipe && typeof recipe === "object" && !Array.isArray(recipe) ? recipe as JsonRecord : {};
     const machineInstructions = Array.isArray(recipeRecord.machineInstructions) ? recipeRecord.machineInstructions : [];
-    const normalizedUtensils = Array.isArray(recipeRecord.tools)
+    const recipeToolNames = Array.isArray(recipeRecord.tools)
       ? recipeRecord.tools
         .map((tool) => tool && typeof tool === "object" && !Array.isArray(tool) ? String((tool as JsonRecord).name ?? "").trim() : "")
         .filter(Boolean)
       : [];
+    const generationMode = buildRecipeGenerationMode(
+      Array.isArray(body?.availableTools) && body.availableTools.length > 0
+        ? body.availableTools
+        : recipeToolNames,
+    );
+    const normalizedUtensils = generationMode.normalized_utensils.length > 0
+      ? generationMode.normalized_utensils
+      : recipeToolNames;
     const warnings = machineInstructions.flatMap((instruction) => {
       if (!instruction || typeof instruction !== "object" || Array.isArray(instruction)) return [];
       const data = (instruction as JsonRecord).data;
@@ -1755,6 +1926,10 @@ class GenerateRecipeHandler {
         schemaVersion: "recipe.v1",
         normalizedUtensils,
         normalized_utensils: normalizedUtensils,
+        recipeMode: generationMode.recipeMode,
+        recipe_mode: generationMode.recipe_mode,
+        primaryTool: generationMode.primaryTool,
+        primary_tool: generationMode.primary_tool,
         warnings,
       },
       recipe,
@@ -2098,6 +2273,11 @@ class GenerateRecipeHandler {
 }
 
 const handler = new GenerateRecipeHandler();
+
+export const generateRecipeTestUtils = {
+  RecipeJsonCanonicalizer,
+  RecipePromptBuilder,
+};
 
 export default async function generateRecipe(req: any, res: any) {
   if (!guardCors(req, res)) return;

@@ -5,7 +5,6 @@ import {
   Droplets,
   Flame,
   Gauge,
-  RotateCcw,
   Scale,
   Sparkles,
   Thermometer,
@@ -365,42 +364,25 @@ export function ThermomixStepPanel({ step, compact = false }: { step: RecipeStep
 
   return (
     <div className={cn(
-      "overflow-hidden rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 via-white to-emerald-100/70 text-emerald-950 shadow-sm",
+      "overflow-hidden rounded-2xl border border-[#d9e8de] bg-[#f4faf6] text-[#123f32] shadow-sm",
       compact ? "p-3" : "mt-3 p-4",
     )}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 font-bold">
-          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-700 text-white shadow-sm">
+          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#0f4b3a] text-white shadow-sm">
             <ThermomixModeIcon icon={settings.icon} />
           </span>
-          <span>Paso con Thermomix</span>
+          <span>Control Thermomix</span>
         </div>
-        <div className="rounded-full border border-emerald-200 bg-white px-3 py-1 text-xs font-black text-emerald-800">
+        <div className="rounded-full border border-[#d9e8de] bg-white px-3 py-1 text-xs font-black text-[#0f4b3a]">
           {settings.mode}
         </div>
       </div>
-      <div className={cn("grid gap-2", compact ? "grid-cols-2" : "sm:grid-cols-4")}>
+      <div className={cn("grid gap-2", compact ? "grid-cols-1 sm:grid-cols-3" : "sm:grid-cols-3")}>
+        <MachineMetric icon={<Thermometer className="h-3.5 w-3.5" />} label="Temperatura" value={settings.temperature} />
         <MachineMetric icon={<Cog className="h-3.5 w-3.5" />} label="Modo" value={settings.mode} />
         <MachineMetric icon={<Gauge className="h-3.5 w-3.5" />} label="Velocidad" value={settings.speed} />
-        <MachineMetric icon={<Thermometer className="h-3.5 w-3.5" />} label="Temperatura" value={settings.temperature} />
-        <MachineMetric icon={<Timer className="h-3.5 w-3.5" />} label="Tiempo" value={settings.time} />
       </div>
-      {(settings.reverse || settings.butterfly) ? (
-        <div className="mt-3 flex flex-wrap gap-2">
-          {settings.reverse ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-700 px-2.5 py-1 text-xs font-bold text-white">
-              <RotateCcw className="h-3.5 w-3.5" />
-              Sentido inverso
-            </span>
-          ) : null}
-          {settings.butterfly ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-xs font-bold text-emerald-800 ring-1 ring-emerald-200">
-              <Sparkles className="h-3.5 w-3.5" />
-              Mariposa
-            </span>
-          ) : null}
-        </div>
-      ) : null}
     </div>
   );
 }

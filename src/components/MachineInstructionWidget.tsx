@@ -4,7 +4,6 @@ import {
   Cog,
   Droplets,
   Gauge,
-  RotateCcw,
   Scale,
   Sparkles,
   Thermometer,
@@ -81,9 +80,10 @@ function CoffeeInstructionCard({ instruction, compact }: { instruction: Extract<
 
 function ThermomixInstructionCard({ instruction, compact }: { instruction: Extract<MachineInstruction, { type: "thermomix" }>; compact: boolean }) {
   const data = instruction.data;
+  const mode = data.accion?.trim() || data.titulo?.trim() || "Sin indicar";
   return (
     <article className={cn(
-      "rounded-2xl border border-emerald-200 bg-emerald-50/90 text-emerald-950 shadow-sm",
+      "rounded-2xl border border-[#d9e8de] bg-[#f4faf6] text-[#123f32] shadow-sm",
       compact ? "p-3" : "p-4",
     )}>
       <InstructionHeader
@@ -92,18 +92,11 @@ function ThermomixInstructionCard({ instruction, compact }: { instruction: Extra
         badge={`Paso ${displayStep(instruction.appliesToStep)}`}
         tone="emerald"
       />
-      <div className={cn("grid gap-2", compact ? "grid-cols-2" : "sm:grid-cols-4")}>
-        <Metric icon={<Cog className="h-3.5 w-3.5" />} label="Accion" value={data.accion} tone="emerald" />
-        <Metric icon={<Timer className="h-3.5 w-3.5" />} label="Tiempo" value={data.tiempo} tone="emerald" />
-        <Metric icon={<Thermometer className="h-3.5 w-3.5" />} label="Temp." value={data.temperatura} tone="emerald" />
+      <div className={cn("grid gap-2", compact ? "grid-cols-1 sm:grid-cols-3" : "sm:grid-cols-3")}>
+        <Metric icon={<Thermometer className="h-3.5 w-3.5" />} label="Temperatura" value={data.temperatura} tone="emerald" />
+        <Metric icon={<Cog className="h-3.5 w-3.5" />} label="Modo" value={mode} tone="emerald" />
         <Metric icon={<Gauge className="h-3.5 w-3.5" />} label="Velocidad" value={data.velocidad} tone="emerald" />
-        <Metric icon={<RotateCcw className="h-3.5 w-3.5" />} label="Giro inverso" value={data.giroInverso ? "Si" : "No"} tone="emerald" />
-        <Metric icon={<Sparkles className="h-3.5 w-3.5" />} label="Mariposa" value={data.mariposa ? "Si" : "No"} tone="emerald" />
-        <Metric icon={<Droplets className="h-3.5 w-3.5" />} label="Varoma" value={data.varoma ? "Si" : "No"} tone="emerald" />
-        <Metric icon={<Coffee className="h-3.5 w-3.5" />} label="Cubilete" value={data.cubilete} tone="emerald" />
       </div>
-      <InstructionText label="Espatula" value={data.espatula} />
-      <InstructionText label="Estado esperado" value={data.estadoEsperado} />
       <Warnings warnings={data.warnings} />
     </article>
   );

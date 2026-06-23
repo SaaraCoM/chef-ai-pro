@@ -56,7 +56,7 @@ import type { RecipeStep } from "@/models/recipeStep";
 import { Seo } from "@/components/Seo";
 import {
   DolceGustoWaterGraph,
-  ThermomixStepBadge,
+  ThermomixStepPanel,
   getDolceGustoWaterLevel,
   stepUsesDolceGusto,
   stepUsesThermomix,
@@ -90,8 +90,6 @@ export default function CookModePage() {
   const stepIngredients = recipe && step ? getStepIngredients(recipe, step) : [];
   const selectedBowlItems = step ? bowlItems[stepIdx] ?? [] : [];
   const checkedItems = step ? checkItems[stepIdx] ?? [] : [];
-  const completionPercent = steps.length > 0 ? Math.round((completed.length / steps.length) * 100) : 0;
-  const score = completed.length * 100 + Object.values(bowlItems).reduce((sum, items) => sum + items.length * 10, 0);
   const missingCount = Math.max(0, stepIngredients.length - selectedBowlItems.length);
   const professionalMode = profile?.preferences.cookingLevel === "intermedio";
   const hasCompletedAllSteps = steps.length > 0 && completed.length >= steps.length;
@@ -198,71 +196,70 @@ export default function CookModePage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#fdfdfc] pb-12 font-sans text-[#333]">
+    <div className="min-h-screen bg-[#fbf8f3] pb-10 font-sans text-[#2f2924]">
       <Seo title={`Cocinando: ${recipe.title} - NotCooked`} description="Modo cocinar gamificado con retos, checklists, bol interactivo y temporizadores." path="/cook" noIndex />
 
-      <div className="mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8 pt-6">
-        <button onClick={() => navigate(-1)} className="flex items-center gap-2 text-gray-400 hover:text-gray-800 transition-colors text-sm font-semibold mb-6">
-          <ArrowLeft className="w-4 h-4" /> Volver a mis recetas
-        </button>
-
-        <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 mb-8">
-          <div>
-            <h1 className="text-4xl font-heading text-[#333] font-bold flex items-center gap-3">
-              {recipe.title}
-            </h1>
-            <div className="flex flex-wrap items-center gap-3 mt-4">
-              <span className="bg-primary text-primary-foreground px-3 py-1.5 rounded-xl text-sm font-bold flex items-center gap-1.5 shadow-sm">
-                <ChefHat className="w-4 h-4" /> {modeLabel}
+      <div className="mx-auto max-w-[1180px] px-3 pt-3 sm:px-5 lg:px-0 lg:pt-2">
+        <div className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0">
+            <div className="text-lg font-semibold text-[#6d6258]">Cocinando</div>
+            <div className="mt-1 flex flex-wrap items-center gap-3">
+              <h1 className="max-w-full truncate text-[32px] font-bold leading-tight text-[#2f2924]">
+                {recipe.title}
+              </h1>
+              <span className="inline-flex h-9 items-center rounded-full border border-[#ffd6c4] bg-[#fff1e9] px-4 text-sm font-bold text-[#d94a1f]">
+                {modeLabel}
               </span>
-              <span className="flex items-center gap-1.5 text-sm font-medium text-gray-500 bg-white px-3 py-1.5 rounded-xl border border-gray-100 shadow-sm">
-                <TrendingUp className="w-4 h-4 text-gray-400" /> {levelLabel}
-              </span>
-              <span className="flex items-center gap-1.5 text-sm font-medium text-gray-500 bg-white px-3 py-1.5 rounded-xl border border-gray-100 shadow-sm">
-                <Timer className="w-4 h-4 text-gray-400" /> {recipe.timeMinutes || 45} min
+              <span className="inline-flex h-9 items-center rounded-full border border-[#d9e8de] bg-[#eef5f0] px-4 text-sm font-bold text-[#0f4b3a]">
+                {levelLabel}
               </span>
             </div>
           </div>
-          <div className="flex flex-col items-stretch gap-3 sm:items-end">
-            <GameHud score={score} completionPercent={completionPercent} />
-            <div className="flex flex-wrap justify-start gap-2 sm:justify-end">
-              <ModeToggle
-                active={voiceEnabled}
-                onClick={() => setVoiceEnabled((value) => !value)}
-                disabled={!narrator.supported}
-                icon={voiceEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
-                label={voiceEnabled ? "Voz activa" : "Voz rob?tica"}
-              />
-              <button
-                type="button"
-                onClick={() => narrator.speak(narrationText)}
-                disabled={!narrator.supported || !narrationText}
-                className="motion-chip inline-flex items-center gap-2 rounded-2xl border border-border bg-card px-3 py-2 text-sm font-bold hover:border-primary/40 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <Volume2 className="h-4 w-4" />
-                Repetir paso
-              </button>
-              <ModeToggle
-                active={handsFree}
-                onClick={() => setHandsFree((value) => !value)}
-                icon={<Hand className="h-4 w-4" />}
-                label="Texto grande"
-              />
-              <button
-                type="button"
-                onClick={requestFinishCooking}
-                className="motion-chip inline-flex items-center gap-2 rounded-2xl border border-primary/30 bg-primary px-3 py-2 text-sm font-bold text-primary-foreground shadow-sm hover:bg-primary/90"
-              >
-                <BadgeCheck className="h-4 w-4" />
-                Terminar de cocinar
-              </button>
-            </div>
+          <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+            <button
+              type="button"
+              onClick={() => navigate(-1)}
+              className="motion-press inline-flex h-10 items-center gap-2 rounded-full border border-[#e6ddd3] bg-white px-4 text-sm font-bold text-[#6e6760] hover:bg-[#fff8f0]"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Volver
+            </button>
+            <ModeToggle
+              active={voiceEnabled}
+              onClick={() => setVoiceEnabled((value) => !value)}
+              disabled={!narrator.supported}
+              icon={voiceEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+              label={voiceEnabled ? "Voz activa" : "Voz robotica"}
+            />
+            <button
+              type="button"
+              onClick={() => narrator.speak(narrationText)}
+              disabled={!narrator.supported || !narrationText}
+              className="motion-chip inline-flex h-10 items-center gap-2 rounded-full border border-[#e6ddd3] bg-white px-4 text-sm font-bold text-[#4d453f] hover:bg-[#fff8f0] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Volume2 className="h-4 w-4" />
+              Repetir
+            </button>
+            <ModeToggle
+              active={handsFree}
+              onClick={() => setHandsFree((value) => !value)}
+              icon={<Hand className="h-4 w-4" />}
+              label="Texto grande"
+            />
+            <button
+              type="button"
+              onClick={requestFinishCooking}
+              className="motion-chip inline-flex h-10 items-center gap-2 rounded-full bg-[#ff642d] px-4 text-sm font-bold text-white shadow-[0_12px_24px_rgba(36,28,22,0.12)] hover:bg-[#f05a19]"
+            >
+              <BadgeCheck className="h-4 w-4" />
+              Terminar
+            </button>
           </div>
         </div>
 
         <MissionRail recipe={recipe} currentIndex={stepIdx} completed={completed} />
 
-        <div className="mt-6 w-full max-w-6xl">
+        <div className="mt-7 w-full">
           <AnimatePresence mode="wait">
             <motion.div
               key={idx}
@@ -302,24 +299,18 @@ export default function CookModePage() {
 
         {/* Footer actions */}
         {!isIntro && (
-          <div className="flex items-center justify-between mt-8 max-w-6xl">
+          <div className="mt-5 flex items-center justify-between gap-3">
             <button 
               onClick={goPrev} 
               disabled={idx === 0}
-              className="motion-press flex items-center gap-2 px-6 py-3 rounded-xl border border-gray-200 text-gray-500 font-bold hover:bg-gray-50 disabled:opacity-50 bg-white shadow-sm"
+              className="motion-press inline-flex h-12 min-w-32 items-center justify-center gap-2 rounded-full border border-[#e6ddd3] bg-white px-6 text-sm font-bold text-[#70675e] hover:bg-[#fff8f0] disabled:opacity-50"
             >
               <ArrowLeft className="w-4 h-4" /> Anterior
             </button>
             <button 
-              onClick={markDone}
-              className="motion-press flex items-center gap-2 px-8 py-3 rounded-full bg-white text-green-600 border border-green-200 font-bold hover:bg-green-50 shadow-sm"
-            >
-              <CheckCircle2 className="w-5 h-5" /> Marcar como completado
-            </button>
-            <button 
               onClick={goNext}
               disabled={idx >= total - 1}
-              className="motion-press flex items-center gap-2 px-6 py-3 rounded-xl bg-primary text-primary-foreground font-bold hover:bg-primary/90 shadow-sm disabled:opacity-50"
+              className="motion-press inline-flex h-12 min-w-36 items-center justify-center gap-2 rounded-full bg-[#ff642d] px-6 text-sm font-bold text-white shadow-[0_12px_24px_rgba(36,28,22,0.12)] hover:bg-[#f05a19] disabled:opacity-50"
             >
               Siguiente <ArrowRight className="w-4 h-4" />
             </button>
@@ -408,8 +399,10 @@ function ModeToggle({ active, onClick, icon, label, disabled = false }: { active
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        "motion-chip inline-flex items-center gap-2 rounded-2xl border px-3 py-2 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-50",
-        active ? "border-primary bg-primary text-primary-foreground shadow-elegant" : "border-border bg-card hover:border-primary/40",
+        "motion-chip inline-flex h-10 items-center gap-2 rounded-full border px-4 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-50",
+        active
+          ? "border-[#ff642d] bg-[#ff642d] text-white shadow-[0_12px_24px_rgba(36,28,22,0.12)]"
+          : "border-[#e6ddd3] bg-white text-[#4d453f] hover:bg-[#fff8f0]",
       )}
     >
       {icon}
@@ -420,18 +413,18 @@ function ModeToggle({ active, onClick, icon, label, disabled = false }: { active
 
 function IntroSlide({ recipe, professionalMode, onStart }: { recipe: Recipe; professionalMode: boolean; onStart: () => void }) {
   return (
-    <div className="bg-white rounded-[2rem] p-8 shadow-sm border border-gray-100">
-      <div className="text-center max-w-2xl mx-auto space-y-6">
-        <div className="inline-flex items-center gap-2 bg-secondary text-primary px-4 py-2 rounded-full font-bold">
+    <div className="rounded-[28px] border border-[#eee5db] bg-white p-8 shadow-[0_26px_70px_rgba(36,28,22,0.08)]">
+      <div className="mx-auto max-w-2xl space-y-6 text-center">
+        <div className="inline-flex items-center gap-2 rounded-full border border-[#ffd6c4] bg-[#fff1e9] px-4 py-2 font-bold text-[#d94a1f]">
           <Gamepad2 className="h-5 w-5" /> {professionalMode ? "Servicio preparado" : "Misión de cocina lista"}
         </div>
         <h2 className="text-4xl font-heading font-bold text-[#333]">{professionalMode ? "Ejecuta la receta por pases" : "¿Todo preparado para empezar?"}</h2>
-        <p className="text-gray-500 text-lg">
+        <p className="text-lg text-[#6f665f]">
           {professionalMode
             ? `Tienes ${recipe.steps.length} pases. Controla mise en place, punto, temperatura y tiempos sin bloqueos didácticos.`
             : `Tienes ${recipe.steps.length} retos por delante. Recuerda seguir los pasos, llenar el bol y usar el temporizador.`}
         </p>
-        <Button onClick={onStart} className="motion-press mt-8 px-8 py-6 text-lg rounded-full bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm font-bold">
+        <Button onClick={onStart} className="motion-press mt-8 rounded-full bg-[#ff642d] px-8 py-6 text-lg font-bold text-white shadow-[0_14px_28px_rgba(36,28,22,0.14)] hover:bg-[#f05a19]">
           <ChefHat className="mr-2 h-6 w-6" /> {professionalMode ? "Empezar servicio" : "Empezar a cocinar"}
         </Button>
       </div>
@@ -441,53 +434,40 @@ function IntroSlide({ recipe, professionalMode, onStart }: { recipe: Recipe; pro
 
 function MissionRail({ recipe, currentIndex, completed }: { recipe: Recipe; currentIndex: number; completed: number[] }) {
   return (
-    <div className="flex items-center gap-0 w-full overflow-x-auto pb-4 pt-2 scrollbar-none max-w-6xl mx-auto">
-      {recipe.steps.map((step, index) => {
-        const done = completed.includes(index);
-        const active = index === currentIndex;
-        return (
-          <React.Fragment key={`${index}-${step.text}`}>
-            <div className={cn("flex items-center gap-2 shrink-0 transition-[color,transform] duration-150 ease-out", active ? "text-primary" : done ? "text-green-600" : "text-gray-400")}>
-              {active ? (
-                <div className="motion-enter-soft flex items-center gap-2 bg-white px-3 py-1.5 rounded-full border border-gray-100 shadow-sm">
-                  <div className="w-8 h-8 rounded-full border-[3px] border-primary flex items-center justify-center font-bold text-primary bg-white">
-                    {index + 1}
-                  </div>
-                  <div className="flex flex-col pr-1">
-                    <span className="text-[10px] uppercase font-bold tracking-wider text-primary leading-none">Reto {index + 1}</span>
-                    <span className="text-sm font-bold text-gray-800 truncate max-w-[120px]">{buildStepTitle(step.text, index)}</span>
-                  </div>
-                </div>
-              ) : done ? (
-                 <div className="flex items-center gap-2">
-                   <div className="motion-enter-soft w-8 h-8 rounded-full bg-green-500 flex items-center justify-center text-white shadow-sm">
-                     <CheckCircle2 className="w-5 h-5" />
-                   </div>
-                   <div className="flex flex-col">
-                     <span className="text-sm font-bold text-gray-800">{index + 1}</span>
-                     <span className="text-xs text-gray-500 truncate max-w-[100px] font-medium">{buildStepTitle(step.text, index)}</span>
-                   </div>
-                 </div>
-              ) : (
-                <div className="flex items-center gap-2">
-                  <div className="w-6 h-6 rounded-full bg-gray-100 flex items-center justify-center text-xs font-bold text-gray-400 border border-gray-200">
-                    {index + 1}
-                  </div>
-                </div>
+    <div className="w-full overflow-x-auto rounded-[22px] border border-[#eee5db] bg-white p-2 shadow-[0_12px_34px_rgba(36,28,22,0.05)]">
+      <div className="flex min-w-max items-center gap-2">
+        {recipe.steps.map((step, index) => {
+          const done = completed.includes(index);
+          const active = index === currentIndex;
+          return (
+            <div
+              key={`${index}-${step.text}`}
+              className={cn(
+                "flex min-w-[132px] items-center gap-2 rounded-2xl px-4 py-3 transition-colors",
+                active && "bg-[#ff642d] text-white shadow-[0_12px_24px_rgba(255,100,45,0.22)]",
+                done && !active && "bg-[#eaf5ef] text-[#0f6b47]",
+                !active && !done && "bg-[#f7f1ea] text-[#82766c]",
               )}
+              title={buildStepTitle(step.text, index)}
+            >
+              <span
+                className={cn(
+                  "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-black",
+                  active && "bg-white text-[#ff642d]",
+                  done && !active && "bg-[#28c76f] text-white",
+                  !active && !done && "bg-white text-[#9b9086]",
+                )}
+              >
+                {done && !active ? <CheckCircle2 className="h-4 w-4" /> : index + 1}
+              </span>
+              <span className="min-w-0">
+                <span className="block text-xs font-black uppercase tracking-wide">Pase {index + 1}</span>
+                <span className="block truncate text-sm font-bold">{buildStepTitle(step.text, index)}</span>
+              </span>
             </div>
-            {index < recipe.steps.length - 1 && (
-              <div className="flex-1 min-w-[20px] max-w-[40px] px-2 flex items-center">
-                <div className={cn("w-full h-[2px] rounded-full", done ? "bg-green-500" : "bg-gray-200")} />
-              </div>
-            )}
-          </React.Fragment>
-        );
-      })}
-      <div className="flex-1 min-w-[20px] max-w-[40px] px-2 flex items-center">
-        <div className="w-full h-[2px] rounded-full bg-gray-200" />
+          );
+        })}
       </div>
-      <div className="shrink-0 text-xl filter grayscale opacity-60" />
     </div>
   );
 }
@@ -552,26 +532,27 @@ function StepGameSlide(props: {
   }, [professionalMode, step.timerSeconds, step.visualCue]);
 
   return (
-    <div className="bg-white rounded-[2rem] p-6 sm:p-8 shadow-sm border border-gray-100 relative">
-      <div className="grid grid-cols-1 lg:grid-cols-[1.2fr_1fr_1fr] gap-8">
-        <div className="space-y-6 flex flex-col justify-center">
+    <div className="overflow-hidden rounded-[28px] border border-[#eee5db] bg-white shadow-[0_26px_70px_rgba(36,28,22,0.08)]">
+      <div className="grid grid-cols-1 lg:grid-cols-[1.03fr_0.9fr_0.86fr]">
+        <div className="flex min-w-0 flex-col justify-center space-y-5 p-6 sm:p-8 lg:border-r lg:border-[#f0e8df]">
           <div>
-            <div className="flex items-center gap-2 text-primary font-bold text-sm tracking-wider uppercase mb-3">
-              <Target className="w-4 h-4" /> {professionalMode ? "Pase" : "Reto"} {stepIndex + 1} de {recipe.steps.length}
+            <div className="mb-4 flex items-center gap-2 text-sm font-black uppercase tracking-wide text-[#ff642d]">
+              <Target className="h-4 w-4" /> Pase {stepIndex + 1} de {recipe.steps.length}
             </div>
             <div className="mb-4 flex flex-wrap items-center gap-2">
-              <h2 className="text-4xl font-heading text-[#333] font-bold leading-tight">{buildStepTitle(step.text, stepIndex)}</h2>
-              {usesThermomix ? <ThermomixStepBadge compact /> : null}
-              {usesDolceGusto ? <span className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-bold text-sky-800">Cafetera universal</span> : null}
+              <h2 className="font-heading text-[34px] font-bold leading-[1.13] text-[#2f2924] sm:text-[42px]">{buildStepTitle(step.text, stepIndex)}</h2>
+              {usesThermomix ? <span className="inline-flex h-8 items-center rounded-full border border-[#d9e8de] bg-[#eef7f2] px-3 text-xs font-black text-[#0f4b3a]">Thermomix</span> : null}
+              {usesDolceGusto ? <span className="inline-flex h-8 items-center rounded-full border border-sky-200 bg-sky-50 px-3 text-xs font-black text-sky-800">Cafetera universal</span> : null}
             </div>
-            <p className={cn("text-gray-600 leading-relaxed", handsFree ? "text-xl" : "text-base")}>{step.text}</p>
+            <p className={cn("max-w-[54ch] leading-7 text-[#746b63]", handsFree ? "text-xl" : "text-base")}>{step.text}</p>
             {stepInstructions.length > 0 ? <MachineInstructionWidget instructions={stepInstructions} compact /> : null}
+            {stepInstructions.length === 0 && usesThermomix ? <ThermomixStepPanel step={step} compact /> : null}
             {stepInstructions.length === 0 && usesDolceGusto ? (
               <DolceGustoWaterGraph level={getDolceGustoWaterLevel(step)} step={step} compact />
             ) : null}
           </div>
 
-          <div className="flex gap-4">
+          <div className="hidden gap-4">
             <div className="bg-[#fcfcfb] rounded-2xl p-4 flex-1 border border-gray-100">
               <div className="flex items-center gap-2 text-primary mb-1">
                 <Flame className="w-4 h-4" />
@@ -593,100 +574,113 @@ function StepGameSlide(props: {
             </div>
           </div>
 
-          <div className="bg-[#fffcf5] rounded-2xl p-5 border border-orange-100">
-            <div className="flex items-center gap-2 text-[#e69b00] font-bold text-sm mb-2">
+          <div className="rounded-[20px] border border-[#f5dfc7] bg-[#fffcf5] p-4">
+            <div className="mb-2 flex items-center gap-2 text-sm font-black text-[#cc8100]">
               <Sparkles className="w-4 h-4" /> {professionalMode ? "Punto de control" : "Pista de éxito"}
             </div>
-            <p className="text-sm text-gray-700">{step.visualCue || "Remueve de vez en cuando para que se cocine parejo y no se pegue."}</p>
+            <p className="text-sm leading-6 text-[#6f6258]">{step.visualCue || "Remueve de vez en cuando para que se cocine parejo y no se pegue."}</p>
           </div>
         </div>
 
-        <div className="flex flex-col items-center justify-center py-4 lg:py-0 border-y lg:border-y-0 lg:border-x border-gray-100 relative">
-          <div className="relative w-[280px] h-[280px] flex items-center justify-center">
-            <svg className="absolute inset-0 w-full h-full transform -rotate-90 text-primary">
+        <div className="relative flex min-h-[560px] flex-col items-center justify-center border-y border-[#f0e8df] px-6 py-8 lg:border-x lg:border-y-0">
+          <div className="relative flex h-[260px] w-[260px] items-center justify-center sm:h-[300px] sm:w-[300px]">
+            <svg className="absolute inset-0 h-full w-full -rotate-90 text-[#ff642d]" viewBox="0 0 300 300">
               <circle
-                cx="140"
-                cy="140"
-                r="130"
+                cx="150"
+                cy="150"
+                r="138"
                 stroke="currentColor"
                 strokeWidth="12"
                 fill="none"
-                strokeDasharray="816"
-                strokeDashoffset={step.timerSeconds > 0 ? (816 - (timer.seconds / step.timerSeconds) * 816) : 816}
+                strokeDasharray="867"
+                strokeDashoffset={step.timerSeconds > 0 ? (867 - (timer.seconds / step.timerSeconds) * 867) : 0}
                 strokeLinecap="round"
                 className="transition-[stroke-dashoffset] duration-300 [transition-timing-function:cubic-bezier(0.23,1,0.32,1)]"
               />
             </svg>
-            <div className="absolute inset-0 rounded-full border-[12px] border-secondary -z-10" />
-            <div className="absolute inset-[16px] rounded-full bg-white shadow-inner flex items-center justify-center overflow-hidden border border-gray-50">
-              <Soup className="w-32 h-32 text-primary/80 drop-shadow-sm" />
+            <div className="absolute inset-[18px] rounded-full border border-[#fff2ea] bg-white shadow-inner" />
+            <div className="absolute inset-[16px] flex items-center justify-center overflow-hidden rounded-full">
+              <Soup className="h-28 w-28 text-[#ff7a45] drop-shadow-sm sm:h-32 sm:w-32" />
             </div>
             <Sparkles className="kitchen-loader-steam absolute top-12 left-10 text-[#e69b00] w-6 h-6" />
-            <Sparkles className="absolute bottom-16 right-10 text-primary w-4 h-4 opacity-50" />
+            <Sparkles className="absolute bottom-16 right-10 text-[#ff9b7d] w-4 h-4 opacity-80" />
+            {completed ? (
+              <span className="absolute right-8 top-8 flex h-10 w-10 items-center justify-center rounded-full bg-[#28c76f] text-white shadow-lg">
+                <BadgeCheck className="h-5 w-5" />
+              </span>
+            ) : null}
           </div>
 
-          <div className="mt-8 text-center bg-white rounded-full px-8 py-2.5 shadow-sm border border-gray-100 min-w-[200px] flex flex-col items-center">
-            <div className="text-[40px] font-bold text-primary leading-none tracking-tight">
+          <div className="mt-8 flex min-w-[220px] flex-col items-center rounded-full border border-[#eee5db] bg-white px-8 py-3 text-center shadow-[0_12px_30px_rgba(36,28,22,0.06)]">
+            <div className="text-[42px] font-black leading-none tracking-tight text-[#ff642d]">
               {step.timerSeconds > 0 ? formatClock(timer.seconds) : "00:00"}
             </div>
-            <div className="text-[10px] text-gray-400 font-bold uppercase tracking-widest mt-1">Tiempo restante</div>
+            <div className="mt-1 text-[11px] font-black uppercase tracking-widest text-[#b4aaa1]">Tiempo restante</div>
           </div>
 
-          <div className="mt-4 flex gap-2">
+          <div className="mt-5 flex flex-wrap justify-center gap-2">
             <button
+              type="button"
               onClick={() => timer.running ? timer.pause() : timer.start()}
               disabled={step.timerSeconds === 0 || timer.seconds === 0}
-              className="motion-press flex items-center gap-2 px-6 py-2 rounded-full border border-gray-200 text-sm font-bold text-gray-600 hover:bg-gray-50 disabled:opacity-50"
+              className="motion-press inline-flex h-11 items-center gap-2 rounded-full border border-[#e8ded4] bg-white px-5 text-sm font-bold text-[#5f554e] hover:bg-[#fff8f0] disabled:opacity-50"
             >
               {timer.running ? <><Pause className="w-4 h-4" /> Pausar</> : <><Play className="w-4 h-4" /> Iniciar</>}
             </button>
-            {timer.seconds < step.timerSeconds && !timer.running && (
-              <button
-                onClick={timer.reset}
-                className="motion-press flex items-center gap-2 px-4 py-2 rounded-full border border-gray-200 text-sm font-bold text-gray-600 hover:bg-gray-50"
-                title="Reiniciar temporizador"
-              >
-                <RotateCcw className="w-4 h-4" />
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={timer.reset}
+              disabled={step.timerSeconds === 0 || timer.seconds === step.timerSeconds}
+              className="motion-press inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#e8ded4] bg-white text-[#7c7167] hover:bg-[#fff8f0] disabled:opacity-45"
+              title="Reiniciar temporizador"
+            >
+              <RotateCcw className="w-4 h-4" />
+            </button>
           </div>
+          <button
+            type="button"
+            onClick={onMarkDone}
+            className="motion-press mt-5 inline-flex h-12 min-w-[190px] items-center justify-center gap-2 rounded-full bg-[#ff642d] px-6 text-sm font-black text-white shadow-[0_14px_28px_rgba(255,100,45,0.22)] hover:bg-[#f05a19]"
+          >
+            <BadgeCheck className="h-4 w-4" />
+            Marcar listo
+          </button>
         </div>
 
-        <div className="space-y-4">
+        <div className="space-y-5 p-6 sm:p-8">
           <BowlChallenge ingredients={stepIngredients} selected={selectedBowlItems} professionalMode={professionalMode} onToggle={onToggleBowlItem} onAddAll={onAddAllToBowl} />
           <StepChecklist items={checklist} selected={checkedItems} tools={tools} professionalMode={professionalMode} onToggle={onToggleCheck} />
         </div>
       </div>
 
       {notice && (
-        <div className={cn("mt-6 rounded-xl border px-4 py-3 text-sm font-medium text-center", !professionalMode && missingCount > 0 ? "border-destructive/30 bg-destructive/10 text-destructive" : "border-green-200 bg-green-50 text-green-700")}>
+        <div className={cn("mx-5 mb-5 rounded-2xl border px-4 py-3 text-center text-sm font-bold", !professionalMode && missingCount > 0 ? "border-red-200 bg-red-50 text-red-700" : "border-green-200 bg-green-50 text-green-700")}>
           {notice}
         </div>
       )}
 
-      <div className="mt-8 pt-6 border-t border-gray-100 grid grid-cols-1 md:grid-cols-[auto_1fr] gap-6">
-        <div className="bg-[#fcfcfb] rounded-2xl p-4 border border-gray-100 md:min-w-[250px]">
+      <div className="grid grid-cols-1 gap-4 border-t border-[#f0e8df] bg-[#fffdf9] p-5 md:grid-cols-[0.9fr_1.1fr]">
+        <div className="rounded-2xl border border-[#eee5db] bg-white p-4">
           <div className="flex justify-between items-center cursor-pointer" onClick={onToggleHelp}>
             <div className="flex items-center gap-2 text-primary font-bold text-sm">
               <HelpCircle className="w-5 h-5" /> {professionalMode ? "Consulta técnica" : "¿Necesitas ayuda?"}
             </div>
-            <div className="motion-press text-gray-400 font-bold text-xs bg-white px-2 py-1 rounded-md border border-gray-200 hover:bg-gray-50">{helpOpen ? "Ocultar" : "Ver"}</div>
+            <div className="motion-press rounded-full border border-[#e8ded4] px-3 py-1 text-xs font-bold text-[#7c7167]">{helpOpen ? "Ocultar" : "Ver"}</div>
           </div>
           {helpOpen && <div className="mt-4"><HelpPanel recipe={recipe} step={step} /></div>}
         </div>
 
-        <div className="bg-[#fcfcfb] rounded-2xl p-4 border border-gray-100 flex items-start gap-3 relative">
-          <StickyNote className="w-5 h-5 text-gray-400 mt-0.5" />
+        <div className="relative flex items-start gap-3 rounded-2xl border border-[#eee5db] bg-white p-4">
+          <StickyNote className="w-5 h-5 text-[#b4aaa1] mt-0.5" />
           <div className="flex-1">
             <div className="font-bold text-sm text-gray-700 mb-1">{professionalMode ? "Notas de ejecución" : "Notas para este paso"}</div>
             <textarea
               value={note}
               onChange={(event) => onNoteChange(event.target.value)}
-              className="w-full bg-transparent text-sm text-gray-500 resize-none outline-none border-none placeholder:text-gray-400 min-h-[40px]"
+              className="min-h-[42px] w-full resize-none border-none bg-transparent text-sm text-[#746b63] outline-none placeholder:text-[#b4aaa1]"
               placeholder={professionalMode ? "Punto, ajuste de sal, temperatura o cambio de técnica..." : "Escribe aquí tus notas o recordatorios..."}
             />
           </div>
-          <button className="absolute bottom-4 right-4 text-xs font-bold text-gray-400 hover:text-gray-600">Guardar</button>
         </div>
       </div>
     </div>
@@ -701,18 +695,18 @@ function BowlChallenge({ ingredients, selected, professionalMode, onToggle, onAd
   onAddAll: () => void;
 }) {
   return (
-    <div className="bg-[#fcfcfb] rounded-2xl p-5 border border-gray-100">
+    <div className="rounded-[20px] border border-[#eee5db] bg-[#fffdf9] p-5">
       <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2 font-bold text-gray-800">
-          <Soup className="w-5 h-5 text-[#e69b00]" /> {professionalMode ? "Mise en place" : "Ingredientes en juego"}
+        <div className="flex items-center gap-2 font-black text-[#332b25]">
+          <Soup className="w-5 h-5 text-[#f2a200]" /> {professionalMode ? "Mise en place" : "Ingredientes en juego"}
         </div>
-        <button type="button" onClick={onAddAll} className="text-xs font-bold text-primary hover:underline">
+        <button type="button" onClick={onAddAll} className="text-xs font-black text-[#ff642d] hover:underline">
           {professionalMode ? "Marcar listo" : "Añadir todo"}
         </button>
       </div>
       <div className="flex justify-center mb-5">
-        <div className="relative w-32 h-16 bg-white rounded-b-full shadow-sm border border-gray-100 flex items-center justify-center overflow-hidden border-t-0">
-          <Heart className="absolute bottom-2 text-primary w-5 h-5 fill-current" />
+        <div className="relative flex h-20 w-36 items-center justify-center overflow-hidden rounded-b-full border border-t-0 border-[#eee5db] bg-white shadow-[0_12px_24px_rgba(36,28,22,0.05)]">
+          <Heart className="absolute bottom-3 h-5 w-5 fill-current text-[#ff642d]" />
         </div>
       </div>
       {ingredients.length === 0 ? (
@@ -722,7 +716,7 @@ function BowlChallenge({ ingredients, selected, professionalMode, onToggle, onAd
           {ingredients.map((ing) => {
             const active = selected.includes(ing);
             return (
-              <button key={ing} onClick={() => onToggle(ing)} className={cn("motion-chip px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 border", active ? "bg-green-50 text-green-700 border-green-200" : "bg-white text-gray-500 border-gray-200 hover:border-gray-300")}>
+              <button key={ing} onClick={() => onToggle(ing)} className={cn("motion-chip flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold", active ? "border-green-200 bg-green-50 text-green-700" : "border-[#eee5db] bg-white text-[#6f665f] hover:border-[#d9cec4]")}>
                 {active ? <CheckCircle2 className="w-3.5 h-3.5 text-green-500" /> : <div className="w-3 h-3 rounded-full border-[1.5px] border-red-300" />} {ing}
               </button>
             );
@@ -735,14 +729,14 @@ function BowlChallenge({ ingredients, selected, professionalMode, onToggle, onAd
 
 function StepChecklist({ items, selected, tools, professionalMode, onToggle }: { items: string[]; selected: string[]; tools: string[]; professionalMode: boolean; onToggle: (item: string) => void }) {
   return (
-    <div className="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm">
+    <div className="rounded-[20px] border border-[#eee5db] bg-white p-5 shadow-[0_12px_28px_rgba(36,28,22,0.04)]">
       <div className="flex items-center justify-between mb-3">
-        <div className="font-bold text-gray-800 flex items-center gap-2">
+        <div className="flex items-center gap-2 font-black text-[#332b25]">
           {professionalMode ? "Control de ejecución" : "Tu progreso"}
         </div>
         <ArrowRight className="w-4 h-4 text-gray-400" />
       </div>
-      <div className="flex items-center gap-2 text-sm text-gray-600 mb-5 font-medium">
+      <div className="mb-5 flex items-center gap-2 text-sm font-medium text-[#746b63]">
         <CheckCircle2 className="w-4 h-4 text-green-500" /> {selected.length} {professionalMode ? "controles listos" : "requisitos listos"}
       </div>
 
@@ -750,7 +744,7 @@ function StepChecklist({ items, selected, tools, professionalMode, onToggle }: {
         {items.map((item) => {
           const active = selected.includes(item);
           return (
-            <button key={item} type="button" onClick={() => onToggle(item)} className={cn("flex w-full items-center gap-2 rounded-xl border px-3 py-2 text-left text-sm font-medium", active ? "border-green-200 bg-green-50 text-green-700" : "border-gray-100 bg-[#fcfcfb] text-gray-600")}>
+            <button key={item} type="button" onClick={() => onToggle(item)} className={cn("flex w-full items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-sm font-bold", active ? "border-green-200 bg-green-50 text-green-700" : "border-[#eee5db] bg-[#fffdf9] text-[#746b63]")}>
               <CheckCircle2 className={cn("h-4 w-4", active ? "text-green-500" : "text-gray-300")} />
               {item}
             </button>

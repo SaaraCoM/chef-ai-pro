@@ -1,4 +1,4 @@
-import { hasThermomixTool, normalizeKitchenToolList } from "./kitchenToolNormalizer";
+import { hasThermomixTool, normalizeKitchenToolList } from "./kitchenToolNormalizer.js";
 
 export type RecipeGenerationModeName = "standard" | "thermomix_first";
 

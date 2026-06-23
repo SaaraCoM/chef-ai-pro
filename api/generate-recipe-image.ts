@@ -99,7 +99,7 @@ class AiGatewayImageProvider {
   private getModel(): string {
     return process.env.AI_GATEWAY_IMAGE_MODEL
       || process.env.DEEPSEEK_IMAGE_MODEL
-      || "openai/gpt-image-1-mini";
+      || "recraft/recraft-v4.1-utility";
   }
 
   private getImageModel() {

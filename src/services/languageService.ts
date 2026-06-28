@@ -1,4 +1,6 @@
-export type AppLanguage = "en" | "es";
+import { normalizeAppLanguage, type AppLanguage } from "@/models/language";
+
+export type { AppLanguage } from "@/models/language";
 
 const STORAGE_KEY = "notcooked-language";
 
@@ -8,8 +10,7 @@ export class LanguageService {
 
   constructor() {
     if (typeof window !== "undefined") {
-      const stored = window.localStorage.getItem(STORAGE_KEY);
-      this.language = stored === "es" ? "es" : "en";
+      this.language = normalizeAppLanguage(window.localStorage.getItem(STORAGE_KEY));
     }
     this.applyDocumentLanguage();
   }

@@ -6,6 +6,7 @@ import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from 
 import { assertUserRateLimit, statusForRateLimit } from "../server/rateLimit.js";
 import { sanitizeHttpUrl, sanitizeText } from "../server/inputSanitizer.js";
 import { hasPremiumEntitlement } from "../server/entitlements.js";
+import { getLanguagePromptName, normalizeAppLanguage, type AppLanguage } from "../src/models/language.js";
 
 const FREE_DAILY_RECIPE_ACTION_LIMIT = 4;
 
@@ -525,8 +526,8 @@ function getImportModel(): string {
     || "xai/grok-4.1-fast-non-reasoning";
 }
 
-function buildImportPrompt(sourceUrl: string, sourceText: string, language: "en" | "es"): string {
-  return `Idioma obligatorio de toda la receta traducida: ${language === "es" ? "español" : "inglés"}.
+function buildImportPrompt(sourceUrl: string, sourceText: string, language: AppLanguage): string {
+  return `Idioma obligatorio de toda la receta traducida: ${getLanguagePromptName(language)}.
 URL original: ${sourceUrl || "(sin URL)"}
 Texto de receta:
 ${sourceText.slice(0, 18000)}
@@ -556,7 +557,7 @@ function parseImageDataUrl(value: unknown): { mimeType: string; data: string } |
   return { mimeType: match[1].toLowerCase(), data };
 }
 
-async function parseWithAiGateway(sourceUrl: string, sourceText: string, language: "en" | "es") {
+async function parseWithAiGateway(sourceUrl: string, sourceText: string, language: AppLanguage) {
   const gatewayEnv = new AiGatewayEnvironment();
   gatewayEnv.ensureAliases();
   gatewayEnv.assertConfigured();
@@ -595,7 +596,7 @@ function geminiProviderError(status: number): Error {
   return new Error("Error del proveedor Gemini.");
 }
 
-async function parseWithGemini(sourceUrl: string, sourceText: string, language: "en" | "es", image?: { mimeType: string; data: string } | null) {
+async function parseWithGemini(sourceUrl: string, sourceText: string, language: AppLanguage, image?: { mimeType: string; data: string } | null) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     throw new Error("GEMINI_API_KEY no esta configurada en Vercel.");
@@ -695,7 +696,7 @@ function isProviderRateLimitMessage(message: string): boolean {
     || message.includes("429");
 }
 
-async function parseWithProviderFallback(sourceUrl: string, sourceText: string, language: "en" | "es", image?: { mimeType: string; data: string } | null) {
+async function parseWithProviderFallback(sourceUrl: string, sourceText: string, language: AppLanguage, image?: { mimeType: string; data: string } | null) {
   if (!image) {
     try {
       return await parseWithAiGateway(sourceUrl, sourceText, language);
@@ -820,7 +821,7 @@ export default async function handler(req: any, res: any) {
     const sourceUrl = sanitizeHttpUrl(rawUrl);
     let sourceText = sanitizeText(body.text, 22000);
     const image = parseImageDataUrl(body.imageDataUrl);
-    const language = body.language === "es" ? "es" : "en";
+    const language = normalizeAppLanguage(body.language);
 
     if (rawUrl && !sourceUrl) {
       res.status(400).json({ error: "URL no permitida. Usa una URL publica http/https valida." });

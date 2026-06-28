@@ -1,12 +1,13 @@
 import { supabase } from "@/integrations/supabase/client";
 import { AppError } from "@/core/errors";
 import { recipeSchema, type Recipe } from "@/models/recipe";
+import type { AppLanguage } from "@/models/language";
 
 export interface RecipeImportInput {
   url?: string;
   text?: string;
   imageDataUrl?: string;
-  language?: "en" | "es";
+  language?: AppLanguage;
 }
 
 function shouldUseVercelFallback(message: string): boolean {

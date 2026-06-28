@@ -43,7 +43,7 @@ function buildMailtoUrl(form: ContactFormState) {
 
 export function AppFooter({ className }: AppFooterProps) {
   const { language } = useTranslation();
-  const copy = language === "en" ? {
+  const copy = language !== "es" ? {
     missingTitle: "Missing details",
     missingDescription: "Complete your name, email and message before sending.",
     sendFallback: "The app could not send the message. Your email client has been opened as a fallback.",

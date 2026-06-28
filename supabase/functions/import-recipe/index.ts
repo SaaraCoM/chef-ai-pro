@@ -24,6 +24,15 @@ function getSupabaseAuthKey(): string {
 
 const SYSTEM_PROMPT = `Convierte recetas externas en JSON valido para NotCooked. No inventes datos si faltan: usa valores razonables y marca cantidades ambiguas con quantity=0 y unit="". Actua tambien como chef docente de nivel cero para estudiantes que viven solos y como agente nutricional prudente: estima calorias, macros, fibra, azucar y sodio a partir de ingredientes, cantidades, raciones y metodo de coccion. Devuelve solo JSON.`;
 
+type AppLanguage = "en" | "es" | "de" | "it" | "fr" | "pt";
+const LANGUAGE_NAMES: Record<AppLanguage, string> = {
+  en: "English", es: "Spanish", de: "German", it: "Italian", fr: "French", pt: "Portuguese",
+};
+
+function normalizeLanguage(value: unknown): AppLanguage {
+  return value === "es" || value === "de" || value === "it" || value === "fr" || value === "pt" ? value : "en";
+}
+
 const SCHEMA = `{
   "title": "",
   "description": "",
@@ -663,7 +672,7 @@ Deno.serve(async (req) => {
     const sourceUrl = sanitizeHttpUrl(rawUrl);
     let sourceText = sanitizeText(body?.text, 22000);
     const image = parseImageDataUrl(body?.imageDataUrl);
-    const language = body?.language === "es" ? "es" : "en";
+    const language = normalizeLanguage(body?.language);
 
     if (rawUrl && !sourceUrl) {
       return new Response(JSON.stringify({ error: "URL no permitida. Usa una URL publica http/https valida." }), {
@@ -721,7 +730,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    const prompt = `Idioma obligatorio de toda la receta traducida: ${language === "es" ? "español" : "inglés"}.
+    const prompt = `Idioma obligatorio de toda la receta traducida: ${LANGUAGE_NAMES[language]}.
 URL original: ${sourceUrl || "(sin URL)"}
 Texto de receta:
 ${sourceText.slice(0, 18000) || "Foto de una receta. Extrae título, ingredientes, pasos, raciones y tiempos visibles. Si algo no se ve, usa valores razonables y marca cantidades ambiguas con quantity=0 y unit=\"\"."}

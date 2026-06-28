@@ -22,6 +22,7 @@
     "scripts/**/*.ts",
     "src/models/kitchenToolNormalizer.ts",
     "src/models/recipeGenerationMode.ts",
-    "src/models/machineInstruction.ts"
+    "src/models/machineInstruction.ts",
+    "src/models/language.ts"
   ]
 }

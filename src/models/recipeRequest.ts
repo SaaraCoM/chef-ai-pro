@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { normalizeKitchenToolList, normalizeKitchenToolName } from "./kitchenToolNormalizer";
+import type { AppLanguage } from "./language";
 
 function cleanText(value: unknown, maxLength = 160): string {
   if (typeof value !== "string") return "";
@@ -84,4 +85,4 @@ export const recipeRequestSchema = z.object({
   mode: z.enum(["classic", "fridge"]).default("classic"),
 });
 
-export type RecipeRequest = z.infer<typeof recipeRequestSchema> & { language?: "en" | "es" };
+export type RecipeRequest = z.infer<typeof recipeRequestSchema> & { language?: AppLanguage };

@@ -17,12 +17,13 @@ import { Seo } from "@/components/Seo";
 import { cn } from "@/lib/utils";
 import { profileService } from "@/services/profileService";
 import { preferencesForCookingLevel, type UserPreferences } from "@/models/appUser";
-import { COOKING_LEVEL_OPTIONS, INTOLERANCE_OPTIONS } from "@/features/profile/preferenceOptions";
+import { INTOLERANCE_OPTIONS } from "@/features/profile/preferenceOptions";
 import { defaultRegistrationSurvey, RegistrationSurveyNormalizer, type RegistrationSurvey } from "@/models/registrationSurvey";
 import { registrationSurveyService } from "@/services/registrationSurveyService";
 import { useAuthStore } from "@/features/auth/authStore";
 import { analyticsService } from "@/services/analyticsService";
-import { languageService } from "@/services/languageService";
+import { normalizeAppLanguage, SUPPORTED_LANGUAGES } from "@/models/language";
+import { useTranslation } from "@/i18n/LanguageProvider";
 
 const schema = z.object({
   displayName: z.string().min(2, "Use at least 2 characters"),
@@ -34,7 +35,7 @@ const schema = z.object({
   dietPresets: z.array(z.string()),
   intolerances: z.array(z.string()),
   tools: z.array(z.string()),
-  preferredLanguage: z.enum(["en", "es"]),
+  preferredLanguage: z.enum(["en", "es", "de", "it", "fr", "pt"]),
   mainGoal: z.enum(["ahorrar", "comer_mejor", "aprender", "ganar_tiempo"]),
   cookingFrequency: z.enum(["casi_nunca", "varias_veces_semana", "cada_dia"]),
   planningStyle: z.enum(["improviso", "planifico_basico", "batch_cooking"]),
@@ -166,11 +167,13 @@ function SurveyChoice({
 
 export default function RegisterPage() {
   const [step, setStep] = useState(0);
+  const [showAccountErrors, setShowAccountErrors] = useState(false);
   const submitLockedRef = useRef(false);
   const navigate = useNavigate();
   const location = useLocation();
   const fromLocation = (location.state as { from?: { pathname: string; search?: string } } | null)?.from;
   const from = fromLocation ? `${fromLocation.pathname}${fromLocation.search ?? ""}` : "/app";
+  const { setLanguage, t } = useTranslation();
 
   const form = useForm<Form>({
     resolver: zodResolver(schema),
@@ -193,7 +196,7 @@ export default function RegisterPage() {
   const selectedPlanningStyle = form.watch("planningStyle");
   const selectedMaxCookingTime = form.watch("maxCookingTime");
   const selectedOption = useMemo(
-    () => COOKING_LEVEL_OPTIONS.find((option) => option.id === selectedLevel),
+    () => PROFILE_PRESETS.find((option) => option.id === selectedLevel),
     [selectedLevel]
   );
 
@@ -401,7 +404,7 @@ export default function RegisterPage() {
                 </div>
                 {selectedOption && (
                   <div className="rounded-xl border border-border bg-secondary/60 p-3 text-sm text-muted-foreground">
-                    Active profile: <span className="font-semibold text-foreground">{selectedOption.label}</span>. {selectedOption.description}
+                    Active profile: <span className="font-semibold text-foreground">{selectedOption.title}</span>. {selectedOption.description}
                   </div>
                 )}
               </div>
@@ -571,37 +574,44 @@ export default function RegisterPage() {
             {step === 3 && (
               <div className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="preferredLanguage">What language do you prefer?</Label>
+                  <Label htmlFor="preferredLanguage">{t("register.languageQuestion")}</Label>
                   <select
                     id="preferredLanguage"
                     required
                     value={form.watch("preferredLanguage")}
                     onChange={(event) => {
-                      const language = event.target.value === "es" ? "es" : "en";
-                      form.setValue("preferredLanguage", language, { shouldDirty: true, shouldValidate: true });
-                      languageService.setLanguage(language);
+                      const language = normalizeAppLanguage(event.target.value);
+                      form.setValue("preferredLanguage", language, { shouldDirty: true });
+                      setLanguage(language);
                       analyticsService.capture("language_selected", { language, source: "signup" });
                     }}
                     className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                   >
-                    <option value="en">English</option>
-                    <option value="es">Español</option>
+                    {SUPPORTED_LANGUAGES.map((language) => (
+                      <option key={language.code} value={language.code}>{language.nativeName}</option>
+                    ))}
                   </select>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="displayName">Name</Label>
                   <Input id="displayName" {...form.register("displayName")} />
-                  {form.formState.errors.displayName && <p className="text-sm text-destructive">{form.formState.errors.displayName.message}</p>}
+                  {form.formState.errors.displayName && showAccountErrors ? (
+                    <p className="text-sm text-destructive">{form.formState.errors.displayName.message}</p>
+                  ) : null}
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="email">Email</Label>
                   <Input id="email" type="email" autoComplete="email" {...form.register("email")} />
-                  {form.formState.errors.email && <p className="text-sm text-destructive">{form.formState.errors.email.message}</p>}
+                  {form.formState.errors.email && showAccountErrors ? (
+                    <p className="text-sm text-destructive">{form.formState.errors.email.message}</p>
+                  ) : null}
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="password">Password</Label>
                   <Input id="password" type="password" autoComplete="new-password" {...form.register("password")} />
-                  {form.formState.errors.password && <p className="text-sm text-destructive">{form.formState.errors.password.message}</p>}
+                  {form.formState.errors.password && showAccountErrors ? (
+                    <p className="text-sm text-destructive">{form.formState.errors.password.message}</p>
+                  ) : null}
                 </div>
               </div>
             )}
@@ -617,7 +627,12 @@ export default function RegisterPage() {
                   Continue
                 </Button>
               ) : (
-                <Button type="submit" disabled={loading} className="h-11 flex-1 bg-primary font-bold text-primary-foreground shadow-elegant hover:bg-primary/90">
+                <Button
+                  type="submit"
+                  disabled={loading}
+                  onClick={() => setShowAccountErrors(true)}
+                  className="h-11 flex-1 bg-primary font-bold text-primary-foreground shadow-elegant hover:bg-primary/90"
+                >
                   {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                   Create account
                 </Button>

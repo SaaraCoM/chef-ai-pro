@@ -2,6 +2,7 @@ import type { Json } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import type { UserProfile, UserPlan, SubscriptionStatus, UserPreferences } from "@/models/appUser";
 import { emptyPreferences } from "@/models/appUser";
+import { normalizeAppLanguage } from "@/models/language";
 
 type ProfileRow = {
   id: string;
@@ -21,7 +22,7 @@ function normalizePreferences(raw: unknown): UserPreferences {
   if (!raw || typeof raw !== "object") return base;
   const p = raw as Partial<UserPreferences>;
   return {
-    preferredLanguage: p.preferredLanguage === "es" ? "es" : "en",
+    preferredLanguage: normalizeAppLanguage(p.preferredLanguage),
     tools: Array.isArray(p.tools) ? p.tools.filter((x) => typeof x === "string") : [],
     intolerances: Array.isArray(p.intolerances) ? p.intolerances.filter((x) => typeof x === "string") : [],
     dietPresets: Array.isArray(p.dietPresets) ? p.dietPresets.filter((x) => typeof x === "string") : [],

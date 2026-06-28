@@ -1,3 +1,5 @@
+import type { AppLanguage } from "./language";
+
 export type SubscriptionStatus = "active" | "trialing" | "past_due" | "canceled" | "none";
 export type UserPlan = "free" | "premium";
 
@@ -9,7 +11,7 @@ export interface AppUser {
 }
 
 export interface UserPreferences {
-  preferredLanguage?: "en" | "es";
+  preferredLanguage?: AppLanguage;
   tools: string[];
   intolerances: string[];
   dietPresets: string[];

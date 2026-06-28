@@ -7,6 +7,8 @@ import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import type { UserPreferences } from "@/models/appUser";
 import { COOKING_LEVEL_OPTIONS, INTOLERANCE_OPTIONS } from "./preferenceOptions";
+import { useTranslation } from "@/i18n/LanguageProvider";
+import type { TranslationKey } from "@/i18n/translations";
 
 interface Props {
   value: UserPreferences;
@@ -35,6 +37,7 @@ function toggle<T extends string>(list: T[], item: T): T[] {
 }
 
 export function PreferencesEditor({ value, onChange }: Props) {
+  const { t } = useTranslation();
   return (
     <div className="space-y-6">
       <SectionCard title="Perfil de cocina" icon={<GraduationCap className="h-5 w-5" />}>
@@ -51,7 +54,7 @@ export function PreferencesEditor({ value, onChange }: Props) {
                   active={value.cookingLevel === option.id}
                   onClick={() => onChange({ ...value, cookingLevel: option.id })}
                 >
-                  {option.label}
+                  {t(`cooking.level.${option.id}` as TranslationKey)}
                 </Chip>
               ))}
             </div>

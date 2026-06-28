@@ -49,6 +49,7 @@ export function AppRouter() {
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/shopping-list" element={<ShoppingListPage />} />
           <Route path="/import" element={<ImportRecipePage />} />
+          <Route path="/share-target" element={<ImportRecipePage />} />
           <Route
             path="/planner"
             element={

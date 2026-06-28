@@ -7,25 +7,30 @@ import { useAuthStore } from "@/features/auth/authStore";
 import { authRepository } from "@/repositories/authRepository";
 import { APP_NAME, APP_TAGLINE } from "@/core/constants";
 import { cn } from "@/lib/utils";
+import { useTranslation } from "@/i18n/LanguageProvider";
+import type { TranslationKey } from "@/i18n/translations";
+import { analyticsService } from "@/services/analyticsService";
 
-const items = [
-  { to: "/app", label: "Inicio", icon: ChefHat },
-  { to: "/generate", label: "Generar", icon: Sparkles },
-  { to: "/fridge", label: "Nevera", icon: Refrigerator },
-  { to: "/saved", label: "Mis recetas", icon: BookMarked },
-  { to: "/planner", label: "Planner", icon: CalendarDays },
-  { to: "/batch-cooking", label: "Batch", icon: Layers },
-  { to: "/shopping-list", label: "Compra", icon: ShoppingBasket },
-  { to: "/import", label: "Importar", icon: Upload },
+const items: Array<{ to: string; labelKey: TranslationKey; icon: typeof ChefHat }> = [
+  { to: "/app", labelKey: "nav.home", icon: ChefHat },
+  { to: "/generate", labelKey: "nav.generate", icon: Sparkles },
+  { to: "/fridge", labelKey: "nav.fridge", icon: Refrigerator },
+  { to: "/saved", labelKey: "nav.recipes", icon: BookMarked },
+  { to: "/planner", labelKey: "nav.planner", icon: CalendarDays },
+  { to: "/batch-cooking", labelKey: "nav.batch", icon: Layers },
+  { to: "/shopping-list", labelKey: "nav.shopping", icon: ShoppingBasket },
+  { to: "/import", labelKey: "nav.import", icon: Upload },
 ];
 
 export function Navbar({ isSidebar }: { isSidebar?: boolean }) {
   const user = useAuthStore((s) => s.user);
   const isPremium = useAuthStore((s) => s.isPremium);
   const navigate = useNavigate();
+  const { t } = useTranslation();
 
   const handleLogout = async () => {
     await authRepository.logout();
+    analyticsService.reset();
     navigate("/login", { replace: true });
   };
 
@@ -39,7 +44,7 @@ export function Navbar({ isSidebar }: { isSidebar?: boolean }) {
 
         {user && (
           <nav className="flex-1 space-y-0.5">
-            {items.map(({ to, label, icon: Icon }) => (
+            {items.map(({ to, labelKey, icon: Icon }) => (
               <NavLink
                 key={to}
                 to={to}
@@ -54,7 +59,7 @@ export function Navbar({ isSidebar }: { isSidebar?: boolean }) {
                 }
               >
                 <Icon className={cn("h-5 w-5")} />
-                <span>{label}</span>
+                <span>{t(labelKey)}</span>
               </NavLink>
             ))}
           </nav>
@@ -74,11 +79,11 @@ export function Navbar({ isSidebar }: { isSidebar?: boolean }) {
               )}
               
               <Button variant="ghost" asChild className="motion-press w-full justify-start rounded-xl text-muted-foreground hover:bg-secondary/70 hover:text-foreground">
-                <Link to="/profile"><User className="mr-2 h-4 w-4" /> Perfil</Link>
+                <Link to="/profile"><User className="mr-2 h-4 w-4" /> {t("nav.profile")}</Link>
               </Button>
               
               <Button variant="ghost" onClick={handleLogout} className="motion-press w-full justify-start rounded-xl text-muted-foreground hover:bg-destructive/10 hover:text-destructive">
-                <LogOut className="mr-2 h-4 w-4" /> Salir
+                <LogOut className="mr-2 h-4 w-4" /> {t("nav.logout")}
               </Button>
             </>
           ) : (

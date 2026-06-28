@@ -663,6 +663,7 @@ Deno.serve(async (req) => {
     const sourceUrl = sanitizeHttpUrl(rawUrl);
     let sourceText = sanitizeText(body?.text, 22000);
     const image = parseImageDataUrl(body?.imageDataUrl);
+    const language = body?.language === "es" ? "es" : "en";
 
     if (rawUrl && !sourceUrl) {
       return new Response(JSON.stringify({ error: "URL no permitida. Usa una URL publica http/https valida." }), {
@@ -720,7 +721,8 @@ Deno.serve(async (req) => {
       });
     }
 
-    const prompt = `URL original: ${sourceUrl || "(sin URL)"}
+    const prompt = `Idioma obligatorio de toda la receta traducida: ${language === "es" ? "español" : "inglés"}.
+URL original: ${sourceUrl || "(sin URL)"}
 Texto de receta:
 ${sourceText.slice(0, 18000) || "Foto de una receta. Extrae título, ingredientes, pasos, raciones y tiempos visibles. Si algo no se ve, usa valores razonables y marca cantidades ambiguas con quantity=0 y unit=\"\"."}
 

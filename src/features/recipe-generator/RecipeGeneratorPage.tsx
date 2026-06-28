@@ -24,6 +24,7 @@ import { AIGenerationPanel } from "@/components/AIGenerationPanel";
 import { PremiumButton } from "@/components/PremiumButton";
 import { SectionCard } from "@/components/SectionCard";
 import { Seo } from "@/components/Seo";
+import { analyticsService } from "@/services/analyticsService";
 import { UsageStatusCard } from "@/features/freemium/UsageStatusCard";
 import { PremiumModal } from "@/features/freemium/PremiumModal";
 import { useInvalidateUsage, useUsageLimits } from "@/features/freemium/useUsageLimits";
@@ -206,7 +207,15 @@ export default function RecipeGeneratorPage() {
     }
 
     try {
-      const recipe = await generator.mutateAsync(data);
+      const recipe = await generator.mutateAsync({
+        ...data,
+        language: profile?.preferences.preferredLanguage ?? "en",
+      });
+      analyticsService.capture("recipe_generated", {
+        language: profile?.preferences.preferredLanguage ?? "en",
+        recipe_type: data.mode,
+        user_state: usage.isPremium ? "premium" : "free",
+      });
       if (user && !usage.isPremium) invalidateUsage();
       setRecipe(recipe);
       toast.success(recipe.imageUrl ? "Receta e imagen generadas" : "Receta generada");

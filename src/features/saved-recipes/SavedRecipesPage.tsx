@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowDownAZ, Clock, Search, Sparkles } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -8,6 +8,7 @@ import { LoadingView } from "@/components/LoadingView";
 import { PageHeader } from "@/components/PageHeader";
 import { PremiumButton } from "@/components/PremiumButton";
 import { Seo } from "@/components/Seo";
+import { analyticsService } from "@/services/analyticsService";
 import { UsageStatusCard } from "@/features/freemium/UsageStatusCard";
 import { useAuthStore } from "@/features/auth/authStore";
 import { useRecipeStore } from "@/features/recipe-view/recipeStore";
@@ -18,6 +19,9 @@ import { useDeleteRecipe, useSavedRecipes } from "./useSavedRecipes";
 type SortMode = "recent" | "name" | "time";
 
 export default function SavedRecipesPage() {
+  useEffect(() => {
+    analyticsService.capture("my_recipes_opened", { source: "route" });
+  }, []);
   const user = useAuthStore((s) => s.user);
   const navigate = useNavigate();
   const setRecipe = useRecipeStore((s) => s.setRecipe);

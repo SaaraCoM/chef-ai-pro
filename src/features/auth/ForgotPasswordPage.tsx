@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { friendlyAuthError } from "@/core/errors";
+import { Seo } from "@/components/Seo";
 
 const schema = z.object({ email: z.string().email("Email no válido") });
 type Form = z.infer<typeof schema>;
@@ -37,7 +38,8 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="workbench flex min-h-screen items-center justify-center px-4 py-12">
+    <main className="workbench flex min-h-screen items-center justify-center px-4 py-12">
+      <Seo title="Reset your password - NotCooked" description="Request a secure password reset link for your NotCooked account." path="/forgot-password" noIndex />
       <div className="w-full max-w-md">
         <div className="mb-8 flex flex-col items-center gap-3 text-center">
           <AppLogo className="h-14 w-14" />
@@ -68,6 +70,6 @@ export default function ForgotPasswordPage() {
           </form>
         )}
       </div>
-    </div>
+    </main>
   );
 }

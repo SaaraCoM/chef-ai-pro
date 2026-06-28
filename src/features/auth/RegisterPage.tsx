@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
@@ -21,17 +21,20 @@ import { COOKING_LEVEL_OPTIONS, INTOLERANCE_OPTIONS } from "@/features/profile/p
 import { defaultRegistrationSurvey, RegistrationSurveyNormalizer, type RegistrationSurvey } from "@/models/registrationSurvey";
 import { registrationSurveyService } from "@/services/registrationSurveyService";
 import { useAuthStore } from "@/features/auth/authStore";
+import { analyticsService } from "@/services/analyticsService";
+import { languageService } from "@/services/languageService";
 
 const schema = z.object({
-  displayName: z.string().min(2, "Mínimo 2 caracteres"),
-  email: z.string().email("Email no válido"),
-  password: z.string().min(6, "Mínimo 6 caracteres"),
+  displayName: z.string().min(2, "Use at least 2 characters"),
+  email: z.string().email("Enter a valid email"),
+  password: z.string().min(6, "Use at least 6 characters"),
   cookingLevel: z.enum(["nivel_cero", "principiante", "intermedio"]),
   studentMode: z.boolean(),
   weeklyBudgetEuros: z.number().min(5).max(250),
   dietPresets: z.array(z.string()),
   intolerances: z.array(z.string()),
   tools: z.array(z.string()),
+  preferredLanguage: z.enum(["en", "es"]),
   mainGoal: z.enum(["ahorrar", "comer_mejor", "aprender", "ganar_tiempo"]),
   cookingFrequency: z.enum(["casi_nunca", "varias_veces_semana", "cada_dia"]),
   planningStyle: z.enum(["improviso", "planifico_basico", "batch_cooking"]),
@@ -41,33 +44,33 @@ const schema = z.object({
 
 type Form = z.infer<typeof schema>;
 
-const STEPS = ["Tu cocina", "Preferencias", "Encuesta", "Cuenta"] as const;
+const STEPS = ["Your kitchen", "Preferences", "Quick survey", "Account"] as const;
 const LAST_STEP_INDEX = STEPS.length - 1;
 
 const MAIN_GOAL_OPTIONS: Array<{ id: RegistrationSurvey["mainGoal"]; label: string; description: string }> = [
-  { id: "ahorrar", label: "Ahorrar dinero", description: "Priorizar recetas económicas y compra eficiente." },
-  { id: "comer_mejor", label: "Comer mejor", description: "Mejor equilibrio semanal sin complicar la cocina." },
-  { id: "aprender", label: "Aprender a cocinar", description: "Más explicaciones y técnicas básicas paso a paso." },
-  { id: "ganar_tiempo", label: "Ganar tiempo", description: "Recetas rápidas, batch cooking y menos decisiones." },
+  { id: "ahorrar", label: "Save money", description: "Prioritize affordable recipes and efficient shopping." },
+  { id: "comer_mejor", label: "Eat better", description: "Build a balanced week without making cooking harder." },
+  { id: "aprender", label: "Learn to cook", description: "Get clearer explanations and basic techniques." },
+  { id: "ganar_tiempo", label: "Save time", description: "Use quick recipes, batch cooking and fewer decisions." },
 ];
 
 const COOKING_FREQUENCY_OPTIONS: Array<{ id: RegistrationSurvey["cookingFrequency"]; label: string }> = [
-  { id: "casi_nunca", label: "Casi nunca" },
-  { id: "varias_veces_semana", label: "Varias veces por semana" },
-  { id: "cada_dia", label: "Cada día" },
+  { id: "casi_nunca", label: "Almost never" },
+  { id: "varias_veces_semana", label: "Several times a week" },
+  { id: "cada_dia", label: "Every day" },
 ];
 
 const PLANNING_STYLE_OPTIONS: Array<{ id: RegistrationSurvey["planningStyle"]; label: string }> = [
-  { id: "improviso", label: "Improviso" },
-  { id: "planifico_basico", label: "Planifico lo justo" },
+  { id: "improviso", label: "I improvise" },
+  { id: "planifico_basico", label: "I do basic planning" },
   { id: "batch_cooking", label: "Batch cooking" },
 ];
 
 const COOKING_TIME_OPTIONS: Array<{ id: RegistrationSurvey["maxCookingTime"]; label: string }> = [
-  { id: "menos_15", label: "Menos de 15 min" },
+  { id: "menos_15", label: "Under 15 min" },
   { id: "15_30", label: "15-30 min" },
   { id: "30_45", label: "30-45 min" },
-  { id: "mas_45", label: "Más de 45 min" },
+  { id: "mas_45", label: "Over 45 min" },
 ];
 
 const PROFILE_PRESETS: Array<{
@@ -80,24 +83,24 @@ const PROFILE_PRESETS: Array<{
 }> = [
   {
     id: "nivel_cero",
-    title: "Estudiante o nivel cero",
-    description: "Recetas baratas, pasos muy explicados y pocos utensilios.",
+    title: "Student or complete beginner",
+    description: "Affordable recipes, highly guided steps and few tools.",
     studentMode: true,
     weeklyBudgetEuros: 25,
     tools: ["Microondas", "Sartén", "Olla", "Cuchillo", "Tabla de cortar", "Bol"],
   },
   {
     id: "principiante",
-    title: "Estoy aprendiendo",
-    description: "Guía clara, margen de error y técnicas básicas.",
+    title: "I am learning",
+    description: "Clear guidance, room for error and basic techniques.",
     studentMode: false,
     weeklyBudgetEuros: 35,
     tools: ["Sartén", "Olla", "Horno", "Cuchillo", "Tabla de cortar", "Bol"],
   },
   {
     id: "intermedio",
-    title: "Sé cocinar",
-    description: "Menos explicación básica y más foco en técnica y ejecución.",
+    title: "I can cook",
+    description: "Less basic explanation and more focus on technique and execution.",
     studentMode: false,
     weeklyBudgetEuros: 45,
     tools: ["Sartén", "Olla", "Horno", "Batidora", "Cuchillo", "Tabla de cortar", "Báscula"],
@@ -166,7 +169,8 @@ export default function RegisterPage() {
   const submitLockedRef = useRef(false);
   const navigate = useNavigate();
   const location = useLocation();
-  const from = (location.state as { from?: { pathname: string } } | null)?.from?.pathname || "/app";
+  const fromLocation = (location.state as { from?: { pathname: string; search?: string } } | null)?.from;
+  const from = fromLocation ? `${fromLocation.pathname}${fromLocation.search ?? ""}` : "/app";
 
   const form = useForm<Form>({
     resolver: zodResolver(schema),
@@ -174,6 +178,7 @@ export default function RegisterPage() {
       displayName: "",
       email: "",
       password: "",
+      preferredLanguage: "en",
       ...preferencesForCookingLevel("nivel_cero"),
       ...defaultRegistrationSurvey(),
     },
@@ -191,6 +196,10 @@ export default function RegisterPage() {
     () => COOKING_LEVEL_OPTIONS.find((option) => option.id === selectedLevel),
     [selectedLevel]
   );
+
+  useEffect(() => {
+    analyticsService.capture("signup_started", { user_state: "anonymous" });
+  }, []);
 
   const applyPreset = (preset: (typeof PROFILE_PRESETS)[number]) => {
     form.setValue("cookingLevel", preset.id, { shouldDirty: true });
@@ -225,6 +234,7 @@ export default function RegisterPage() {
     cookingLevel: data.cookingLevel,
     weeklyBudgetEuros: data.weeklyBudgetEuros,
     studentMode: data.studentMode,
+    preferredLanguage: data.preferredLanguage,
   });
 
   const surveyFrom = (data: Form): RegistrationSurvey =>
@@ -241,6 +251,10 @@ export default function RegisterPage() {
       const preferences = preferencesFrom(data);
       const survey = surveyFrom(data);
       const result = await authRepository.register(data.email, data.password, data.displayName, preferences, survey);
+      analyticsService.capture("signup_completed", {
+        language: data.preferredLanguage,
+        user_state: result.needsEmailConfirmation ? "pending_confirmation" : "registered",
+      });
 
       if (result.needsEmailConfirmation || !result.user) {
         sessionStorage.setItem("notcooked-pending-email", data.email);
@@ -277,7 +291,7 @@ export default function RegisterPage() {
     onSuccess: (status) => {
       submitLockedRef.current = false;
       if (status === "pending_confirmation") return;
-      toast.success("Cuenta creada. Tu cocina ya está personalizada.");
+      toast.success("Account created. Your kitchen is now personalized.");
       navigate(from, { replace: true });
     },
     onError: (e) => {
@@ -295,7 +309,7 @@ export default function RegisterPage() {
 
   return (
     <main className="workbench grid min-h-screen px-4 py-8 lg:grid-cols-[minmax(0,1fr)_540px] lg:p-8">
-      <Seo title="Crear cuenta - NotCooked" description="Crea tu cuenta en NotCooked y personaliza recetas, modo cocina y listas de compra." path="/register" />
+      <Seo title="Create your NotCooked account" description="Choose your language and cooking preferences to personalize recipes and guided cooking." path="/register" noIndex />
 
       <section className="hidden min-h-[calc(100vh-4rem)] flex-col justify-between border-y border-border/80 bg-card/82 p-8 shadow-soft backdrop-blur lg:flex lg:border">
         <Link to="/" className="flex items-center gap-3 font-extrabold">
@@ -307,22 +321,22 @@ export default function RegisterPage() {
           <div className="mb-5 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-foreground text-background">
             <Sparkles className="h-7 w-7" />
           </div>
-          <h1 className="mb-4 text-5xl leading-tight">Tu app cambia según cómo cocinas</h1>
+          <h1 className="mb-4 text-5xl leading-tight">An app that adapts to how you cook</h1>
           <p className="max-w-lg text-lg leading-8 text-muted-foreground">
-            Un estudiante recibe recetas baratas y muy guiadas. Una persona con experiencia ve un modo cocina más técnico, directo y centrado en ejecución.
+            Beginners get affordable, highly guided recipes. Experienced cooks get a more direct, technique-focused cooking mode.
           </p>
         </div>
 
         <div className="grid max-w-xl gap-3 sm:grid-cols-2">
           <div className="border-y border-primary/20 bg-primary/5 py-4 sm:border sm:p-4">
             <GraduationCap className="mb-3 h-5 w-5 text-primary" />
-            <p className="font-bold">Perfil inicial</p>
-            <p className="mt-1 text-sm text-muted-foreground">Nivel, presupuesto, restricciones y utensilios desde el registro.</p>
+            <p className="font-bold">Your cooking profile</p>
+            <p className="mt-1 text-sm text-muted-foreground">Set your level, budget, dietary needs and tools during signup.</p>
           </div>
           <div className="border-y border-accent/20 bg-accent/10 py-4 sm:border sm:p-4">
             <ChefHat className="mb-3 h-5 w-5 text-accent" />
-            <p className="font-bold">Modo cocina adaptado</p>
-            <p className="mt-1 text-sm text-muted-foreground">Más guía para empezar, más precisión si ya sabes cocinar.</p>
+            <p className="font-bold">Adaptive cooking mode</p>
+            <p className="mt-1 text-sm text-muted-foreground">More guidance to start, more precision when you already cook.</p>
           </div>
         </div>
       </section>
@@ -331,15 +345,15 @@ export default function RegisterPage() {
         <div className="w-full max-w-md">
           <div className="mb-7 flex flex-col items-center gap-3 text-center lg:hidden">
             <AppLogo className="h-14 w-14" />
-            <h1 className="text-3xl">Crear cuenta</h1>
-            <p className="text-muted-foreground">Personaliza tu cocina en 3 pasos</p>
+            <h2 className="text-3xl">Create account</h2>
+            <p className="text-muted-foreground">Personalize your kitchen in four short steps</p>
           </div>
 
           <form onSubmit={form.handleSubmit(onSubmit)} className="surface-panel space-y-5 rounded-2xl p-6 sm:p-8">
             <div className="hidden text-center lg:block">
               <AppLogo className="mx-auto mb-4 h-14 w-14" />
-              <h2 className="text-3xl">Crear cuenta</h2>
-              <p className="mt-2 text-muted-foreground">Personaliza tu experiencia</p>
+              <h2 className="text-3xl">Create account</h2>
+              <p className="mt-2 text-muted-foreground">Personalize your experience</p>
             </div>
 
             <div className="grid grid-cols-4 gap-2">
@@ -353,14 +367,14 @@ export default function RegisterPage() {
               ))}
             </div>
             <p className="text-center text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Paso {step + 1} de {STEPS.length}: {STEPS[step]}
+              Step {step + 1} of {STEPS.length}: {STEPS[step]}
             </p>
 
             {step === 0 && (
               <div className="space-y-4">
                 <div>
-                  <p className="font-bold">¿Qué perfil se parece más a ti?</p>
-                  <p className="mt-1 text-sm text-muted-foreground">Esto decide cómo se comportan las recetas y el modo cocina.</p>
+                  <p className="font-bold">Which profile feels most like you?</p>
+                  <p className="mt-1 text-sm text-muted-foreground">This shapes your recipes and guided cooking experience.</p>
                 </div>
                 <div className="space-y-3">
                   {PROFILE_PRESETS.map((preset) => (
@@ -387,7 +401,7 @@ export default function RegisterPage() {
                 </div>
                 {selectedOption && (
                   <div className="rounded-xl border border-border bg-secondary/60 p-3 text-sm text-muted-foreground">
-                    Perfil activo: <span className="font-semibold text-foreground">{selectedOption.label}</span>. {selectedOption.description}
+                    Active profile: <span className="font-semibold text-foreground">{selectedOption.label}</span>. {selectedOption.description}
                   </div>
                 )}
               </div>
@@ -398,7 +412,7 @@ export default function RegisterPage() {
                 <div className="space-y-2">
                   <Label htmlFor="weeklyBudget" className="flex items-center gap-2">
                     <WalletCards className="h-4 w-4 text-primary" />
-                    Presupuesto semanal aproximado
+                    Approximate weekly budget
                   </Label>
                   <Input
                     id="weeklyBudget"
@@ -408,12 +422,12 @@ export default function RegisterPage() {
                     {...form.register("weeklyBudgetEuros", { valueAsNumber: true })}
                   />
                   {form.formState.errors.weeklyBudgetEuros && (
-                    <p className="text-sm text-destructive">Introduce un presupuesto entre 5 y 250 euros.</p>
+                    <p className="text-sm text-destructive">Enter a budget between 5 and 250 euros.</p>
                   )}
                 </div>
 
                 <div>
-                  <p className="mb-2 text-sm font-semibold">Preferencias alimenticias</p>
+                  <p className="mb-2 text-sm font-semibold">Dietary preferences</p>
                   <div className="flex flex-wrap gap-2">
                     {DIETARY_PRESETS.slice(0, 10).map((diet) => (
                       <Chip
@@ -428,7 +442,7 @@ export default function RegisterPage() {
                 </div>
 
                 <div>
-                  <p className="mb-2 text-sm font-semibold">Intolerancias o alergias</p>
+                  <p className="mb-2 text-sm font-semibold">Intolerances or allergies</p>
                   <div className="flex flex-wrap gap-2">
                     {INTOLERANCE_OPTIONS.slice(0, 8).map((item) => (
                       <Chip
@@ -445,7 +459,7 @@ export default function RegisterPage() {
                 <div>
                   <p className="mb-2 flex items-center gap-2 text-sm font-semibold">
                     <Utensils className="h-4 w-4 text-primary" />
-                    Utensilios disponibles
+                    Available kitchen tools
                   </p>
                   <div className="flex flex-wrap gap-2">
                     {COMMON_TOOLS.map((tool) => (
@@ -465,14 +479,14 @@ export default function RegisterPage() {
             {step === 2 && (
               <div className="space-y-5">
                 <div>
-                  <p className="font-bold">Encuesta inicial</p>
+                  <p className="font-bold">Quick setup survey</p>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    Estas respuestas se guardan como una tabla exportable a Excel para entender mejor cada perfil.
+                    These answers help NotCooked understand how you plan and cook.
                   </p>
                 </div>
 
                 <div>
-                  <p className="mb-2 text-sm font-semibold">Objetivo principal</p>
+                  <p className="mb-2 text-sm font-semibold">Main goal</p>
                   <div className="grid gap-2 sm:grid-cols-2">
                     {MAIN_GOAL_OPTIONS.map((option) => (
                       <SurveyChoice
@@ -488,7 +502,7 @@ export default function RegisterPage() {
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
-                    <p className="mb-2 text-sm font-semibold">Frecuencia de cocina</p>
+                    <p className="mb-2 text-sm font-semibold">Cooking frequency</p>
                     <div className="space-y-2">
                       {COOKING_FREQUENCY_OPTIONS.map((option) => (
                         <SurveyChoice
@@ -502,7 +516,7 @@ export default function RegisterPage() {
                   </div>
 
                   <div>
-                    <p className="mb-2 text-sm font-semibold">Cómo sueles organizarte</p>
+                    <p className="mb-2 text-sm font-semibold">How you usually plan</p>
                     <div className="space-y-2">
                       {PLANNING_STYLE_OPTIONS.map((option) => (
                         <SurveyChoice
@@ -520,7 +534,7 @@ export default function RegisterPage() {
                   <div className="space-y-2">
                     <Label htmlFor="householdSize" className="flex items-center gap-2">
                       <Users className="h-4 w-4 text-primary" />
-                      Personas para las que cocinas
+                      People you cook for
                     </Label>
                     <Input
                       id="householdSize"
@@ -530,14 +544,14 @@ export default function RegisterPage() {
                       {...form.register("householdSize", { valueAsNumber: true })}
                     />
                     {form.formState.errors.householdSize && (
-                      <p className="text-sm text-destructive">Introduce un número de personas entre 1 y 8.</p>
+                      <p className="text-sm text-destructive">Enter a number between 1 and 8.</p>
                     )}
                   </div>
 
                   <div>
                     <p className="mb-2 flex items-center gap-2 text-sm font-semibold">
                       <Clock3 className="h-4 w-4 text-primary" />
-                      Tiempo máximo habitual
+                      Usual maximum cooking time
                     </p>
                     <div className="grid gap-2">
                       {COOKING_TIME_OPTIONS.map((option) => (
@@ -557,7 +571,25 @@ export default function RegisterPage() {
             {step === 3 && (
               <div className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="displayName">Nombre</Label>
+                  <Label htmlFor="preferredLanguage">What language do you prefer?</Label>
+                  <select
+                    id="preferredLanguage"
+                    required
+                    value={form.watch("preferredLanguage")}
+                    onChange={(event) => {
+                      const language = event.target.value === "es" ? "es" : "en";
+                      form.setValue("preferredLanguage", language, { shouldDirty: true, shouldValidate: true });
+                      languageService.setLanguage(language);
+                      analyticsService.capture("language_selected", { language, source: "signup" });
+                    }}
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  >
+                    <option value="en">English</option>
+                    <option value="es">Español</option>
+                  </select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="displayName">Name</Label>
                   <Input id="displayName" {...form.register("displayName")} />
                   {form.formState.errors.displayName && <p className="text-sm text-destructive">{form.formState.errors.displayName.message}</p>}
                 </div>
@@ -567,7 +599,7 @@ export default function RegisterPage() {
                   {form.formState.errors.email && <p className="text-sm text-destructive">{form.formState.errors.email.message}</p>}
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="password">Contraseña</Label>
+                  <Label htmlFor="password">Password</Label>
                   <Input id="password" type="password" autoComplete="new-password" {...form.register("password")} />
                   {form.formState.errors.password && <p className="text-sm text-destructive">{form.formState.errors.password.message}</p>}
                 </div>
@@ -577,23 +609,23 @@ export default function RegisterPage() {
             <div className="flex gap-3">
               {step > 0 && (
                 <Button type="button" variant="outline" onClick={goBack} disabled={loading} className="h-11 flex-1">
-                  Atrás
+                  Back
                 </Button>
               )}
               {step < LAST_STEP_INDEX ? (
                 <Button type="button" onClick={goNext} className="h-11 flex-1 bg-primary font-bold text-primary-foreground shadow-elegant hover:bg-primary/90">
-                  Continuar
+                  Continue
                 </Button>
               ) : (
                 <Button type="submit" disabled={loading} className="h-11 flex-1 bg-primary font-bold text-primary-foreground shadow-elegant hover:bg-primary/90">
                   {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                  Crear cuenta
+                  Create account
                 </Button>
               )}
             </div>
 
             <p className="text-center text-sm text-muted-foreground">
-              ¿Ya tienes cuenta? <Link to="/login" state={{ from: { pathname: from } }} className="font-semibold text-primary hover:underline">Entrar</Link>
+              Already have an account? <Link to="/login" state={{ from: { pathname: from } }} className="font-semibold text-primary hover:underline">Sign in</Link>
             </p>
           </form>
         </div>

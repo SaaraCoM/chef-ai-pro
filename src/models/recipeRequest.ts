@@ -84,4 +84,4 @@ export const recipeRequestSchema = z.object({
   mode: z.enum(["classic", "fridge"]).default("classic"),
 });
 
-export type RecipeRequest = z.infer<typeof recipeRequestSchema>;
+export type RecipeRequest = z.infer<typeof recipeRequestSchema> & { language?: "en" | "es" };

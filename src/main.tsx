@@ -10,8 +10,7 @@ createRoot(document.getElementById("root")!).render(
 );
 
 const shouldRegisterServiceWorker = import.meta.env.PROD
-  && window.location.hostname !== "localhost"
-  && !window.location.hostname.endsWith(".vercel.app");
+  && window.location.hostname !== "localhost";
 
 if ("serviceWorker" in navigator && shouldRegisterServiceWorker) {
   window.addEventListener("load", () => {
@@ -19,8 +18,4 @@ if ("serviceWorker" in navigator && shouldRegisterServiceWorker) {
       console.error("No se pudo registrar el service worker", error);
     });
   });
-} else if ("serviceWorker" in navigator && window.location.hostname.endsWith(".vercel.app")) {
-  navigator.serviceWorker.getRegistrations()
-    .then((registrations) => Promise.all(registrations.map((registration) => registration.unregister())))
-    .catch(() => undefined);
 }

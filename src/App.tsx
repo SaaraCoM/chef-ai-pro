@@ -9,6 +9,8 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AppRouter } from "@/app/router";
 import { useAuthStore } from "@/features/auth/authStore";
 import { isConfigured } from "@/core/env";
+import { LanguageProvider } from "@/i18n/LanguageProvider";
+import { AnalyticsBridge } from "@/components/AnalyticsBridge";
 
 const queryClient = new QueryClient();
 
@@ -45,14 +47,17 @@ function ConfiguredApp() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <Toaster />
-        <Sonner />
-        <BrowserRouter>
-          <AppRouter />
-        </BrowserRouter>
-        <SpeedInsights />
-      </TooltipProvider>
+      <LanguageProvider>
+        <TooltipProvider>
+          <Toaster />
+          <Sonner />
+          <BrowserRouter>
+            <AnalyticsBridge />
+            <AppRouter />
+          </BrowserRouter>
+          <SpeedInsights />
+        </TooltipProvider>
+      </LanguageProvider>
     </QueryClientProvider>
   );
 }

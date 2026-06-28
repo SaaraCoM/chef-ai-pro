@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { friendlyAuthError } from "@/core/errors";
+import { Seo } from "@/components/Seo";
 
 const schema = z.object({
   password: z.string().min(6, "Mínimo 6 caracteres"),
@@ -49,7 +50,8 @@ export default function ResetPasswordPage() {
   };
 
   return (
-    <div className="workbench flex min-h-screen items-center justify-center px-4 py-12">
+    <main className="workbench flex min-h-screen items-center justify-center px-4 py-12">
+      <Seo title="Choose a new password - NotCooked" description="Set a new password for your private NotCooked account." path="/reset-password" noIndex />
       <div className="w-full max-w-md">
         <div className="mb-8 flex flex-col items-center gap-3 text-center">
           <AppLogo className="h-14 w-14" />
@@ -82,6 +84,6 @@ export default function ResetPasswordPage() {
           </p>
         </form>
       </div>
-    </div>
+    </main>
   );
 }

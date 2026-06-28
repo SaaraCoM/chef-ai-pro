@@ -21,6 +21,7 @@ function normalizePreferences(raw: unknown): UserPreferences {
   if (!raw || typeof raw !== "object") return base;
   const p = raw as Partial<UserPreferences>;
   return {
+    preferredLanguage: p.preferredLanguage === "es" ? "es" : "en",
     tools: Array.isArray(p.tools) ? p.tools.filter((x) => typeof x === "string") : [],
     intolerances: Array.isArray(p.intolerances) ? p.intolerances.filter((x) => typeof x === "string") : [],
     dietPresets: Array.isArray(p.dietPresets) ? p.dietPresets.filter((x) => typeof x === "string") : [],

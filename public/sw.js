@@ -3,6 +3,8 @@ const APP_SHELL = [
   "/",
   "/icon.svg",
   "/logo.svg",
+  "/manifest.webmanifest",
+  "/notcooked-social-preview.png",
   "/favicon.ico"
 ];
 

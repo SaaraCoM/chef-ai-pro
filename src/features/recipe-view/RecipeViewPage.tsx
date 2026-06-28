@@ -223,7 +223,7 @@ export default function RecipeViewPage() {
         path={recipe.id ? `/recipe/${recipe.id}` : "/recipe"}
         image={recipe.imageUrl}
         type="article"
-        noIndex={!recipe.id}
+        noIndex
         jsonLd={{
           "@context": "https://schema.org",
           "@type": "Recipe",

@@ -28,6 +28,7 @@ import { tutorialRecipeCache, TUTORIAL_TIKTOK_URL } from "@/features/onboarding/
 import { profileService } from "@/services/profileService";
 import type { Recipe } from "@/models/recipe";
 import { Seo } from "@/components/Seo";
+import { analyticsService } from "@/services/analyticsService";
 
 const MAX_IMAGE_SIZE_MB = 8;
 
@@ -50,6 +51,7 @@ export default function ImportRecipePage() {
   const setRecipe = useRecipeStore((state) => state.setRecipe);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
+  const sharedImportHandledRef = useRef(false);
   const [url, setUrl] = useState("");
   const [text, setText] = useState("");
   const [imageDataUrl, setImageDataUrl] = useState("");
@@ -64,6 +66,30 @@ export default function ImportRecipePage() {
   const invalidateUsage = useInvalidateUsage();
   const isImportTutorial = searchParams.get("tutorial") === "import" || tutorialOpen;
   const tutorialUrlReady = url.trim().replace(/\/$/, "") === TUTORIAL_TIKTOK_URL.replace(/\/$/, "");
+  const isSharedImport = searchParams.has("url") || searchParams.has("text") || searchParams.has("title");
+
+  useEffect(() => {
+    if (!isSharedImport || sharedImportHandledRef.current) return;
+    sharedImportHandledRef.current = true;
+    const sharedUrl = searchParams.get("url")?.trim() ?? "";
+    const sharedTitle = searchParams.get("title")?.trim() ?? "";
+    const sharedText = searchParams.get("text")?.trim() ?? "";
+    const embeddedUrl = sharedText.match(/https?:\/\/[^\s]+/i)?.[0]?.replace(/[),.;]+$/, "") ?? "";
+    const importUrl = sharedUrl || embeddedUrl;
+    setUrl(importUrl);
+    setText([sharedTitle, sharedText].filter(Boolean).join("\n\n"));
+    let importSource = "shared_text";
+    try {
+      if (importUrl) importSource = new URL(importUrl).hostname;
+    } catch {
+      importSource = "shared_url";
+    }
+    analyticsService.capture("share_import_started", {
+      import_source: importSource,
+      user_state: user ? "authenticated" : "anonymous",
+    });
+    toast.info("Shared recipe received. Review it and start the import.");
+  }, [isSharedImport, searchParams, user]);
 
   const loadImported = async () => {
     if (!user) return;
@@ -155,8 +181,18 @@ export default function ImportRecipePage() {
         url: url.trim() || undefined,
         text: text.trim() || undefined,
         imageDataUrl: imageDataUrl || undefined,
+        language: profile?.preferences.preferredLanguage ?? "en",
       });
       setDraft(recipe);
+      analyticsService.capture("recipe_imported", {
+        language: profile?.preferences.preferredLanguage ?? "en",
+        import_source: isSharedImport ? "web_share_target" : imageDataUrl ? "image" : url ? "url" : "text",
+        user_state: usage.isPremium ? "premium" : "free",
+      });
+      analyticsService.capture("recipe_translated", {
+        language: profile?.preferences.preferredLanguage ?? "en",
+        import_source: isSharedImport ? "web_share_target" : "manual_import",
+      });
       invalidateUsage();
       toast.success("Receta interpretada. Revísala antes de guardar.");
     } catch (error) {
@@ -164,6 +200,12 @@ export default function ImportRecipePage() {
         setPremiumOpen(true);
       }
       toast.error(error instanceof Error ? error.message : "No se ha podido leer automáticamente la receta.");
+      if (isSharedImport) {
+        analyticsService.capture("share_import_failed", {
+          import_source: url ? "url" : "shared_text",
+          failure_stage: "parse",
+        });
+      }
     } finally {
       setLoading(false);
     }
@@ -178,6 +220,12 @@ export default function ImportRecipePage() {
       setDraft(saved);
       setRecipe(saved);
       await loadImported();
+      if (isSharedImport) {
+        analyticsService.capture("share_import_completed", {
+          language: profile?.preferences.preferredLanguage ?? "en",
+          import_source: "web_share_target",
+        });
+      }
       toast.success("Receta importada correctamente");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "No se pudo guardar la receta");

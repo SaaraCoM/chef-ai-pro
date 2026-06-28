@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { useTranslation } from "@/i18n/LanguageProvider";
 
 const CONTACT_EMAIL = "notcookedaienterprise@gmail.com";
 
@@ -41,6 +42,50 @@ function buildMailtoUrl(form: ContactFormState) {
 }
 
 export function AppFooter({ className }: AppFooterProps) {
+  const { language } = useTranslation();
+  const copy = language === "en" ? {
+    missingTitle: "Missing details",
+    missingDescription: "Complete your name, email and message before sending.",
+    sendFallback: "The app could not send the message. Your email client has been opened as a fallback.",
+    sentTitle: "Message sent",
+    sentDescription: "Thank you. We will reply from notcookedaienterprise@gmail.com.",
+    reviewTitle: "Review your message",
+    sendError: "The message could not be sent.",
+    creditTitle: "Design and development",
+    officialCredits: "Official NotCooked credits",
+    summary: "Guided cooking, recipe generation and meal planning built for a clear, fast and usable experience.",
+    contact: "Contact",
+    contactDescription: "Send your question to NotCooked for support, proposals or product feedback.",
+    name: "Name",
+    namePlaceholder: "Your name",
+    subject: "Subject",
+    subjectPlaceholder: "Question about NotCooked",
+    message: "Message",
+    messagePlaceholder: "Tell us what you need",
+    close: "Close",
+    send: "Send message",
+  } : {
+    missingTitle: "Faltan datos",
+    missingDescription: "Completa nombre, email y mensaje para contactar.",
+    sendFallback: "No se pudo enviar desde la app. Se ha abierto tu correo para enviarlo manualmente.",
+    sentTitle: "Mensaje enviado",
+    sentDescription: "Gracias. Te responderemos en notcookedaienterprise@gmail.com.",
+    reviewTitle: "Revisa el envío",
+    sendError: "No se pudo enviar el mensaje.",
+    creditTitle: "Diseño y desarrollo",
+    officialCredits: "Créditos oficiales de NotCooked",
+    summary: "App de cocina guiada, generación de recetas y planificación creada para una experiencia clara, rápida y usable.",
+    contact: "Contactar",
+    contactDescription: "Escribe a NotCooked para soporte, propuestas o mejoras del producto.",
+    name: "Nombre",
+    namePlaceholder: "Tu nombre",
+    subject: "Asunto",
+    subjectPlaceholder: "Consulta sobre NotCooked",
+    message: "Mensaje",
+    messagePlaceholder: "Cuéntanos qué necesitas",
+    close: "Cerrar",
+    send: "Enviar mensaje",
+  };
   const [isContactOpen, setIsContactOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [form, setForm] = useState<ContactFormState>(initialFormState);
@@ -59,8 +104,8 @@ export function AppFooter({ className }: AppFooterProps) {
 
     if (!canSubmit) {
       toast({
-        title: "Faltan datos",
-        description: "Completa nombre, email y mensaje para contactar.",
+        title: copy.missingTitle,
+        description: copy.missingDescription,
       });
       return;
     }
@@ -79,20 +124,20 @@ export function AppFooter({ className }: AppFooterProps) {
         throw new Error(
           typeof body.error === "string"
             ? body.error
-            : "No se pudo enviar desde la app. Se ha abierto tu correo para enviarlo manualmente.",
+            : copy.sendFallback,
         );
       }
 
       toast({
-        title: "Mensaje enviado",
-        description: "Gracias. Te responderemos en notcookedaienterprise@gmail.com.",
+        title: copy.sentTitle,
+        description: copy.sentDescription,
       });
       setForm(initialFormState);
       setIsContactOpen(false);
     } catch (error) {
       toast({
-        title: "Revisa el envío",
-        description: error instanceof Error ? error.message : "No se pudo enviar el mensaje.",
+        title: copy.reviewTitle,
+        description: error instanceof Error ? error.message : copy.sendError,
       });
     } finally {
       setIsSubmitting(false);
@@ -118,14 +163,14 @@ export function AppFooter({ className }: AppFooterProps) {
               </span>
             </span>
             <div className="leading-tight">
-              <p className="text-xs font-black uppercase tracking-[0.18em] text-primary">Diseño y desarrollo</p>
+              <p className="text-xs font-black uppercase tracking-[0.18em] text-primary">{copy.creditTitle}</p>
               <p className="text-base font-black">Sara Castellano Mateos</p>
-              <p className="text-sm font-semibold text-muted-foreground">Créditos oficiales de NotCooked</p>
+              <p className="text-sm font-semibold text-muted-foreground">{copy.officialCredits}</p>
             </div>
           </div>
           <div className="hidden h-10 w-px bg-border sm:block" />
           <p className="max-w-xl text-sm leading-6 text-muted-foreground">
-            App de cocina guiada, generación de recetas y planificación creada para una experiencia clara, rápida y usable.
+            {copy.summary}
           </p>
         </div>
 
@@ -138,7 +183,7 @@ export function AppFooter({ className }: AppFooterProps) {
             {CONTACT_EMAIL}
           </a>
           <Button type="button" onClick={openContactForm} className="font-black">
-            Contactar
+            {copy.contact}
           </Button>
         </div>
       </div>
@@ -150,21 +195,21 @@ export function AppFooter({ className }: AppFooterProps) {
             className="mx-auto grid w-full max-w-[1440px] gap-4 px-4 py-6 sm:px-6 lg:grid-cols-2 lg:px-10"
           >
             <div>
-              <h2 className="text-2xl font-black">Contacto</h2>
+              <h2 className="text-2xl font-black">{copy.contact}</h2>
               <p className="mt-2 max-w-lg text-sm leading-6 text-muted-foreground">
-                Escribe tu consulta y llegará al correo de NotCooked. También puedes usarlo para soporte, propuestas o mejoras.
+                {copy.contactDescription}
               </p>
             </div>
 
             <div className="grid gap-4">
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
-                  <Label htmlFor="contact-name">Nombre</Label>
+                  <Label htmlFor="contact-name">{copy.name}</Label>
                   <Input
                     id="contact-name"
                     value={form.name}
                     onChange={(event) => updateField("name", event.target.value)}
-                    placeholder="Tu nombre"
+                    placeholder={copy.namePlaceholder}
                     autoComplete="name"
                     required
                   />
@@ -183,32 +228,32 @@ export function AppFooter({ className }: AppFooterProps) {
                 </div>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="contact-subject">Asunto</Label>
+                <Label htmlFor="contact-subject">{copy.subject}</Label>
                 <Input
                   id="contact-subject"
                   value={form.subject}
                   onChange={(event) => updateField("subject", event.target.value)}
-                  placeholder="Consulta sobre NotCooked"
+                  placeholder={copy.subjectPlaceholder}
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="contact-message">Mensaje</Label>
+                <Label htmlFor="contact-message">{copy.message}</Label>
                 <Textarea
                   id="contact-message"
                   value={form.message}
                   onChange={(event) => updateField("message", event.target.value)}
-                  placeholder="Cuéntanos qué necesitas"
+                  placeholder={copy.messagePlaceholder}
                   className="min-h-32"
                   required
                 />
               </div>
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
                 <Button type="button" variant="outline" onClick={() => setIsContactOpen(false)}>
-                  Cerrar
+                  {copy.close}
                 </Button>
                 <Button type="submit" disabled={!canSubmit || isSubmitting} className="font-black">
                   {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                  Enviar mensaje
+                  {copy.send}
                 </Button>
               </div>
             </div>

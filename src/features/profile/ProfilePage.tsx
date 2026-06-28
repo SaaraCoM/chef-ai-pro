@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Loader2, Save, User } from "lucide-react";
+import { Languages, Loader2, Save, User } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/PageHeader";
 import { SectionCard } from "@/components/SectionCard";
@@ -12,6 +12,8 @@ import { profileService } from "@/services/profileService";
 import { emptyPreferences, type UserPreferences } from "@/models/appUser";
 import { PreferencesEditor } from "./PreferencesEditor";
 import { Seo } from "@/components/Seo";
+import { useTranslation } from "@/i18n/LanguageProvider";
+import { analyticsService } from "@/services/analyticsService";
 
 export default function ProfilePage() {
   const user = useAuthStore((s) => s.user);
@@ -20,6 +22,7 @@ export default function ProfilePage() {
   const [displayName, setDisplayName] = useState("");
   const [prefs, setPrefs] = useState<UserPreferences>(emptyPreferences());
   const [saving, setSaving] = useState(false);
+  const { setLanguage, t } = useTranslation();
 
   useEffect(() => {
     if (profile) {
@@ -62,6 +65,27 @@ export default function ProfilePage() {
               <Label>Email</Label>
               <Input value={profile.email ?? ""} disabled />
             </div>
+          </div>
+        </SectionCard>
+
+        <SectionCard title={t("profile.languageTitle")} icon={<Languages className="h-5 w-5" />}>
+          <div className="max-w-md space-y-2">
+            <Label htmlFor="preferredLanguage">{t("profile.languageLabel")}</Label>
+            <select
+              id="preferredLanguage"
+              value={prefs.preferredLanguage ?? "en"}
+              onChange={(event) => {
+                const preferredLanguage = event.target.value === "es" ? "es" : "en";
+                setPrefs((current) => ({ ...current, preferredLanguage }));
+                setLanguage(preferredLanguage);
+                analyticsService.capture("language_selected", { language: preferredLanguage, source: "profile" });
+              }}
+              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            >
+              <option value="en">{t("profile.english")}</option>
+              <option value="es">{t("profile.spanish")}</option>
+            </select>
+            <p className="text-sm text-muted-foreground">{t("profile.languageDescription")}</p>
           </div>
         </SectionCard>
 

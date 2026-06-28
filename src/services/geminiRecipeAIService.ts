@@ -220,6 +220,7 @@ class GeminiRecipeAIService {
       avoidedTools: this.cleanKeyArray(req.avoidedTools),
       dietaryRestrictions: this.cleanKeyArray(req.dietaryRestrictions),
       availableIngredients: this.cleanKeyArray(req.availableIngredients),
+      language: req.language,
     });
   }
 

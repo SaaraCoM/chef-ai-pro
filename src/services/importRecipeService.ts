@@ -6,6 +6,7 @@ export interface RecipeImportInput {
   url?: string;
   text?: string;
   imageDataUrl?: string;
+  language?: "en" | "es";
 }
 
 function shouldUseVercelFallback(message: string): boolean {

@@ -525,8 +525,9 @@ function getImportModel(): string {
     || "xai/grok-4.1-fast-non-reasoning";
 }
 
-function buildImportPrompt(sourceUrl: string, sourceText: string): string {
-  return `URL original: ${sourceUrl || "(sin URL)"}
+function buildImportPrompt(sourceUrl: string, sourceText: string, language: "en" | "es"): string {
+  return `Idioma obligatorio de toda la receta traducida: ${language === "es" ? "español" : "inglés"}.
+URL original: ${sourceUrl || "(sin URL)"}
 Texto de receta:
 ${sourceText.slice(0, 18000)}
 
@@ -555,7 +556,7 @@ function parseImageDataUrl(value: unknown): { mimeType: string; data: string } |
   return { mimeType: match[1].toLowerCase(), data };
 }
 
-async function parseWithAiGateway(sourceUrl: string, sourceText: string) {
+async function parseWithAiGateway(sourceUrl: string, sourceText: string, language: "en" | "es") {
   const gatewayEnv = new AiGatewayEnvironment();
   gatewayEnv.ensureAliases();
   gatewayEnv.assertConfigured();
@@ -568,7 +569,7 @@ async function parseWithAiGateway(sourceUrl: string, sourceText: string) {
   const { text } = await generateText({
     model: languageModel,
     system: SYSTEM_PROMPT,
-    prompt: buildImportPrompt(sourceUrl, sourceText),
+    prompt: buildImportPrompt(sourceUrl, sourceText, language),
     temperature: 0.2,
     maxOutputTokens: 6144,
     maxRetries: 0,
@@ -594,15 +595,15 @@ function geminiProviderError(status: number): Error {
   return new Error("Error del proveedor Gemini.");
 }
 
-async function parseWithGemini(sourceUrl: string, sourceText: string, image?: { mimeType: string; data: string } | null) {
+async function parseWithGemini(sourceUrl: string, sourceText: string, language: "en" | "es", image?: { mimeType: string; data: string } | null) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     throw new Error("GEMINI_API_KEY no esta configurada en Vercel.");
   }
 
   const prompt = image
-    ? `${buildImportPrompt(sourceUrl, sourceText || "Foto de una receta. Extrae título, ingredientes, pasos, raciones y tiempos visibles. Si algo no se ve, usa valores razonables y marca cantidades ambiguas con quantity=0 y unit=\"\".")}`
-    : buildImportPrompt(sourceUrl, sourceText);
+    ? `${buildImportPrompt(sourceUrl, sourceText || "Foto de una receta. Extrae título, ingredientes, pasos, raciones y tiempos visibles. Si algo no se ve, usa valores razonables y marca cantidades ambiguas con quantity=0 y unit=\"\".", language)}`
+    : buildImportPrompt(sourceUrl, sourceText, language);
   const parts: Array<Record<string, unknown>> = [{ text: prompt }];
   if (image) {
     parts.push({ inline_data: { mime_type: image.mimeType, data: image.data } });
@@ -694,28 +695,28 @@ function isProviderRateLimitMessage(message: string): boolean {
     || message.includes("429");
 }
 
-async function parseWithProviderFallback(sourceUrl: string, sourceText: string, image?: { mimeType: string; data: string } | null) {
+async function parseWithProviderFallback(sourceUrl: string, sourceText: string, language: "en" | "es", image?: { mimeType: string; data: string } | null) {
   if (!image) {
     try {
-      return await parseWithAiGateway(sourceUrl, sourceText);
+      return await parseWithAiGateway(sourceUrl, sourceText, language);
     } catch (error) {
       if (!shouldUseGeminiFallback(error)) throw error;
       console.error("AI Gateway import provider failed; using Gemini fallback", {
         error: error instanceof Error ? error.message : error,
       });
-      return parseWithGemini(sourceUrl, sourceText, image);
+      return parseWithGemini(sourceUrl, sourceText, language, image);
     }
   }
 
   try {
-    return await parseWithGemini(sourceUrl, sourceText, image);
+    return await parseWithGemini(sourceUrl, sourceText, language, image);
   } catch (error) {
     if (!shouldUseAiGatewayFallback(error)) throw error;
     if (image && !sourceText.trim()) throw error;
     console.error("Gemini import provider failed; using AI Gateway fallback", {
       error: error instanceof Error ? error.message : error,
     });
-    return parseWithAiGateway(sourceUrl, sourceText);
+    return parseWithAiGateway(sourceUrl, sourceText, language);
   }
 }
 
@@ -819,6 +820,7 @@ export default async function handler(req: any, res: any) {
     const sourceUrl = sanitizeHttpUrl(rawUrl);
     let sourceText = sanitizeText(body.text, 22000);
     const image = parseImageDataUrl(body.imageDataUrl);
+    const language = body.language === "es" ? "es" : "en";
 
     if (rawUrl && !sourceUrl) {
       res.status(400).json({ error: "URL no permitida. Usa una URL publica http/https valida." });
@@ -853,7 +855,7 @@ export default async function handler(req: any, res: any) {
       return;
     }
 
-    const recipe = await parseWithProviderFallback(sourceUrl, sourceText, image);
+    const recipe = await parseWithProviderFallback(sourceUrl, sourceText, language, image);
     if (!quota.isPremium) {
       await incrementDailyRecipeAction(userId, quota.today);
     }

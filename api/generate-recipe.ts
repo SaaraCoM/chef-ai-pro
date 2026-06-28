@@ -197,6 +197,7 @@ interface RecipeRequestBody {
   dietaryRestrictions?: string[];
   availableIngredients?: string[];
   mode?: RecipeMode;
+  language?: "en" | "es";
   aiProvider?: "auto" | "ai_gateway";
 }
 
@@ -1022,7 +1023,8 @@ Limites: 5-8 ingredientes, 5-7 pasos, 0-3 elementos por lista. text debe repetir
       ? `Nevera: usar preferentemente ${this.joinValues(req.availableIngredients) || "(ninguno)"}.`
       : "";
 
-    return `Ingrediente=${this.text(req.mainIngredient) || "(libre)"}
+    return `Idioma obligatorio de toda la receta=${req.language === "es" ? "español" : "inglés"}
+Ingrediente=${this.text(req.mainIngredient) || "(libre)"}
 Plato=${this.text(req.desiredDish) || "(libre)"}
 Detalles culinarios del usuario=${this.text(req.recipeDetails) || "(ninguno)"}
 Raciones=${this.servings(req.servings)}
@@ -1723,6 +1725,7 @@ class CacheKeyBuilder {
       avoidedTools: this.arr(body.avoidedTools),
       dietaryRestrictions: this.arr(body.dietaryRestrictions),
       availableIngredients: this.arr(body.availableIngredients),
+      language: body.language === "es" ? "es" : "en",
     };
   }
 
@@ -2224,6 +2227,7 @@ class GenerateRecipeHandler {
       dietaryRestrictions: sanitizeTextArray(body.dietaryRestrictions, 20, 80),
       availableIngredients: sanitizeTextArray(body.availableIngredients, 80, 80),
       mode: body.mode === "fridge" ? "fridge" : "classic",
+      language: body.language === "es" ? "es" : "en",
       aiProvider: body.aiProvider === "ai_gateway" ? "ai_gateway" : "auto",
     };
   }

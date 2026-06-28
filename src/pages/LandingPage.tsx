@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowRight,
@@ -17,42 +18,46 @@ import { AppLogo } from "@/components/AppLogo";
 import { AppFooter } from "@/components/AppFooter";
 import { Button } from "@/components/ui/button";
 import { APP_NAME, APP_TAGLINE } from "@/core/constants";
+import { analyticsService } from "@/services/analyticsService";
 
 const workflow = [
   {
-    title: "Describe tu cocina",
-    description: "Ingredientes, restricciones, raciones y utensilios disponibles.",
+    title: "Describe your kitchen",
+    description: "Ingredients, dietary needs, servings and available tools.",
     icon: Refrigerator,
   },
   {
-    title: "Recibe una receta accionable",
-    description: "Pasos claros, tiempos, nutricion, sustituciones y lista de compra.",
+    title: "Get an actionable recipe",
+    description: "Clear steps, timing, nutrition, substitutions and a shopping list.",
     icon: Sparkles,
   },
   {
-    title: "Cocina con guia",
-    description: "Modo cocina con progreso, temporizadores y siguiente accion visible.",
+    title: "Cook with guidance",
+    description: "Cooking mode with progress, timers and a clear next action.",
     icon: ChefHat,
   },
 ];
 
 const benefits = [
-  "Recetas con lo que ya tienes en casa",
-  "Restricciones y utensilios tenidos en cuenta",
-  "Modo cocina paso a paso",
-  "Analisis nutricional y raciones ajustables",
-  "Planner, batch cooking y lista de compra",
-  "Importacion de recetas desde texto, enlace o foto",
+  "Recipes made from what you already have",
+  "Dietary needs and kitchen tools considered",
+  "Step-by-step cooking mode",
+  "Nutrition analysis and adjustable servings",
+  "Meal planner, batch cooking and shopping lists",
+  "Recipe import from text, links or photos",
 ];
 
 const examples = [
-  "Pollo al curry cremoso",
-  "Lentejas rapidas",
-  "Salmon con arroz",
-  "Postre de limon",
+  "Creamy chicken curry",
+  "Quick lentil stew",
+  "Salmon rice bowl",
+  "Fresh lemon dessert",
 ];
 
 export default function LandingPage() {
+  useEffect(() => {
+    analyticsService.capture("landing_viewed", { user_state: "anonymous" });
+  }, []);
   const jsonLd = [
     {
       "@context": "https://schema.org",
@@ -61,7 +66,7 @@ export default function LandingPage() {
       applicationCategory: "LifestyleApplication",
       operatingSystem: "Web",
       description:
-        "Asistente de cocina con IA para generar recetas, cocinar paso a paso, planificar menus y crear listas de compra.",
+        "AI cooking assistant for generating recipes, guided cooking, meal planning and shopping lists.",
       offers: {
         "@type": "Offer",
         price: "0",
@@ -79,8 +84,8 @@ export default function LandingPage() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Seo
-        title="NotCooked - Recetas con IA y cocina guiada paso a paso"
-        description="Genera recetas con lo que tienes en casa, adapta restricciones, revisa la nutricion y cocina paso a paso con NotCooked."
+        title="NotCooked — AI recipes and guided cooking"
+        description="Turn ingredients and shared social recipes into personalized recipes, shopping lists and clear cooking steps."
         path="/"
         jsonLd={jsonLd}
       />
@@ -88,21 +93,21 @@ export default function LandingPage() {
       <header className="sticky top-0 z-40 border-b border-border/80 bg-card/92 backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
           <Link to="/" className="flex items-center gap-3">
-            <AppLogo variant="wordmark" className="h-11 w-40 bg-transparent" />
+            <AppLogo variant="wordmark" className="h-9 w-28 bg-transparent sm:h-11 sm:w-40" />
             <span className="sr-only">{APP_NAME}</span>
           </Link>
           <nav className="hidden items-center gap-6 text-sm font-semibold text-muted-foreground md:flex">
-            <a href="#flujo" className="hover:text-foreground">Flujo</a>
-            <a href="#funciones" className="hover:text-foreground">Funciones</a>
-            <a href="#contacto" className="hover:text-foreground">Contacto</a>
-            <Link to="/pricing" className="hover:text-foreground">Precios</Link>
+            <a href="#workflow" className="hover:text-foreground">How it works</a>
+            <a href="#features" className="hover:text-foreground">Features</a>
+            <a href="#contacto" className="hover:text-foreground">Contact</a>
+            <Link to="/pricing" className="hover:text-foreground">Pricing</Link>
           </nav>
           <div className="flex items-center gap-2">
-            <Button variant="ghost" asChild className="font-bold">
-              <Link to="/login" state={{ from: { pathname: "/app" } }}>Entrar</Link>
+            <Button variant="ghost" size="sm" asChild className="px-2 font-bold sm:px-3">
+              <Link to="/login" state={{ from: { pathname: "/app" } }}>Sign in</Link>
             </Button>
-            <Button asChild className="bg-primary font-bold text-primary-foreground hover:bg-primary/90">
-              <Link to="/register" state={{ from: { pathname: "/app" } }}>Crear cuenta</Link>
+            <Button size="sm" asChild className="bg-primary px-3 font-bold text-primary-foreground hover:bg-primary/90 sm:px-4">
+              <Link to="/register" state={{ from: { pathname: "/app" } }}>Create account</Link>
             </Button>
           </div>
         </div>
@@ -116,21 +121,21 @@ export default function LandingPage() {
                 {APP_TAGLINE}
               </p>
               <h1 className="max-w-4xl text-balance text-5xl font-black leading-[0.96] tracking-normal text-foreground sm:text-6xl lg:text-7xl">
-                La cocina diaria, ordenada antes de encender el fuego
+                Everyday cooking, sorted before you turn on the heat
               </h1>
               <p className="mt-6 max-w-2xl text-pretty text-lg leading-8 text-muted-foreground">
-                NotCooked transforma ingredientes, restricciones, utensilios y recetas externas
-                en un flujo completo: decidir, comprar, cocinar y guardar.
+                NotCooked turns ingredients, dietary needs, kitchen tools and shared recipes
+                into one practical flow: decide, shop, cook and save.
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <Button asChild size="lg" className="h-12 bg-primary px-6 font-bold text-primary-foreground shadow-elegant hover:bg-primary/90">
                   <Link to="/generate">
-                    Probar generador
+                    Try the recipe generator
                     <ArrowRight className="h-5 w-5" />
                   </Link>
                 </Button>
                 <Button asChild size="lg" variant="outline" className="h-12 px-6 font-bold">
-                  <Link to="/pricing">Ver Premium</Link>
+                  <Link to="/pricing">View Premium</Link>
                 </Button>
               </div>
             </div>
@@ -138,10 +143,10 @@ export default function LandingPage() {
             <div className="border-y border-border/80 bg-card/78 p-5 sm:p-6 lg:border lg:bg-card">
               <div className="mb-6 flex items-start justify-between gap-4">
                 <div>
-                  <p className="text-sm font-bold text-primary">Mesa de cocina</p>
-                  <h2 className="mt-1 text-2xl font-black">Cena resuelta en 28 min</h2>
+                  <p className="text-sm font-bold text-primary">Kitchen workspace</p>
+                  <h2 className="mt-1 text-2xl font-black">Dinner sorted in 28 min</h2>
                   <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                    Ideas reales con tiempos, utensilios y compra conectados.
+                    Practical ideas with timing, tools and shopping connected.
                   </p>
                 </div>
                 <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-foreground text-background">
@@ -158,9 +163,9 @@ export default function LandingPage() {
               </div>
               <div className="mt-6 grid gap-4 sm:grid-cols-3">
                 {[
-                  { icon: Clock3, label: "Tiempos" },
-                  { icon: BookOpenCheck, label: "Pasos" },
-                  { icon: ShoppingBasket, label: "Compra" },
+                  { icon: Clock3, label: "Timing" },
+                  { icon: BookOpenCheck, label: "Steps" },
+                  { icon: ShoppingBasket, label: "Shopping" },
                 ].map((item) => {
                   const Icon = item.icon;
                   return (
@@ -175,7 +180,8 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section id="flujo" className="page-band">
+        <section id="workflow" className="page-band">
+          <h2 className="sr-only">How NotCooked works</h2>
           <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-3 lg:px-8">
             {workflow.map((item) => {
               const Icon = item.icon;
@@ -194,12 +200,12 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section id="funciones" className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[0.78fr_1.22fr] lg:px-8">
+        <section id="features" className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[0.78fr_1.22fr] lg:px-8">
           <div>
-            <h2 className="text-4xl font-black leading-tight">Pensada para cocinar de verdad</h2>
+            <h2 className="text-4xl font-black leading-tight">Built for real cooking</h2>
             <p className="mt-4 leading-8 text-muted-foreground">
-              La IA no se queda en una respuesta bonita. Cada resultado se convierte en acciones
-              de cocina que puedes revisar, guardar y reutilizar.
+              The AI does more than produce a polished answer. Every result becomes practical
+              cooking actions you can review, save and reuse.
             </p>
           </div>
           <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
@@ -215,19 +221,19 @@ export default function LandingPage() {
         <section className="mx-auto max-w-7xl px-4 pb-14 sm:px-6 lg:px-8">
           <div className="grid gap-6 border-y border-border/80 bg-foreground p-6 text-background sm:p-8 lg:grid-cols-[1fr_auto] lg:items-center">
             <div>
-              <h2 className="text-3xl font-black">Empieza con una receta ahora</h2>
+              <h2 className="text-3xl font-black">Start with a recipe now</h2>
               <p className="mt-2 max-w-2xl text-background/78">
-                Crea una cuenta y guarda tus recetas, preferencias, planner y lista de compra.
+                Create an account to save recipes, preferences, meal plans and shopping lists.
               </p>
             </div>
             <div className="flex flex-col gap-3 sm:flex-row">
               <Button asChild size="lg" className="h-12 bg-primary font-black text-primary-foreground hover:bg-primary/90">
-                <Link to="/register" state={{ from: { pathname: "/app" } }}>Crear cuenta gratis</Link>
+                <Link to="/register" state={{ from: { pathname: "/app" } }}>Create a free account</Link>
               </Button>
               <Button asChild size="lg" variant="outline" className="h-12 border-background/30 bg-transparent font-black text-background hover:bg-background hover:text-foreground">
                 <Link to="/import">
                   <Upload className="h-4 w-4" />
-                  Importar una receta
+                  Import a recipe
                 </Link>
               </Button>
             </div>

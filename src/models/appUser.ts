@@ -9,6 +9,7 @@ export interface AppUser {
 }
 
 export interface UserPreferences {
+  preferredLanguage?: "en" | "es";
   tools: string[];
   intolerances: string[];
   dietPresets: string[];
@@ -21,6 +22,7 @@ export interface UserPreferences {
 }
 
 export const emptyPreferences = (): UserPreferences => ({
+  preferredLanguage: "en",
   tools: [],
   intolerances: [],
   dietPresets: [],

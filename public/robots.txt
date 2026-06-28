@@ -1,4 +1,11 @@
 User-agent: *
 Allow: /
+Disallow: /app
+Disallow: /generate
+Disallow: /recipe
+Disallow: /cook
+Disallow: /saved
+Disallow: /profile
+Disallow: /share-target
 
 Sitemap: https://notcookedai.vercel.app/sitemap.xml

@@ -20,6 +20,7 @@ interface RecipeRequestBody {
   dietaryRestrictions?: string[];
   availableIngredients?: string[];
   mode?: RecipeMode;
+  language?: "en" | "es";
   noCache?: boolean;
 }
 
@@ -343,6 +344,7 @@ class RecipeRequestValidator {
       dietaryRestrictions: this.cleanArray(body.dietaryRestrictions, 20),
       availableIngredients: this.cleanArray(body.availableIngredients, 80),
       mode,
+      language: body.language === "es" ? "es" : "en",
       noCache: body.noCache === true,
     };
   }
@@ -426,7 +428,8 @@ Maximo: 10 ingredientes, 10 pasos, 3 puntos por lista, 4 savingTips, 4 cheapSwap
       ? `Nevera: usar preferentemente ${(req.availableIngredients ?? []).join(", ") || "(ninguno)"}.`
       : "";
 
-    return `Ingrediente=${req.mainIngredient || "(libre)"}
+    return `Idioma obligatorio de toda la receta=${req.language === "es" ? "español" : "inglés"}
+Ingrediente=${req.mainIngredient || "(libre)"}
 Plato=${req.desiredDish || "(libre)"}
 Detalles culinarios del usuario=${req.recipeDetails || "(ninguno)"}
 Raciones=${req.servings ?? 8}

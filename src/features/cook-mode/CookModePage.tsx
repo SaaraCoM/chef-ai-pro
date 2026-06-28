@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
@@ -28,10 +29,12 @@ import {
   X,
   Heart,
   TrendingUp,
+  ImageIcon,
   Play,
   Pause,
   Loader2
 } from "lucide-react";
+import { toast } from "sonner";
 import { cookAssistantService } from "@/services/cookAssistantService";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
@@ -49,6 +52,8 @@ import {
 import { cn } from "@/lib/utils";
 import { useRecipeStore } from "../recipe-view/recipeStore";
 import { useAuthStore } from "@/features/auth/authStore";
+import { recipeRepository } from "@/repositories/recipeRepository";
+import { recipeImageService } from "@/services/recipeImageService";
 import { EmptyState } from "@/components/EmptyState";
 import { useStepTimer } from "./useStepTimer";
 import type { Recipe } from "@/models/recipe";
@@ -65,10 +70,15 @@ import { MachineInstructionWidget } from "@/components/MachineInstructionWidget"
 
 type CheckMap = Record<number, string[]>;
 type NoteMap = Record<number, string>;
+type StepImageStatusMap = Record<number, boolean>;
 
 export default function CookModePage() {
   const recipe = useRecipeStore((s) => s.current);
+  const patchRecipe = useRecipeStore((s) => s.patch);
+  const user = useAuthStore((s) => s.user);
   const profile = useAuthStore((s) => s.profile);
+  const isPremium = useAuthStore((s) => s.isPremium);
+  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [idx, setIdx] = useState(0);
   const [completed, setCompleted] = useState<number[]>([]);
@@ -80,6 +90,7 @@ export default function CookModePage() {
   const [helpOpen, setHelpOpen] = useState(false);
   const [finishConfirmOpen, setFinishConfirmOpen] = useState(false);
   const [notice, setNotice] = useState("");
+  const [generatingStepImages, setGeneratingStepImages] = useState<StepImageStatusMap>({});
   const narrator = useRobotNarrator();
 
   const steps = recipe?.steps ?? [];
@@ -195,6 +206,45 @@ export default function CookModePage() {
     setNotes((current) => ({ ...current, [stepIdx]: value }));
   };
 
+  const generateStepReferenceImage = async (targetIndex: number) => {
+    if (!recipe || !isPremium) return;
+    const targetStep = recipe.steps[targetIndex];
+    if (!targetStep || generatingStepImages[targetIndex]) return;
+    if (!user) {
+      toast.error("Inicia sesion para generar imagenes de referencia.");
+      return;
+    }
+
+    setGeneratingStepImages((current) => ({ ...current, [targetIndex]: true }));
+    try {
+      const imageUrl = await recipeImageService.forStep(recipe, targetStep, targetIndex);
+      if (!imageUrl) {
+        toast.error("No se pudo generar la imagen de referencia.");
+        return;
+      }
+
+      const updatedSteps = recipe.steps.map((candidate, index) =>
+        index === targetIndex ? { ...candidate, imageUrl } : candidate,
+      );
+      const updatedRecipe = { ...recipe, steps: updatedSteps };
+      patchRecipe({ steps: updatedSteps });
+
+      if (recipe.id) {
+        try {
+          await recipeRepository.save(user.uid, updatedRecipe);
+          queryClient.invalidateQueries({ queryKey: ["recipes", user.uid] });
+        } catch {
+          toast.warning("Imagen generada, pero no se pudo guardar en la receta.");
+          return;
+        }
+      }
+
+      toast.success("Imagen de referencia generada.");
+    } finally {
+      setGeneratingStepImages((current) => ({ ...current, [targetIndex]: false }));
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#fbf8f3] pb-10 font-sans text-[#2f2924]">
       <Seo title={`Cocinando: ${recipe.title} - NotCooked`} description="Modo cocinar gamificado con retos, checklists, bol interactivo y temporizadores." path="/cook" noIndex />
@@ -284,6 +334,8 @@ export default function CookModePage() {
                   notice={notice}
                   handsFree={handsFree}
                   professionalMode={professionalMode}
+                  premiumMode={isPremium}
+                  generatingReferenceImage={Boolean(generatingStepImages[stepIdx])}
                   onToggleBowlItem={toggleBowlItem}
                   onAddAllToBowl={addAllToBowl}
                   onToggleCheck={toggleCheck}
@@ -291,6 +343,7 @@ export default function CookModePage() {
                   onNoteChange={setCurrentNote}
                   onMarkDone={markDone}
                   onResetStep={resetStep}
+                  onGenerateReferenceImage={() => generateStepReferenceImage(stepIdx)}
                 />
               ) : null}
             </motion.div>
@@ -485,6 +538,8 @@ function StepGameSlide(props: {
   notice: string;
   handsFree: boolean;
   professionalMode: boolean;
+  premiumMode: boolean;
+  generatingReferenceImage: boolean;
   onToggleBowlItem: (item: string) => void;
   onAddAllToBowl: () => void;
   onToggleCheck: (item: string) => void;
@@ -492,6 +547,7 @@ function StepGameSlide(props: {
   onNoteChange: (value: string) => void;
   onMarkDone: () => void;
   onResetStep: () => void;
+  onGenerateReferenceImage: () => void;
 }) {
   const {
     recipe,
@@ -506,6 +562,8 @@ function StepGameSlide(props: {
     notice,
     handsFree,
     professionalMode,
+    premiumMode,
+    generatingReferenceImage,
     onToggleBowlItem,
     onAddAllToBowl,
     onToggleCheck,
@@ -513,6 +571,7 @@ function StepGameSlide(props: {
     onNoteChange,
     onMarkDone,
     onResetStep,
+    onGenerateReferenceImage,
   } = props;
   const missingCount = Math.max(0, stepIngredients.length - selectedBowlItems.length);
   const tools = getStepTools(recipe, step);
@@ -545,6 +604,15 @@ function StepGameSlide(props: {
               {usesDolceGusto ? <span className="inline-flex h-8 items-center rounded-full border border-sky-200 bg-sky-50 px-3 text-xs font-black text-sky-800">Cafetera universal</span> : null}
             </div>
             <p className={cn("max-w-[54ch] leading-7 text-[#746b63]", handsFree ? "text-xl" : "text-base")}>{step.text}</p>
+            {premiumMode ? (
+              <StepReferenceImage
+                recipeTitle={recipe.title}
+                step={step}
+                stepIndex={stepIndex}
+                generating={generatingReferenceImage}
+                onGenerate={onGenerateReferenceImage}
+              />
+            ) : null}
             {stepInstructions.length > 0 ? <MachineInstructionWidget instructions={stepInstructions} compact /> : null}
             {stepInstructions.length === 0 && usesThermomix ? <ThermomixStepPanel step={step} compact /> : null}
             {stepInstructions.length === 0 && usesDolceGusto ? (
@@ -684,6 +752,80 @@ function StepGameSlide(props: {
         </div>
       </div>
     </div>
+  );
+}
+
+function StepReferenceImage({
+  recipeTitle,
+  step,
+  stepIndex,
+  generating,
+  onGenerate,
+}: {
+  recipeTitle: string;
+  step: RecipeStep;
+  stepIndex: number;
+  generating: boolean;
+  onGenerate: () => void;
+}) {
+  const [imageFailed, setImageFailed] = useState(false);
+  const imageUrl = step.imageUrl?.trim() || "";
+  const hasImage = Boolean(imageUrl && !imageFailed);
+  const referenceText = step.visualReference?.trim()
+    || step.visualCue?.trim()
+    || "Referencia pendiente para este pase.";
+
+  useEffect(() => {
+    setImageFailed(false);
+  }, [imageUrl]);
+
+  return (
+    <section className="mt-5 overflow-hidden rounded-[20px] border border-[#eee5db] bg-[#fffdf9] shadow-[0_12px_28px_rgba(36,28,22,0.04)]">
+      <div className="flex items-center justify-between gap-3 px-4 pt-4">
+        <div className="flex min-w-0 items-center gap-2 text-sm font-black text-[#332b25]">
+          <ImageIcon className="h-4 w-4 text-[#ff642d]" />
+          <span>Referencia visual</span>
+        </div>
+        <span className="shrink-0 rounded-full border border-[#ffd6c4] bg-[#fff1e9] px-3 py-1 text-xs font-black text-[#d94a1f]">
+          Pase {stepIndex + 1}
+        </span>
+      </div>
+
+      <div className="m-4 overflow-hidden rounded-2xl border border-[#eee5db] bg-[#f7f1ea]">
+        <div className="aspect-[16/10] w-full">
+          {hasImage ? (
+            <img
+              src={imageUrl}
+              alt={`Referencia visual del paso ${stepIndex + 1} de ${recipeTitle}`}
+              loading="lazy"
+              decoding="async"
+              className="h-full w-full object-cover"
+              onError={() => setImageFailed(true)}
+            />
+          ) : (
+            <div className="flex h-full flex-col items-center justify-center gap-3 px-5 text-center">
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#ff642d] shadow-sm">
+                {generating ? <Loader2 className="h-5 w-5 animate-spin" /> : <ImageIcon className="h-5 w-5" />}
+              </span>
+              <p className="max-w-[30ch] text-sm font-semibold leading-6 text-[#6f6258]">{referenceText}</p>
+              <button
+                type="button"
+                onClick={onGenerate}
+                disabled={generating}
+                className="motion-press inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#ff642d] px-4 text-xs font-black text-white shadow-[0_10px_20px_rgba(255,100,45,0.18)] hover:bg-[#f05a19] disabled:cursor-not-allowed disabled:opacity-70"
+              >
+                {generating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ImageIcon className="h-3.5 w-3.5" />}
+                {generating ? "Generando" : "Generar imagen"}
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {hasImage && referenceText ? (
+        <p className="px-4 pb-4 text-sm font-semibold leading-6 text-[#6f6258]">{referenceText}</p>
+      ) : null}
+    </section>
   );
 }
 

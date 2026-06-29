@@ -30,6 +30,7 @@ import {
   stepUsesThermomix,
 } from "@/components/KitchenStepIndicators";
 import { MachineInstructionWidget } from "@/components/MachineInstructionWidget";
+import { useTranslation } from "@/i18n/LanguageProvider";
 
 export default function RecipeViewPage() {
   const { id } = useParams();
@@ -39,6 +40,8 @@ export default function RecipeViewPage() {
   const setRecipe = useRecipeStore((s) => s.setRecipe);
   const patch = useRecipeStore((s) => s.patch);
   const user = useAuthStore((s) => s.user);
+  const profile = useAuthStore((s) => s.profile);
+  const { text } = useTranslation();
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const usage = useUsageLimits();
@@ -98,11 +101,11 @@ export default function RecipeViewPage() {
     if (id && user && (!recipe || recipe.id !== id)) {
       setLoading(true);
       recipeRepository.get(user.uid, id)
-        .then((r) => { if (r) setRecipe(r); else toast.error("Receta no encontrada"); })
-        .catch(() => toast.error("No se pudo cargar"))
+        .then((r) => { if (r) setRecipe(r); else toast.error(text("Recipe not found", "Receta no encontrada")); })
+        .catch(() => toast.error(text("Could not load", "No se pudo cargar")))
         .finally(() => setLoading(false));
     }
-  }, [id, user, recipe, setRecipe]);
+  }, [id, user, recipe, setRecipe, text]);
 
   // If recipe was persisted without full content (e.g. saved from Batch Cooking),
   // lazily generate the full recipe (steps, key points, etc.) and persist it.
@@ -117,11 +120,15 @@ export default function RecipeViewPage() {
       .generateRecipe({
         mainIngredient,
         desiredDish: dish,
+        recipeDetails: "",
         servings: recipe.servings || 2,
         availableTools: [],
+        unavailableTools: [],
+        avoidedTools: [],
         dietaryRestrictions: [],
         availableIngredients: recipe.ingredients.map((i) => i.name),
         mode: "classic",
+        language: profile?.preferences.preferredLanguage ?? "en",
       })
       .then(async (full) => {
         const merged = { ...full, id: recipe.id, title: recipe.title, imageUrl: recipe.imageUrl ?? full.imageUrl };
@@ -134,18 +141,18 @@ export default function RecipeViewPage() {
           } catch { /* keep in-memory copy */ }
         }
       })
-      .catch(() => toast.error("No se pudo completar la receta"))
+      .catch(() => toast.error(text("Could not complete the recipe", "No se pudo completar la receta")))
       .finally(() => setGenFull(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recipe?.id, recipe?.title, user?.uid]);
 
-  if (loading) return <LoadingView label="Cargando receta..." />;
+  if (loading) return <LoadingView label={text("Loading recipe...", "Cargando receta...")} />;
   if (!recipe) {
     return (
       <EmptyState
-        title="Sin receta cargada"
-        description="Genera una nueva receta para empezar."
-        action={<PremiumButton onClick={() => navigate("/generate")}><Sparkles className="mr-2 h-4 w-4" />Generar receta</PremiumButton>}
+        title={text("No recipe loaded", "Sin receta cargada")}
+        description={text("Generate a new recipe to get started.", "Genera una nueva receta para empezar.")}
+        action={<PremiumButton onClick={() => navigate("/generate")}><Sparkles className="mr-2 h-4 w-4" />{text("Generate recipe", "Generar receta")}</PremiumButton>}
       />
     );
   }
@@ -163,9 +170,9 @@ export default function RecipeViewPage() {
       setRecipe({ ...recipe, id });
       invalidateUsage();
       invalidateSavedRecipes();
-      toast.success("Receta guardada");
+      toast.success(text("Recipe saved", "Receta guardada"));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "No se pudo guardar");
+      toast.error(e instanceof Error ? e.message : text("Could not save", "No se pudo guardar"));
     } finally {
       setSaving(false);
     }
@@ -182,17 +189,17 @@ export default function RecipeViewPage() {
         invalidateSavedRecipes();
       }
       const listId = await shoppingListService.createFromRecipe(user.uid, target);
-      toast.success("Lista de la compra generada");
+      toast.success(text("Shopping list generated", "Lista de la compra generada"));
       navigate(`/shopping-list?list=${listId}`);
     } catch {
-      toast.error("No se pudo generar la lista de compra");
+      toast.error(text("Could not generate the shopping list", "No se pudo generar la lista de compra"));
     }
   };
 
   const handleGenerateImage = async () => {
     if (!recipe || (recipe.imageUrl && !imageLoadFailed) || genImg) return;
     if (isTutorialRecipe) {
-      toast.info("En el tutorial no se pueden generar imágenes. Esta receta se carga desde cache para no consumir IA.");
+      toast.info(text("Images are unavailable in the tutorial because this recipe is loaded from cache.", "En el tutorial no se pueden generar imágenes. Esta receta se carga desde cache para no consumir IA."));
       return;
     }
     setGenImg(true);
@@ -205,9 +212,9 @@ export default function RecipeViewPage() {
           await recipeRepository.save(user.uid, updated);
           invalidateSavedRecipes();
         }
-        toast.success("Imagen generada");
+        toast.success(text("Image generated", "Imagen generada"));
       } else {
-        toast.error("No se pudo generar la imagen");
+        toast.error(text("Could not generate the image", "No se pudo generar la imagen"));
       }
     } finally {
       setGenImg(false);
@@ -219,7 +226,7 @@ export default function RecipeViewPage() {
     <div className="space-y-6">
       <Seo
         title={`${recipe.title} — NotCooked`}
-        description={(typeof recipe.summary === "string" ? recipe.summary : recipe.summary?.whatItIs) || `Receta de ${recipe.title} con ingredientes, pasos y técnicas clave.`}
+        description={(typeof recipe.summary === "string" ? recipe.summary : recipe.summary?.whatItIs) || text(`${recipe.title} recipe with ingredients, steps and key techniques.`, `Receta de ${recipe.title} con ingredientes, pasos y técnicas clave.`)}
         path={recipe.id ? `/recipe/${recipe.id}` : "/recipe"}
         image={recipe.imageUrl}
         type="article"
@@ -230,25 +237,25 @@ export default function RecipeViewPage() {
           name: recipe.title,
           description: typeof recipe.summary === "string" ? recipe.summary : recipe.summary?.whatItIs,
           image: recipe.imageUrl ? [recipe.imageUrl] : undefined,
-          recipeYield: `${recipe.servings} raciones`,
+          recipeYield: text(`${recipe.servings} servings`, `${recipe.servings} raciones`),
           recipeIngredient: recipe.ingredients.map((i) => `${i.quantity ?? ""} ${i.unit ?? ""} ${i.name}`.trim()),
           recipeInstructions: recipe.steps.map((s, i) => ({ "@type": "HowToStep", position: i + 1, name: s.title, text: s.instruction || s.text })),
         }}
       />
       <header className="flex flex-col gap-5 border-b border-border/80 pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <p className="mb-2 text-sm font-bold text-primary">Receta generada</p>
+          <p className="mb-2 text-sm font-bold text-primary">{text("Generated recipe", "Receta generada")}</p>
           <h1 className="min-w-0 break-words text-4xl leading-[1.02] sm:text-6xl">{recipe.title}</h1>
         </div>
         <div className="flex w-full flex-wrap justify-center gap-2 sm:w-auto sm:justify-end sm:shrink-0">
           <PdfExportButton recipe={recipe} advanced={usage.isPremium} />
           <Button variant="outline" onClick={handleShoppingList}>
             <ShoppingBasket className="mr-2 h-4 w-4" />
-            Generar lista de la compra
+            {text("Generate shopping list", "Generar lista de la compra")}
           </Button>
           <Button variant="outline" onClick={handleSave} disabled={saving}>
             {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-            Guardar
+            {text("Save", "Guardar")}
           </Button>
         </div>
       </header>
@@ -267,17 +274,17 @@ export default function RecipeViewPage() {
             <div className="flex flex-col items-center gap-3 text-muted-foreground">
               <div className="flex items-center gap-2">
               {genImg ? <Loader2 className="h-5 w-5 animate-spin" /> : <ImageIcon className="h-5 w-5" />}
-              <span>{genImg ? "Generando imagen del plato…" : isTutorialRecipe ? "Las imágenes no están disponibles en el tutorial" : "Imagen no disponible"}</span>
+              <span>{genImg ? text("Generating dish image...", "Generando imagen del plato…") : isTutorialRecipe ? text("Images are unavailable in the tutorial", "Las imágenes no están disponibles en el tutorial") : text("Image unavailable", "Imagen no disponible")}</span>
               </div>
               {isTutorialRecipe ? (
                 <p className="max-w-md px-6 text-center text-sm leading-6">
-                  Esta receta se recupera desde cache y no llama a la IA. Cuando generes tus propias recetas, podrás crear imágenes del plato.
+                  {text("This recipe is loaded from cache and does not call AI. Your own recipes can generate dish images.", "Esta receta se recupera desde cache y no llama a la IA. Cuando generes tus propias recetas, podrás crear imágenes del plato.")}
                 </p>
               ) : null}
               {!genImg && !isTutorialRecipe && (
                 <Button type="button" variant="outline" size="sm" onClick={handleGenerateImage}>
                   <ImageIcon className="mr-2 h-4 w-4" />
-                  Generar imagen
+                  {text("Generate image", "Generar imagen")}
                 </Button>
               )}
             </div>
@@ -290,12 +297,12 @@ export default function RecipeViewPage() {
       {(hasBeginnerGuide || hasBudget || hasStudentShopping) ? (
         <div className="grid gap-6 lg:grid-cols-3">
           {hasBeginnerGuide && recipe.beginnerGuide ? (
-            <SectionCard title="Modo nivel cero" icon={<BookOpen className="h-5 w-5" />}>
+            <SectionCard title={text("Beginner mode", "Modo nivel cero")} icon={<BookOpen className="h-5 w-5" />}>
               <div className="space-y-4 text-sm">
-                <p className="font-semibold text-primary">{recipe.beginnerGuide.level || "Nivel cero"}</p>
+                <p className="font-semibold text-primary">{recipe.beginnerGuide.level || text("Beginner", "Nivel cero")}</p>
                 {recipe.beginnerGuide.techniques.length > 0 ? (
                   <div>
-                    <p className="mb-1 font-semibold">Técnicas básicas</p>
+                    <p className="mb-1 font-semibold">{text("Basic techniques", "Técnicas básicas")}</p>
                     <ul className="space-y-1 text-muted-foreground">
                       {recipe.beginnerGuide.techniques.map((item, index) => <li key={index}>- {item}</li>)}
                     </ul>
@@ -303,7 +310,7 @@ export default function RecipeViewPage() {
                 ) : null}
                 {recipe.beginnerGuide.safetyWarnings.length > 0 ? (
                   <div>
-                    <p className="mb-1 font-semibold">Ojo con esto</p>
+                    <p className="mb-1 font-semibold">{text("Watch out for this", "Ojo con esto")}</p>
                     <ul className="space-y-1 text-muted-foreground">
                       {recipe.beginnerGuide.safetyWarnings.map((item, index) => <li key={index}>- {item}</li>)}
                     </ul>
@@ -314,15 +321,15 @@ export default function RecipeViewPage() {
           ) : null}
 
           {hasBudget && recipe.budget ? (
-            <SectionCard title="Presupuesto" icon={<Euro className="h-5 w-5" />}>
+            <SectionCard title={text("Budget", "Presupuesto")} icon={<Euro className="h-5 w-5" />}>
               <div className="space-y-4 text-sm">
                 <div className="grid grid-cols-2 gap-3">
                   <div className="border-y border-border py-3">
-                    <p className="text-muted-foreground">Total aprox.</p>
+                    <p className="text-muted-foreground">{text("Approx. total", "Total aprox.")}</p>
                     <p className="text-2xl font-semibold">{recipe.budget.estimatedTotalEuros.toFixed(2)} EUR</p>
                   </div>
                   <div className="border-y border-border py-3">
-                    <p className="text-muted-foreground">Por ración</p>
+                    <p className="text-muted-foreground">{text("Per serving", "Por ración")}</p>
                     <p className="text-2xl font-semibold">{recipe.budget.estimatedPerServingEuros.toFixed(2)} EUR</p>
                   </div>
                 </div>
@@ -336,23 +343,23 @@ export default function RecipeViewPage() {
           ) : null}
 
           {hasStudentShopping && recipe.studentShopping ? (
-            <SectionCard title="Compra estudiante" icon={<ShoppingBasket className="h-5 w-5" />}>
+            <SectionCard title={text("Student shopping", "Compra estudiante")} icon={<ShoppingBasket className="h-5 w-5" />}>
               <div className="space-y-3 text-sm">
                 {recipe.studentShopping.buyOnlyIfMissing.length > 0 ? (
                   <div>
-                    <p className="mb-1 font-semibold">Compra solo si falta</p>
+                    <p className="mb-1 font-semibold">{text("Buy only if missing", "Compra solo si falta")}</p>
                     <p className="text-muted-foreground">{recipe.studentShopping.buyOnlyIfMissing.join(", ")}</p>
                   </div>
                 ) : null}
                 {recipe.studentShopping.pantryBasics.length > 0 ? (
                   <div>
-                    <p className="mb-1 font-semibold">Basicos que conviene tener</p>
+                    <p className="mb-1 font-semibold">{text("Useful pantry basics", "Básicos que conviene tener")}</p>
                     <p className="text-muted-foreground">{recipe.studentShopping.pantryBasics.join(", ")}</p>
                   </div>
                 ) : null}
                 {recipe.studentShopping.cheapSwaps.length > 0 ? (
                   <div>
-                    <p className="mb-1 font-semibold">Cambios baratos</p>
+                    <p className="mb-1 font-semibold">{text("Affordable swaps", "Cambios baratos")}</p>
                     <ul className="space-y-1 text-muted-foreground">
                       {recipe.studentShopping.cheapSwaps.map((item, index) => <li key={index}>- {item}</li>)}
                     </ul>
@@ -365,7 +372,7 @@ export default function RecipeViewPage() {
       ) : null}
 
       {recipe.nutritionAnalysis ? (
-        <SectionCard title="Analisis nutricional" icon={<Sparkles className="h-5 w-5" />}>
+        <SectionCard title={text("Nutrition analysis", "Análisis nutricional")} icon={<Sparkles className="h-5 w-5" />}>
           <NutritionAnalysis />
         </SectionCard>
       ) : null}
@@ -375,7 +382,7 @@ export default function RecipeViewPage() {
         <PremiumButton
           onClick={() => {
             if (recipe.steps.length === 0) {
-              toast.info(genFull ? "Completando la receta…" : "La receta aún no tiene pasos.");
+              toast.info(genFull ? text("Completing the recipe...", "Completando la receta…") : text("This recipe has no steps yet.", "La receta aún no tiene pasos."));
               return;
             }
             navigate("/cook");
@@ -384,24 +391,24 @@ export default function RecipeViewPage() {
           className="h-14 w-full max-w-[360px] rounded-2xl text-base font-extrabold shadow-elegant transition-transform hover:scale-[1.01] sm:h-16 sm:text-lg"
         >
           {genFull ? (
-            <><Loader2 className="mr-3 h-5 w-5 animate-spin" /> Preparando pasos…</>
+            <><Loader2 className="mr-3 h-5 w-5 animate-spin" /> {text("Preparing steps...", "Preparando pasos…")}</>
           ) : (
-            <><ChefHat className="mr-3 h-5 w-5 sm:h-6 sm:w-6" /> Empezar a cocinar</>
+            <><ChefHat className="mr-3 h-5 w-5 sm:h-6 sm:w-6" /> {text("Start cooking", "Empezar a cocinar")}</>
           )}
         </PremiumButton>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <SectionCard title="Ingredientes" icon={<Utensils className="h-5 w-5" />}>
+        <SectionCard title={text("Ingredients", "Ingredientes")} icon={<Utensils className="h-5 w-5" />}>
           <div className="mb-4"><ServingAdjuster /></div>
           <IngredientEditor />
         </SectionCard>
-        <SectionCard title="Utensilios">
+        <SectionCard title={text("Tools", "Utensilios")}>
           <ToolEditor />
         </SectionCard>
       </div>
 
-      <SectionCard title="Preparación">
+      <SectionCard title={text("Preparation", "Preparación")}>
         {machineInstructions.length > 0 ? (
           <div className="mb-5">
             <MachineInstructionWidget instructions={machineInstructions} />
@@ -421,13 +428,13 @@ export default function RecipeViewPage() {
                 <div className="mb-1 flex flex-wrap items-center gap-2">
                   {s.title ? <h4 className="font-semibold">{s.title}</h4> : null}
                   {usesThermomix ? <ThermomixStepBadge compact /> : null}
-                  {usesDolceGusto ? <span className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-bold text-sky-800">Cafetera universal</span> : null}
+                  {usesDolceGusto ? <span className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-bold text-sky-800">{text("Universal coffee maker", "Cafetera universal")}</span> : null}
                 </div>
                 <p className="leading-7">{s.instruction || s.text}</p>
-                {s.visualCue && <p className="mt-1 text-sm text-muted-foreground">Señal visual: {s.visualCue}</p>}
-                {s.visualReference && <p className="mt-1 text-sm text-muted-foreground">Referencia visual: {s.visualReference}</p>}
-                {s.beginnerTip && <p className="mt-2 text-sm text-primary">Tip nivel cero: {s.beginnerTip}</p>}
-                {s.commonMistake && <p className="mt-1 text-sm text-destructive">Error común: {s.commonMistake}</p>}
+                {s.visualCue && <p className="mt-1 text-sm text-muted-foreground">{text("Visual cue", "Señal visual")}: {s.visualCue}</p>}
+                {s.visualReference && <p className="mt-1 text-sm text-muted-foreground">{text("Visual reference", "Referencia visual")}: {s.visualReference}</p>}
+                {s.beginnerTip && <p className="mt-2 text-sm text-primary">{text("Beginner tip", "Tip nivel cero")}: {s.beginnerTip}</p>}
+                {s.commonMistake && <p className="mt-1 text-sm text-destructive">{text("Common mistake", "Error común")}: {s.commonMistake}</p>}
                 {s.timerSeconds > 0 && <p className="mt-1 text-sm text-primary">{Math.round(s.timerSeconds / 60)} min</p>}
               </div>
             </li>
@@ -437,23 +444,23 @@ export default function RecipeViewPage() {
       </SectionCard>
 
       {(recipe.keyPoints.criticalTechniques.length || recipe.keyPoints.commonMistakes.length || recipe.keyPoints.howToKnowItIsDone.length) ? (
-        <SectionCard title="Puntos clave" icon={<Lightbulb className="h-5 w-5" />}>
+        <SectionCard title={text("Key points", "Puntos clave")} icon={<Lightbulb className="h-5 w-5" />}>
           <div className="grid gap-4 sm:grid-cols-3">
             {recipe.keyPoints.criticalTechniques.length > 0 && (
               <div>
-                <h4 className="mb-2 flex items-center gap-1.5 text-sm font-semibold"><Sparkles className="h-4 w-4 text-primary" />Técnicas</h4>
+                <h4 className="mb-2 flex items-center gap-1.5 text-sm font-semibold"><Sparkles className="h-4 w-4 text-primary" />{text("Techniques", "Técnicas")}</h4>
                 <ul className="space-y-1 text-sm text-muted-foreground">{recipe.keyPoints.criticalTechniques.map((t, i) => <li key={i}>• {t}</li>)}</ul>
               </div>
             )}
             {recipe.keyPoints.commonMistakes.length > 0 && (
               <div>
-                <h4 className="mb-2 flex items-center gap-1.5 text-sm font-semibold"><AlertTriangle className="h-4 w-4 text-destructive" />Errores comunes</h4>
+                <h4 className="mb-2 flex items-center gap-1.5 text-sm font-semibold"><AlertTriangle className="h-4 w-4 text-destructive" />{text("Common mistakes", "Errores comunes")}</h4>
                 <ul className="space-y-1 text-sm text-muted-foreground">{recipe.keyPoints.commonMistakes.map((t, i) => <li key={i}>• {t}</li>)}</ul>
               </div>
             )}
             {recipe.keyPoints.howToKnowItIsDone.length > 0 && (
               <div>
-                <h4 className="mb-2 flex items-center gap-1.5 text-sm font-semibold"><CheckCircle2 className="h-4 w-4 text-accent" />Está listo cuando</h4>
+                <h4 className="mb-2 flex items-center gap-1.5 text-sm font-semibold"><CheckCircle2 className="h-4 w-4 text-accent" />{text("It is ready when", "Está listo cuando")}</h4>
                 <ul className="space-y-1 text-sm text-muted-foreground">{recipe.keyPoints.howToKnowItIsDone.map((t, i) => <li key={i}>• {t}</li>)}</ul>
               </div>
             )}
@@ -462,7 +469,7 @@ export default function RecipeViewPage() {
       ) : null}
 
       {recipe.variations.length > 0 && (
-        <SectionCard title="Variaciones">
+        <SectionCard title={text("Variations", "Variaciones")}>
           <ul className="space-y-2 text-muted-foreground">
             {recipe.variations.map((v, i) => <li key={i}>• {v}</li>)}
           </ul>
@@ -472,8 +479,8 @@ export default function RecipeViewPage() {
       <PremiumModal
         open={premiumOpen}
         onOpenChange={setPremiumOpen}
-        title="Has alcanzado el límite de recetas guardadas"
-        description={`Los usuarios gratuitos pueden guardar hasta ${usage.savedLimit} recetas. Hazte Premium para guardar sin límites.`}
+        title={text("You reached the saved recipe limit", "Has alcanzado el límite de recetas guardadas")}
+        description={text(`Free users can save up to ${usage.savedLimit} recipes. Go Premium for unlimited saving.`, `Los usuarios gratuitos pueden guardar hasta ${usage.savedLimit} recetas. Hazte Premium para guardar sin límites.`)}
       />
     </div>
   );

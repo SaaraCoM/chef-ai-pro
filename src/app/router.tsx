@@ -55,7 +55,7 @@ export function AppRouter() {
             element={
               <PremiumGate
                 title="Meal planner Premium"
-                description="Planifica tu semana con tus recetas guardadas. Disponible para usuarios Premium."
+                description="Plan your week with your saved recipes. Available to Premium users."
               >
                 <MealPlannerPage />
               </PremiumGate>
@@ -66,7 +66,7 @@ export function AppRouter() {
             element={
               <PremiumGate
                 title="Batch cooking Premium"
-                description="Cocina toda la semana en una jornada con un plan optimizado por IA."
+                description="Cook for the whole week in one session with an AI-optimized plan."
               >
                 <BatchCookingPage />
               </PremiumGate>

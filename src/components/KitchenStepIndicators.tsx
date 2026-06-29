@@ -16,6 +16,7 @@ import {
 import { cn } from "@/lib/utils";
 import type { Recipe } from "@/models/recipe";
 import type { RecipeStep } from "@/models/recipeStep";
+import { useTranslation } from "@/i18n/LanguageProvider";
 
 export interface DolceGustoWaterLevel {
   bars: number;
@@ -275,7 +276,7 @@ function barsFromMilliliters(ml: number): number {
   if (!Number.isFinite(ml) || ml <= 0) return 3;
   if (ml >= 200) return 7;
 
-  let closest = DOLCE_GUSTO_LEVELS[0];
+  let closest: (typeof DOLCE_GUSTO_LEVELS)[number] = DOLCE_GUSTO_LEVELS[0];
   for (const level of DOLCE_GUSTO_LEVELS) {
     const currentDiff = Math.abs(level.milliliters - ml);
     const closestDiff = Math.abs(closest.milliliters - ml);
@@ -361,6 +362,7 @@ export function ThermomixStepBadge({ compact = false }: { compact?: boolean }) {
 
 export function ThermomixStepPanel({ step, compact = false }: { step: RecipeStep; compact?: boolean }) {
   const settings = getThermomixSettings(step);
+  const { text } = useTranslation();
 
   return (
     <div className={cn(
@@ -372,16 +374,16 @@ export function ThermomixStepPanel({ step, compact = false }: { step: RecipeStep
           <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#0f4b3a] text-white shadow-sm">
             <ThermomixModeIcon icon={settings.icon} />
           </span>
-          <span>Control Thermomix</span>
+          <span>{text("Thermomix controls", "Control Thermomix")}</span>
         </div>
         <div className="rounded-full border border-[#d9e8de] bg-white px-3 py-1 text-xs font-black text-[#0f4b3a]">
           {settings.mode}
         </div>
       </div>
       <div className={cn("grid gap-2", compact ? "grid-cols-1 sm:grid-cols-3" : "sm:grid-cols-3")}>
-        <MachineMetric icon={<Thermometer className="h-3.5 w-3.5" />} label="Temperatura" value={settings.temperature} />
-        <MachineMetric icon={<Cog className="h-3.5 w-3.5" />} label="Modo" value={settings.mode} />
-        <MachineMetric icon={<Gauge className="h-3.5 w-3.5" />} label="Velocidad" value={settings.speed} />
+        <MachineMetric icon={<Thermometer className="h-3.5 w-3.5" />} label={text("Temperature", "Temperatura")} value={settings.temperature} />
+        <MachineMetric icon={<Cog className="h-3.5 w-3.5" />} label={text("Mode", "Modo")} value={settings.mode} />
+        <MachineMetric icon={<Gauge className="h-3.5 w-3.5" />} label={text("Speed", "Velocidad")} value={settings.speed} />
       </div>
     </div>
   );
@@ -397,6 +399,8 @@ export function DolceGustoWaterGraph({
   compact?: boolean;
 }) {
   const coffee = step ? getCoffeeMachineSettings(step) : null;
+  const { text } = useTranslation();
+  const waterLabel = `${level.bars} ${level.bars === 1 ? text("bar", "rayita") : text("bars", "rayitas")}`;
 
   return (
     <div className={cn(
@@ -406,19 +410,19 @@ export function DolceGustoWaterGraph({
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 font-bold">
           <Coffee className="h-4 w-4" />
-          Cafetera universal: cafe y agua
+          {text("Universal coffee maker: coffee and water", "Cafetera universal: café y agua")}
         </div>
         <div className="flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-xs font-bold text-sky-800">
           <Droplets className="h-3.5 w-3.5" />
-          {level.label}
+          {waterLabel}
         </div>
       </div>
       {coffee ? (
         <div className={cn("mb-3 grid gap-2", compact ? "grid-cols-2" : "sm:grid-cols-4")}>
-          <MachineMetric tone="sky" icon={<Coffee className="h-3.5 w-3.5" />} label="Cafe" value={coffee.grams} />
-          <MachineMetric tone="sky" icon={<Gauge className="h-3.5 w-3.5" />} label="Molienda" value={coffee.grind} />
-          <MachineMetric tone="sky" icon={<Timer className="h-3.5 w-3.5" />} label="Extraccion" value={coffee.brewTime} />
-          <MachineMetric tone="sky" icon={<Sparkles className="h-3.5 w-3.5" />} label="Formato" value={coffee.format} />
+          <MachineMetric tone="sky" icon={<Coffee className="h-3.5 w-3.5" />} label={text("Coffee", "Café")} value={coffee.grams} />
+          <MachineMetric tone="sky" icon={<Gauge className="h-3.5 w-3.5" />} label={text("Grind", "Molienda")} value={coffee.grind} />
+          <MachineMetric tone="sky" icon={<Timer className="h-3.5 w-3.5" />} label={text("Extraction", "Extracción")} value={coffee.brewTime} />
+          <MachineMetric tone="sky" icon={<Sparkles className="h-3.5 w-3.5" />} label={text("Format", "Formato")} value={coffee.format} />
         </div>
       ) : null}
       <DolceGustoWaterBars level={level} compact={compact} />
@@ -427,6 +431,8 @@ export function DolceGustoWaterGraph({
 }
 
 export function DolceGustoWaterBars({ level, compact = false }: { level: DolceGustoWaterLevel; compact?: boolean }) {
+  const { text } = useTranslation();
+  const waterLabel = `${level.bars} ${level.bars === 1 ? text("bar", "rayita") : text("bars", "rayitas")}`;
   const bars = Array.from({ length: 7 }, (_, index) => index + 1);
   const activeColor = "#0284c7";
   const inactiveColor = "#e0f2fe";
@@ -436,22 +442,22 @@ export function DolceGustoWaterBars({ level, compact = false }: { level: DolceGu
     <div className={cn("rounded-xl border border-sky-200 bg-white/80", compact ? "p-3" : "p-4")}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <div className="text-sm font-black text-sky-950">Nivel Dolce Gusto</div>
+          <div className="text-sm font-black text-sky-950">{text("Dolce Gusto level", "Nivel Dolce Gusto")}</div>
           <div className="text-xs font-semibold text-sky-800">
-            {level.confidence === "explicit" ? "Indicado por receta" : "Equivalencia aproximada"}
+            {level.confidence === "explicit" ? text("Specified by recipe", "Indicado por receta") : text("Approximate equivalent", "Equivalencia aproximada")}
           </div>
         </div>
         <div className="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-sm font-black text-sky-900">
-          {level.label} · {level.volumeLabel}
+          {waterLabel} · {level.volumeLabel}
         </div>
       </div>
       <svg
         viewBox="0 0 188 86"
         className="h-20 w-full"
         role="img"
-        aria-label={`Nivel de agua Dolce Gusto: ${level.label}, ${level.volumeLabel}`}
+        aria-label={`${text("Dolce Gusto water level", "Nivel de agua Dolce Gusto")}: ${waterLabel}, ${level.volumeLabel}`}
       >
-        <title>{`Nivel de agua Dolce Gusto: ${level.label}, ${level.volumeLabel}`}</title>
+        <title>{`${text("Dolce Gusto water level", "Nivel de agua Dolce Gusto")}: ${waterLabel}, ${level.volumeLabel}`}</title>
         <line x1="8" y1="76" x2="180" y2="76" stroke="#bae6fd" strokeWidth="2" strokeLinecap="round" />
         {bars.map((bar) => {
           const height = 18 + bar * 7;
@@ -485,8 +491,8 @@ export function DolceGustoWaterBars({ level, compact = false }: { level: DolceGu
         })}
       </svg>
       <div className="mt-2 grid grid-cols-2 gap-2 text-[11px] font-semibold text-sky-800">
-        <span>1 rayita = 35 ml</span>
-        <span className="text-right">7 rayitas = 200 ml o mas</span>
+        <span>{text("1 bar = 35 ml", "1 rayita = 35 ml")}</span>
+        <span className="text-right">{text("7 bars = 200 ml or more", "7 rayitas = 200 ml o más")}</span>
       </div>
     </div>
   );

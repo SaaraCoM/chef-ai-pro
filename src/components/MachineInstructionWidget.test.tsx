@@ -1,9 +1,16 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { MachineInstructionWidget } from "./MachineInstructionWidget";
 import { normalizeMachineInstructions } from "@/models/machineInstruction";
+import { LanguageProvider } from "@/i18n/LanguageProvider";
+import { languageService } from "@/services/languageService";
+
+function renderWidget(instructions: ReturnType<typeof normalizeMachineInstructions>) {
+  return render(<LanguageProvider><MachineInstructionWidget instructions={instructions} /></LanguageProvider>);
+}
 
 describe("MachineInstructionWidget", () => {
+  beforeEach(() => languageService.setLanguage("es"));
   it("renders coffee and Thermomix machine instructions separately", () => {
     const instructions = normalizeMachineInstructions([
       {
@@ -31,7 +38,7 @@ describe("MachineInstructionWidget", () => {
       },
     ]);
 
-    render(<MachineInstructionWidget instructions={instructions} />);
+    renderWidget(instructions);
 
     expect(screen.getByText("Extraccion de cafe")).toBeInTheDocument();
     expect(screen.getByText("espresso")).toBeInTheDocument();
@@ -53,11 +60,11 @@ describe("MachineInstructionWidget", () => {
       },
     ]);
 
-    render(<MachineInstructionWidget instructions={instructions} />);
+    renderWidget(instructions);
 
     expect(screen.getByLabelText(/Nivel de agua Dolce Gusto: 4 rayitas, 120 ml/i)).toBeInTheDocument();
     expect(screen.getByText("1 rayita = 35 ml")).toBeInTheDocument();
-    expect(screen.getByText("7 rayitas = 200 ml o mas")).toBeInTheDocument();
+    expect(screen.getByText("7 rayitas = 200 ml o más")).toBeInTheDocument();
   });
 
   it("shows warnings when critical machine data is missing", () => {
@@ -65,7 +72,7 @@ describe("MachineInstructionWidget", () => {
       { type: "thermomix", appliesToStep: 1, data: { accion: "amasado" } },
     ]);
 
-    render(<MachineInstructionWidget instructions={instructions} />);
+    renderWidget(instructions);
 
     expect(screen.getByText("Datos pendientes")).toBeInTheDocument();
     expect(screen.getByText("Falta la temperatura del paso Thermomix.")).toBeInTheDocument();

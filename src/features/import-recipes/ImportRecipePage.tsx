@@ -29,6 +29,7 @@ import { profileService } from "@/services/profileService";
 import type { Recipe } from "@/models/recipe";
 import { Seo } from "@/components/Seo";
 import { analyticsService } from "@/services/analyticsService";
+import { useTranslation } from "@/i18n/LanguageProvider";
 
 const MAX_IMAGE_SIZE_MB = 8;
 
@@ -36,7 +37,7 @@ function fileToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ""));
-    reader.onerror = () => reject(new Error("No se pudo leer la imagen"));
+    reader.onerror = () => reject(new Error("Could not read the image"));
     reader.readAsDataURL(file);
   });
 }
@@ -66,6 +67,7 @@ export default function ImportRecipePage() {
   const invalidateUsage = useInvalidateUsage();
   const isImportTutorial = searchParams.get("tutorial") === "import" || tutorialOpen;
   const tutorialUrlReady = url.trim().replace(/\/$/, "") === TUTORIAL_TIKTOK_URL.replace(/\/$/, "");
+  const { text: localText } = useTranslation();
   const isSharedImport = searchParams.has("url") || searchParams.has("text") || searchParams.has("title");
 
   useEffect(() => {
@@ -97,7 +99,7 @@ export default function ImportRecipePage() {
       const recipes = await recipeRepository.list(user.uid);
       setImported(recipes.filter((recipe) => recipe.source === "imported"));
     } catch {
-      toast.error("No se pudieron cargar las recetas importadas");
+      toast.error(localText("Could not load imported recipes", "No se pudieron cargar las recetas importadas"));
     }
   };
 
@@ -121,24 +123,24 @@ export default function ImportRecipePage() {
   const handleImage = async (file: File | undefined) => {
     if (!file) return;
     if (!file.type.startsWith("image/")) {
-      toast.error("El archivo debe ser una imagen.");
+      toast.error(localText("The file must be an image.", "El archivo debe ser una imagen."));
       return;
     }
     if (file.size > MAX_IMAGE_SIZE_MB * 1024 * 1024) {
-      toast.error(`La imagen debe pesar menos de ${MAX_IMAGE_SIZE_MB} MB.`);
+      toast.error(localText(`The image must be under ${MAX_IMAGE_SIZE_MB} MB.`, `La imagen debe pesar menos de ${MAX_IMAGE_SIZE_MB} MB.`));
       return;
     }
     try {
       setImageDataUrl(await fileToDataUrl(file));
       setImageName(file.name);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se pudo leer la imagen");
+      toast.error(error instanceof Error ? error.message : localText("Could not read the image", "No se pudo leer la imagen"));
     }
   };
 
   const parse = async () => {
     if (!url.trim() && !text.trim() && !imageDataUrl) {
-      toast.error("Añade una URL, texto o una foto de la receta");
+      toast.error(localText("Add a recipe URL, text or photo", "Añade una URL, texto o una foto de la receta"));
       return;
     }
     if (isImportTutorial) {
@@ -162,9 +164,9 @@ export default function ImportRecipePage() {
         }
         setTutorialOpen(false);
         setSearchParams({}, { replace: true });
-        toast.success("Receta importada desde cache. Revísala antes de guardar.");
+        toast.success(localText("Recipe loaded from cache. Review it before saving.", "Receta importada desde cache. Revísala antes de guardar."));
       } catch {
-        toast.error("No se pudo cargar la importación del tutorial.");
+        toast.error(localText("Could not load the tutorial import.", "No se pudo cargar la importación del tutorial."));
       } finally {
         setLoading(false);
       }
@@ -194,12 +196,12 @@ export default function ImportRecipePage() {
         import_source: isSharedImport ? "web_share_target" : "manual_import",
       });
       invalidateUsage();
-      toast.success("Receta interpretada. Revísala antes de guardar.");
+      toast.success(localText("Recipe interpreted. Review it before saving.", "Receta interpretada. Revísala antes de guardar."));
     } catch (error) {
       if (error instanceof Error && error.message.toLowerCase().includes("limite diario")) {
         setPremiumOpen(true);
       }
-      toast.error(error instanceof Error ? error.message : "No se ha podido leer automáticamente la receta.");
+      toast.error(error instanceof Error ? error.message : localText("The recipe could not be read automatically.", "No se ha podido leer automáticamente la receta."));
       if (isSharedImport) {
         analyticsService.capture("share_import_failed", {
           import_source: url ? "url" : "shared_text",
@@ -226,9 +228,9 @@ export default function ImportRecipePage() {
           import_source: "web_share_target",
         });
       }
-      toast.success("Receta importada correctamente");
+      toast.success(localText("Recipe imported successfully", "Receta importada correctamente"));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se pudo guardar la receta");
+      toast.error(error instanceof Error ? error.message : localText("Could not save the recipe", "No se pudo guardar la receta"));
     } finally {
       setSaving(false);
     }
@@ -243,26 +245,25 @@ export default function ImportRecipePage() {
     if (!user) return;
     try {
       const id = await shoppingListService.createFromRecipe(user.uid, recipe);
-      toast.success("Lista de la compra generada");
+      toast.success(localText("Shopping list generated", "Lista de la compra generada"));
       navigate(`/shopping-list?list=${id}`);
     } catch {
-      toast.error("No se pudo generar la lista de compra");
+      toast.error(localText("Could not generate the shopping list", "No se pudo generar la lista de compra"));
     }
   };
 
   return (
     <div className="space-y-10 pb-10">
-      <Seo title="Importar receta - NotCooked" description="Importa recetas externas desde URL, texto o foto." path="/import" noIndex />
+      <Seo title={localText("Import recipe - NotCooked", "Importar receta - NotCooked")} description={localText("Import external recipes from a URL, text or photo.", "Importa recetas externas desde URL, texto o foto.")} path="/import" noIndex />
 
       <section className="grid gap-8 lg:grid-cols-[0.85fr_1.15fr] lg:items-start">
         <div>
-          <p className="mb-3 text-sm font-semibold text-primary">Importar receta</p>
+          <p className="mb-3 text-sm font-semibold text-primary">{localText("Import recipe", "Importar receta")}</p>
           <h1 className="max-w-[11ch] text-4xl font-semibold leading-none text-foreground sm:text-5xl">
-            Trae cualquier receta a tu cocina
+            {localText("Bring any recipe into your kitchen", "Trae cualquier receta a tu cocina")}
           </h1>
           <p className="mt-5 max-w-xl text-base leading-7 text-muted-foreground">
-            Pega un enlace, copia el texto o sube una foto. NotCooked la convierte en ingredientes,
-            pasos editables y acciones para cocinar, comprar o planificar.
+            {localText("Paste a link, copy the text or upload a photo. NotCooked turns it into ingredients, editable steps and cooking actions.", "Pega un enlace, copia el texto o sube una foto. NotCooked la convierte en ingredientes, pasos editables y acciones para cocinar, comprar o planificar.")}
           </p>
         </div>
 
@@ -271,9 +272,9 @@ export default function ImportRecipePage() {
             <UsageStatusCard />
             {isImportTutorial ? (
               <div className="tutorial-guide-panel rounded-2xl border border-primary/30 bg-card p-4 shadow-soft">
-                <p className="font-extrabold text-primary">Tutorial: importar una receta</p>
+                <p className="font-extrabold text-primary">{localText("Tutorial: import a recipe", "Tutorial: importar una receta")}</p>
                 <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                  Pega este enlace de TikTok para simular la importación. La receta ya está preparada en cache y no llamará a la IA.
+                  {localText("Paste this TikTok link to simulate importing. The recipe is cached and will not call AI.", "Pega este enlace de TikTok para simular la importación. La receta ya está preparada en cache y no llamará a la IA.")}
                 </p>
                 <button
                   type="button"
@@ -288,7 +289,7 @@ export default function ImportRecipePage() {
             <Textarea
               value={text}
               onChange={(event) => setText(event.target.value)}
-              placeholder="Pega aquí el texto completo, caption de vídeo o JSON antiguo"
+              placeholder={localText("Paste the full text, video caption or legacy JSON here", "Pega aquí el texto completo, caption de vídeo o JSON antiguo")}
               className="min-h-36"
             />
 
@@ -312,8 +313,8 @@ export default function ImportRecipePage() {
                 {imageDataUrl ? <FileImage className="h-5 w-5" /> : <Camera className="h-5 w-5" />}
               </div>
               <div className="min-w-0 flex-1">
-                <p className="font-semibold">{imageName || "Foto de receta, libreta o pantalla"}</p>
-                <p className="text-sm text-muted-foreground">JPG, PNG o foto móvil. Máximo {MAX_IMAGE_SIZE_MB} MB.</p>
+                <p className="font-semibold">{imageName || localText("Recipe, notebook or screen photo", "Foto de receta, libreta o pantalla")}</p>
+                <p className="text-sm text-muted-foreground">{localText(`JPG, PNG or mobile photo. Maximum ${MAX_IMAGE_SIZE_MB} MB.`, `JPG, PNG o foto móvil. Máximo ${MAX_IMAGE_SIZE_MB} MB.`)}</p>
               </div>
               <div className="flex gap-2">
                 {imageDataUrl ? (
@@ -328,28 +329,28 @@ export default function ImportRecipePage() {
                       if (fileInputRef.current) fileInputRef.current.value = "";
                       if (cameraInputRef.current) cameraInputRef.current.value = "";
                     }}
-                    aria-label="Quitar imagen"
+                    aria-label={localText("Remove image", "Quitar imagen")}
                   >
                     <X className="h-4 w-4" />
                   </Button>
                 ) : null}
                 <Button type="button" variant="outline" className="rounded-xl" onClick={() => cameraInputRef.current?.click()}>
                   <Camera className="mr-2 h-4 w-4" />
-                  Hacer foto
+                  {localText("Take photo", "Hacer foto")}
                 </Button>
                 <Button type="button" variant="outline" className="rounded-xl" onClick={() => fileInputRef.current?.click()}>
                   <Upload className="mr-2 h-4 w-4" />
-                  Subir foto
+                  {localText("Upload photo", "Subir foto")}
                 </Button>
               </div>
             </div>
             {imageDataUrl ? (
-              <img src={imageDataUrl} alt="Previsualización de receta importada" className="max-h-64 w-full object-cover" />
+              <img src={imageDataUrl} alt={localText("Imported recipe preview", "Previsualización de receta importada")} className="max-h-64 w-full object-cover" />
             ) : null}
 
             <Button onClick={parse} disabled={loading || usage.loading} className="h-12 rounded-2xl bg-primary text-primary-foreground">
               {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
-              {isImportTutorial ? "Importar TikTok del tutorial" : "Interpretar receta"}
+              {isImportTutorial ? localText("Import tutorial TikTok", "Importar TikTok del tutorial") : localText("Interpret recipe", "Interpretar receta")}
             </Button>
           </div>
         </div>
@@ -360,10 +361,10 @@ export default function ImportRecipePage() {
           <div>
             <p className="mb-2 flex items-center gap-2 font-semibold">
               <ChefHat className="h-5 w-5 text-primary" />
-              Revisión antes de guardar
+              {localText("Review before saving", "Revisión antes de guardar")}
             </p>
             <p className="text-sm leading-6 text-muted-foreground">
-              Ajusta título, resumen, raciones y tiempo antes de guardarla en tus recetas.
+              {localText("Adjust the title, summary, servings and time before saving it.", "Ajusta título, resumen, raciones y tiempo antes de guardarla en tus recetas.")}
             </p>
           </div>
           <div className="space-y-4">
@@ -379,15 +380,15 @@ export default function ImportRecipePage() {
             </div>
             <div className="grid gap-6 md:grid-cols-2">
               <div>
-                <p className="mb-2 text-sm font-semibold">Ingredientes detectados</p>
+                <p className="mb-2 text-sm font-semibold">{localText("Detected ingredients", "Ingredientes detectados")}</p>
                 <ul className="space-y-2 text-sm text-muted-foreground">
                   {draft.ingredients.map((ingredient, index) => (
-                    <li key={index} className="border-b border-border pb-2">{ingredient.quantity || "al gusto"} {ingredient.unit} {ingredient.name}</li>
+                    <li key={index} className="border-b border-border pb-2">{ingredient.quantity || localText("to taste", "al gusto")} {ingredient.unit} {ingredient.name}</li>
                   ))}
                 </ul>
               </div>
               <div>
-                <p className="mb-2 text-sm font-semibold">Pasos detectados</p>
+                <p className="mb-2 text-sm font-semibold">{localText("Detected steps", "Pasos detectados")}</p>
                 <ol className="space-y-2 text-sm text-muted-foreground">
                   {draft.steps.map((step, index) => (
                     <li key={index} className="border-b border-border pb-2">{index + 1}. {step.text}</li>
@@ -397,7 +398,7 @@ export default function ImportRecipePage() {
             </div>
             <Button onClick={save} disabled={saving} className="h-11 rounded-2xl bg-primary text-primary-foreground">
               {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-              Guardar receta importada
+              {localText("Save imported recipe", "Guardar receta importada")}
             </Button>
           </div>
         </section>
@@ -406,12 +407,12 @@ export default function ImportRecipePage() {
       <section>
         <div className="mb-4 flex items-end justify-between gap-4">
           <div>
-            <h2 className="text-2xl font-semibold">Mis recetas importadas</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Recetas externas ya convertidas a NotCooked.</p>
+            <h2 className="text-2xl font-semibold">{localText("My imported recipes", "Mis recetas importadas")}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{localText("External recipes already converted to NotCooked.", "Recetas externas ya convertidas a NotCooked.")}</p>
           </div>
         </div>
         {imported.length === 0 ? (
-          <p className="border-y border-border py-5 text-sm text-muted-foreground">Aún no has guardado recetas importadas.</p>
+          <p className="border-y border-border py-5 text-sm text-muted-foreground">{localText("You have not saved any imported recipes yet.", "Aún no has guardado recetas importadas.")}</p>
         ) : (
           <div className="divide-y divide-border border-y border-border">
             {imported.map((recipe) => (
@@ -421,11 +422,11 @@ export default function ImportRecipePage() {
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Button size="sm" variant="outline" onClick={() => openRecipe(recipe)}>
                     <ChefHat className="mr-2 h-4 w-4" />
-                    Cocinar
+                    {localText("Cook", "Cocinar")}
                   </Button>
                   <Button size="sm" variant="outline" onClick={() => void createShoppingList(recipe)}>
                     <ShoppingBasket className="mr-2 h-4 w-4" />
-                    Compra
+                    {localText("Shopping", "Compra")}
                   </Button>
                   <Button size="sm" variant="outline" onClick={() => navigate("/planner")}>
                     <CalendarPlus className="mr-2 h-4 w-4" />
@@ -435,7 +436,7 @@ export default function ImportRecipePage() {
                     <Button size="sm" variant="ghost" asChild>
                       <a href={recipe.sourceUrl} target="_blank" rel="noreferrer">
                         <ExternalLink className="mr-2 h-4 w-4" />
-                        Fuente
+                        {localText("Source", "Fuente")}
                       </a>
                     </Button>
                   )}
@@ -449,8 +450,8 @@ export default function ImportRecipePage() {
       <PremiumModal
         open={premiumOpen}
         onOpenChange={setPremiumOpen}
-        title="Límite gratuito alcanzado"
-        description={`Como usuario gratuito puedes generar o importar ${usage.recipesLimit} recetas al día en total. Hazte Premium para usar ambos modos sin límite.`}
+        title={localText("Free limit reached", "Límite gratuito alcanzado")}
+        description={localText(`Free users can generate or import ${usage.recipesLimit} recipes per day. Go Premium for unlimited access.`, `Como usuario gratuito puedes generar o importar ${usage.recipesLimit} recetas al día en total. Hazte Premium para usar ambos modos sin límite.`)}
       />
     </div>
   );

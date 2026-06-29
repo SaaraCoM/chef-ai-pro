@@ -1,6 +1,6 @@
 import { ChefHat } from "lucide-react";
 
-export function LoadingView({ label = "Cargando..." }: { label?: string }) {
+export function LoadingView({ label = "Loading..." }: { label?: string }) {
   return (
     <div className="flex min-h-[60vh] flex-col items-center justify-center gap-5 text-muted-foreground">
       <div className="relative flex h-24 w-24 items-center justify-center">

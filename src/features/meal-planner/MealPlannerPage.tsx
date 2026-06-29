@@ -14,14 +14,7 @@ import { recipeRepository } from "@/repositories/recipeRepository";
 import type { Recipe } from "@/models/recipe";
 import { Seo } from "@/components/Seo";
 import { shoppingListService } from "@/services/shoppingListService";
-
-const DAYS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
-const SLOTS = [
-  { key: "breakfast" as const, label: "Desayuno" },
-  { key: "lunch" as const, label: "Comida" },
-  { key: "dinner" as const, label: "Cena" },
-  { key: "snack" as const, label: "Snack" },
-];
+import { useTranslation } from "@/i18n/LanguageProvider";
 
 function addDays(iso: string, n: number): string {
   const d = new Date(iso + "T00:00:00");
@@ -32,6 +25,7 @@ function addDays(iso: string, n: number): string {
 export default function MealPlannerPage() {
   const user = useAuthStore((s) => s.user);
   const navigate = useNavigate();
+  const { language, text } = useTranslation();
   const [weekStart, setWeekStart] = useState<string>(mealPlanService.weekStart());
   const [plan, setPlan] = useState<MealPlanData>({ days: {} });
   const [recipes, setRecipes] = useState<Recipe[]>([]);
@@ -46,11 +40,19 @@ export default function MealPlannerPage() {
       recipeRepository.list(user.uid),
     ])
       .then(([p, r]) => { setPlan(p); setRecipes(r); })
-      .catch(() => toast.error("No se pudo cargar el planner"))
+      .catch(() => toast.error(text("The planner could not be loaded", "No se pudo cargar el planner")))
       .finally(() => setLoading(false));
-  }, [user, weekStart]);
+  }, [text, user, weekStart]);
 
-  const dayList = useMemo(() => DAYS.map((d, i) => ({ label: d, iso: addDays(weekStart, i) })), [weekStart]);
+  const dayList = useMemo(() => {
+    const days = language === "es"
+      ? ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
+      : ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+    return days.map((label, index) => ({ label, iso: addDays(weekStart, index) }));
+  }, [language, weekStart]);
+  const slots = language === "es"
+    ? [{ key: "breakfast" as const, label: "Desayuno" }, { key: "lunch" as const, label: "Comida" }, { key: "dinner" as const, label: "Cena" }, { key: "snack" as const, label: "Snack" }]
+    : [{ key: "breakfast" as const, label: "Breakfast" }, { key: "lunch" as const, label: "Lunch" }, { key: "dinner" as const, label: "Dinner" }, { key: "snack" as const, label: "Snack" }];
 
   const setSlot = (iso: string, slot: "breakfast" | "lunch" | "dinner" | "snack", recipeId: string | null) => {
     setPlan((prev) => {
@@ -72,9 +74,9 @@ export default function MealPlannerPage() {
     setSaving(true);
     try {
       await mealPlanService.upsertWeek(user.uid, weekStart, plan);
-      toast.success("Planner guardado");
+      toast.success(text("Planner saved", "Planner guardado"));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Error al guardar");
+      toast.error(e instanceof Error ? e.message : text("Could not save", "Error al guardar"));
     } finally { setSaving(false); }
   };
 
@@ -84,10 +86,10 @@ export default function MealPlannerPage() {
     try {
       await mealPlanService.upsertWeek(user.uid, weekStart, plan);
       const id = await shoppingListService.createFromWeek(user.uid, weekStart);
-      toast.success("Lista de la compra generada a partir de tu plan semanal.");
+      toast.success(text("Shopping list generated from your weekly plan.", "Lista de la compra generada a partir de tu plan semanal."));
       navigate(`/shopping-list?list=${id}`);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "No se pudo generar la lista semanal");
+      toast.error(e instanceof Error ? e.message : text("The weekly list could not be generated", "No se pudo generar la lista semanal"));
     } finally {
       setSaving(false);
     }
@@ -95,34 +97,34 @@ export default function MealPlannerPage() {
 
   return (
     <div>
-      <Seo title="Meal planner — NotCooked" description="Planifica la semana con tus recetas guardadas: organiza comidas y cenas en un calendario." path="/planner" noIndex />
+      <Seo title="Meal planner — NotCooked" description={text("Plan your week with saved recipes in a simple calendar.", "Planifica la semana con tus recetas guardadas: organiza comidas y cenas en un calendario.")} path="/planner" noIndex />
       <PageHeader
-        title="Meal planner semanal"
-        subtitle="Organiza tus comidas de la semana con tus recetas guardadas."
+        title={text("Weekly meal planner", "Meal planner semanal")}
+        subtitle={text("Organize your week with your saved recipes.", "Organiza tus comidas de la semana con tus recetas guardadas.")}
         actions={
           <>
-            <Button variant="outline" onClick={() => setWeekStart(addDays(weekStart, -7))}>← Semana anterior</Button>
-            <Button variant="outline" onClick={() => setWeekStart(addDays(weekStart, 7))}>Semana siguiente →</Button>
+            <Button variant="outline" onClick={() => setWeekStart(addDays(weekStart, -7))}>← {text("Previous week", "Semana anterior")}</Button>
+            <Button variant="outline" onClick={() => setWeekStart(addDays(weekStart, 7))}>{text("Next week", "Semana siguiente")} →</Button>
             <Button onClick={save} disabled={saving || loading} className="bg-primary text-primary-foreground hover:bg-primary/90">
               {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
-              Guardar
+              {text("Save", "Guardar")}
             </Button>
             <Button variant="outline" onClick={generateWeeklyShoppingList} disabled={saving || loading}>
               <ShoppingBasket className="mr-2 h-4 w-4" />
-              Generar lista semanal
+              {text("Generate weekly list", "Generar lista semanal")}
             </Button>
           </>
         }
       />
 
-      <SectionCard title={`Semana del ${weekStart}`} icon={<CalendarDays className="h-5 w-5" />}>
+      <SectionCard title={`${text("Week of", "Semana del")} ${weekStart}`} icon={<CalendarDays className="h-5 w-5" />}>
         {loading ? (
           <div className="flex items-center justify-center py-12 text-muted-foreground">
-            <Loader2 className="mr-2 h-5 w-5 animate-spin" /> Cargando…
+            <Loader2 className="mr-2 h-5 w-5 animate-spin" /> {text("Loading…", "Cargando…")}
           </div>
         ) : recipes.length === 0 ? (
           <p className="text-muted-foreground">
-            Aún no tienes recetas guardadas. Guarda recetas primero para poder añadirlas al planner.
+            {text("You do not have saved recipes yet. Save recipes first to add them to the planner.", "Aún no tienes recetas guardadas. Guarda recetas primero para poder añadirlas al planner.")}
           </p>
         ) : (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -132,14 +134,14 @@ export default function MealPlannerPage() {
                   <p className="font-semibold">{d.label}</p>
                   <p className="text-xs text-muted-foreground">{d.iso}</p>
                 </div>
-                {SLOTS.map((s) => {
+                {slots.map((s) => {
                   const value = plan.days[d.iso]?.[s.key]?.recipeId ?? "";
                   return (
                     <div key={s.key} className="mb-3">
                       <p className="mb-1 text-xs uppercase tracking-wide text-muted-foreground">{s.label}</p>
                       <div className="flex items-center gap-2">
                         <Select value={value || undefined} onValueChange={(v) => setSlot(d.iso, s.key, v)}>
-                          <SelectTrigger className="flex-1"><SelectValue placeholder="Elige una receta…" /></SelectTrigger>
+                          <SelectTrigger className="flex-1"><SelectValue placeholder={text("Choose a recipe…", "Elige una receta…")} /></SelectTrigger>
                           <SelectContent>
                             {recipes.filter((r) => r.id).map((r) => (
                               <SelectItem key={r.id!} value={r.id!}>{r.title}</SelectItem>
@@ -147,7 +149,7 @@ export default function MealPlannerPage() {
                           </SelectContent>
                         </Select>
                         {value && (
-                          <Button variant="ghost" size="icon" onClick={() => setSlot(d.iso, s.key, null)} aria-label="Quitar">
+                          <Button variant="ghost" size="icon" onClick={() => setSlot(d.iso, s.key, null)} aria-label={text("Remove", "Quitar")}>
                             <Trash2 className="h-4 w-4" />
                           </Button>
                         )}

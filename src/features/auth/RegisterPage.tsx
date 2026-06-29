@@ -24,6 +24,7 @@ import { useAuthStore } from "@/features/auth/authStore";
 import { analyticsService } from "@/services/analyticsService";
 import { normalizeAppLanguage, SUPPORTED_LANGUAGES } from "@/models/language";
 import { useTranslation } from "@/i18n/LanguageProvider";
+import { localizeDomainLabel } from "@/i18n/domainLabels";
 
 const schema = z.object({
   displayName: z.string().min(2, "Use at least 2 characters"),
@@ -173,7 +174,7 @@ export default function RegisterPage() {
   const location = useLocation();
   const fromLocation = (location.state as { from?: { pathname: string; search?: string } } | null)?.from;
   const from = fromLocation ? `${fromLocation.pathname}${fromLocation.search ?? ""}` : "/app";
-  const { setLanguage, t } = useTranslation();
+  const { language, setLanguage, t } = useTranslation();
 
   const form = useForm<Form>({
     resolver: zodResolver(schema),
@@ -438,7 +439,7 @@ export default function RegisterPage() {
                         active={selectedDiet.includes(diet)}
                         onClick={() => form.setValue("dietPresets", toggle(selectedDiet, diet), { shouldDirty: true })}
                       >
-                        {diet}
+                        {localizeDomainLabel(diet, language)}
                       </Chip>
                     ))}
                   </div>
@@ -453,7 +454,7 @@ export default function RegisterPage() {
                         active={selectedIntolerances.includes(item)}
                         onClick={() => form.setValue("intolerances", toggle(selectedIntolerances, item), { shouldDirty: true })}
                       >
-                        {item}
+                        {localizeDomainLabel(item, language)}
                       </Chip>
                     ))}
                   </div>
@@ -471,7 +472,7 @@ export default function RegisterPage() {
                         active={selectedTools.includes(tool)}
                         onClick={() => form.setValue("tools", toggle(selectedTools, tool), { shouldDirty: true })}
                       >
-                        {tool}
+                        {localizeDomainLabel(tool, language)}
                       </Chip>
                     ))}
                   </div>

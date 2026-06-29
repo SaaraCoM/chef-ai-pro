@@ -9,6 +9,7 @@ import type { UserPreferences } from "@/models/appUser";
 import { COOKING_LEVEL_OPTIONS, INTOLERANCE_OPTIONS } from "./preferenceOptions";
 import { useTranslation } from "@/i18n/LanguageProvider";
 import type { TranslationKey } from "@/i18n/translations";
+import { localizeDomainLabel } from "@/i18n/domainLabels";
 
 interface Props {
   value: UserPreferences;
@@ -37,16 +38,16 @@ function toggle<T extends string>(list: T[], item: T): T[] {
 }
 
 export function PreferencesEditor({ value, onChange }: Props) {
-  const { t } = useTranslation();
+  const { language, t, text } = useTranslation();
   return (
     <div className="space-y-6">
-      <SectionCard title="Perfil de cocina" icon={<GraduationCap className="h-5 w-5" />}>
+      <SectionCard title={text("Cooking profile", "Perfil de cocina")} icon={<GraduationCap className="h-5 w-5" />}>
         <p className="mb-4 text-sm text-muted-foreground">
-          Esto cambia cómo NotCooked explica los pasos, prioriza el presupuesto y adapta el modo cocina.
+          {text("This changes how NotCooked explains steps, prioritizes budget and adapts cooking mode.", "Esto cambia cómo NotCooked explica los pasos, prioriza el presupuesto y adapta el modo cocina.")}
         </p>
         <div className="grid gap-4 md:grid-cols-[1fr_220px]">
           <div>
-            <p className="mb-2 text-sm font-semibold">Nivel de cocina</p>
+            <p className="mb-2 text-sm font-semibold">{text("Cooking level", "Nivel de cocina")}</p>
             <div className="flex flex-wrap gap-2">
               {COOKING_LEVEL_OPTIONS.map((option) => (
                 <Chip
@@ -62,7 +63,7 @@ export function PreferencesEditor({ value, onChange }: Props) {
           <div className="space-y-2">
             <Label htmlFor="weeklyBudget" className="flex items-center gap-2">
               <WalletCards className="h-4 w-4 text-primary" />
-              Presupuesto semanal
+              {text("Weekly budget", "Presupuesto semanal")}
             </Label>
             <Input
               id="weeklyBudget"
@@ -76,39 +77,39 @@ export function PreferencesEditor({ value, onChange }: Props) {
         </div>
         <div className="mt-4">
           <Chip active={value.studentMode} onClick={() => onChange({ ...value, studentMode: !value.studentMode })}>
-            Optimizar para estudiante: barato, rápido y con pocos utensilios
+            {text("Optimize for students: affordable, quick and few tools", "Optimizar para estudiante: barato, rápido y con pocos utensilios")}
           </Chip>
         </div>
       </SectionCard>
 
-      <SectionCard title="Preferencias alimenticias" icon={<Leaf className="h-5 w-5" />}>
-        <p className="mb-3 text-sm text-muted-foreground">Se aplican automáticamente al generar nuevas recetas.</p>
+      <SectionCard title={text("Dietary preferences", "Preferencias alimenticias")} icon={<Leaf className="h-5 w-5" />}>
+        <p className="mb-3 text-sm text-muted-foreground">{text("Applied automatically when generating new recipes.", "Se aplican automáticamente al generar nuevas recetas.")}</p>
         <div className="flex flex-wrap gap-2">
           {DIETARY_PRESETS.map((d) => (
             <Chip key={d} active={value.dietPresets.includes(d)} onClick={() => onChange({ ...value, dietPresets: toggle(value.dietPresets, d) })}>
-              {d}
+              {localizeDomainLabel(d, language)}
             </Chip>
           ))}
         </div>
       </SectionCard>
 
-      <SectionCard title="Intolerancias y alergias" icon={<ShieldAlert className="h-5 w-5" />}>
-        <p className="mb-3 text-sm text-muted-foreground">La IA evitará estos ingredientes en todas tus recetas.</p>
+      <SectionCard title={text("Intolerances and allergies", "Intolerancias y alergias")} icon={<ShieldAlert className="h-5 w-5" />}>
+        <p className="mb-3 text-sm text-muted-foreground">{text("AI will avoid these ingredients in all your recipes.", "La IA evitará estos ingredientes en todas tus recetas.")}</p>
         <div className="flex flex-wrap gap-2">
           {INTOLERANCE_OPTIONS.map((d) => (
             <Chip key={d} active={value.intolerances.includes(d)} onClick={() => onChange({ ...value, intolerances: toggle(value.intolerances, d) })}>
-              {d}
+              {localizeDomainLabel(d, language)}
             </Chip>
           ))}
         </div>
       </SectionCard>
 
-      <SectionCard title="Utensilios disponibles en mi cocina" icon={<ChefHat className="h-5 w-5" />}>
-        <p className="mb-3 text-sm text-muted-foreground">Las recetas se adaptarán a lo que tengas en casa.</p>
+      <SectionCard title={text("Tools available in my kitchen", "Utensilios disponibles en mi cocina")} icon={<ChefHat className="h-5 w-5" />}>
+        <p className="mb-3 text-sm text-muted-foreground">{text("Recipes will adapt to what you have at home.", "Las recetas se adaptarán a lo que tengas en casa.")}</p>
         <div className="flex flex-wrap gap-2">
           {COMMON_TOOLS.map((t) => (
             <Chip key={t} active={value.tools.includes(t)} onClick={() => onChange({ ...value, tools: toggle(value.tools, t) })}>
-              {t}
+              {localizeDomainLabel(t, language)}
             </Chip>
           ))}
         </div>

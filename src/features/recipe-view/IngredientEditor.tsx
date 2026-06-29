@@ -7,15 +7,17 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useTranslation } from "@/i18n/LanguageProvider";
 
 export function IngredientEditor() {
   const recipe = useRecipeStore((s) => s.current);
   const remove = useRecipeStore((s) => s.removeIngredient);
   const substitute = useRecipeStore((s) => s.substituteIngredient);
+  const { text } = useTranslation();
   if (!recipe) return null;
 
   if (!recipe.ingredients.length)
-    return <p className="text-sm text-muted-foreground">Sin ingredientes.</p>;
+    return <p className="text-sm text-muted-foreground">{text("No ingredients.", "Sin ingredientes.")}</p>;
 
   return (
     <ul className="space-y-2">
@@ -33,12 +35,12 @@ export function IngredientEditor() {
             </div>
             {ing.substitutions?.length ? (
               <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                Sustituciones: {ing.substitutions.join(", ")}
+                {text("Substitutions", "Sustituciones")}: {ing.substitutions.join(", ")}
               </p>
             ) : null}
             {ing.budgetSubstitutions?.length ? (
               <p className="mt-0.5 text-xs text-primary">
-                Barato: {ing.budgetSubstitutions.join(", ")}
+                {text("Budget option", "Barato")}: {ing.budgetSubstitutions.join(", ")}
               </p>
             ) : null}
           </div>
@@ -46,7 +48,7 @@ export function IngredientEditor() {
             {ing.substitutions && ing.substitutions.length > 0 && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" title="Sustituir">
+                  <Button variant="ghost" size="icon" title={text("Substitute", "Sustituir")}>
                     <Replace className="h-4 w-4" />
                   </Button>
                 </DropdownMenuTrigger>
@@ -59,7 +61,7 @@ export function IngredientEditor() {
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
-            <Button variant="ghost" size="icon" onClick={() => remove(idx)} title="Eliminar">
+            <Button variant="ghost" size="icon" onClick={() => remove(idx)} title={text("Delete", "Eliminar")}>
               <X className="h-4 w-4" />
             </Button>
           </div>

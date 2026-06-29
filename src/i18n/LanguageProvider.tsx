@@ -6,6 +6,7 @@ interface LanguageContextValue {
   language: AppLanguage;
   setLanguage: (language: AppLanguage) => void;
   t: (key: TranslationKey) => string;
+  text: (english: string, spanish: string) => string;
 }
 
 const LanguageContext = createContext<LanguageContextValue | null>(null);
@@ -21,6 +22,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     language,
     setLanguage: (nextLanguage) => languageService.setLanguage(nextLanguage),
     t: (key) => translations[language][key],
+    text: (english, spanish) => language === "es" ? spanish : english,
   }), [language]);
 
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;

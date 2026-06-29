@@ -23,7 +23,7 @@ export default function ProfilePage() {
   const [displayName, setDisplayName] = useState("");
   const [prefs, setPrefs] = useState<UserPreferences>(emptyPreferences());
   const [saving, setSaving] = useState(false);
-  const { setLanguage, t } = useTranslation();
+  const { setLanguage, t, text } = useTranslation();
 
   useEffect(() => {
     if (profile) {
@@ -32,7 +32,7 @@ export default function ProfilePage() {
     }
   }, [profile]);
 
-  if (!user || !profile) return <LoadingView label="Cargando perfil..." />;
+  if (!user || !profile) return <LoadingView label={text("Loading profile...", "Cargando perfil...")} />;
 
   const onSave = async () => {
     setSaving(true);
@@ -42,9 +42,9 @@ export default function ProfilePage() {
       }
       await profileService.updatePreferences(user.uid, prefs);
       await refreshProfile();
-      toast.success("Perfil actualizado");
+      toast.success(text("Profile updated", "Perfil actualizado"));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "No se pudo guardar");
+      toast.error(e instanceof Error ? e.message : text("Could not save", "No se pudo guardar"));
     } finally {
       setSaving(false);
     }
@@ -52,14 +52,14 @@ export default function ProfilePage() {
 
   return (
     <div>
-      <Seo title="Mi perfil — NotCooked" description="Personaliza la IA con tus preferencias de cocina, intolerancias y utensilios disponibles." path="/profile" noIndex />
-      <PageHeader title="Mi perfil" subtitle="Personaliza la IA con tus preferencias de cocina" />
+      <Seo title={text("My profile — NotCooked", "Mi perfil — NotCooked")} description={text("Personalize AI with your cooking preferences, intolerances and available tools.", "Personaliza la IA con tus preferencias de cocina, intolerancias y utensilios disponibles.")} path="/profile" noIndex />
+      <PageHeader title={text("My profile", "Mi perfil")} subtitle={text("Personalize AI with your cooking preferences", "Personaliza la IA con tus preferencias de cocina")} />
 
       <div className="space-y-6">
-        <SectionCard title="Datos de cuenta" icon={<User className="h-5 w-5" />}>
+        <SectionCard title={text("Account details", "Datos de cuenta")} icon={<User className="h-5 w-5" />}>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="displayName">Nombre</Label>
+              <Label htmlFor="displayName">{text("Name", "Nombre")}</Label>
               <Input id="displayName" value={displayName} maxLength={60} onChange={(e) => setDisplayName(e.target.value)} />
             </div>
             <div className="space-y-2">
@@ -95,7 +95,7 @@ export default function ProfilePage() {
 
         <div className="flex justify-end">
           <PremiumButton onClick={onSave} disabled={saving} size="lg" className="min-w-[180px]">
-            {saving ? <><Loader2 className="mr-2 h-5 w-5 animate-spin" />Guardando...</> : <><Save className="mr-2 h-5 w-5" />Guardar perfil</>}
+            {saving ? <><Loader2 className="mr-2 h-5 w-5 animate-spin" />{text("Saving...", "Guardando...")}</> : <><Save className="mr-2 h-5 w-5" />{text("Save profile", "Guardar perfil")}</>}
           </PremiumButton>
         </div>
       </div>

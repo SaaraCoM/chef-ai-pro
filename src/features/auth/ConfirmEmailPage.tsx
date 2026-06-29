@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
+import { useTranslation } from "@/i18n/LanguageProvider";
 
 const PENDING_EMAIL_KEY = "notcooked-pending-email";
 const EMAIL_CONFIRMED_EVENT_KEY = "notcooked-email-confirmed-event";
@@ -18,6 +19,7 @@ const RESEND_COOLDOWN_MS = 60_000;
 export default function ConfirmEmailPage() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { language, text } = useTranslation();
   const stateEmail = (location.state as { email?: string } | null)?.email ?? "";
   const savedEmail = sessionStorage.getItem(PENDING_EMAIL_KEY) ?? "";
   const initialEmail = stateEmail || savedEmail;
@@ -53,14 +55,14 @@ export default function ConfirmEmailPage() {
         goToTutorial();
       } catch (error) {
         sessionStorage.removeItem(EXCHANGED_CONFIRMATION_CODE_KEY);
-        toast.error((error as Error).message || "No se pudo confirmar el email.");
+        toast.error((error as Error).message || text("The email could not be confirmed.", "No se pudo confirmar el email."));
       } finally {
         setChecking(false);
       }
     };
 
     exchangeConfirmationCode();
-  }, [goToTutorial]);
+  }, [goToTutorial, text]);
 
   const checkSession = useCallback(
     async (showFeedback = false) => {
@@ -76,15 +78,15 @@ export default function ConfirmEmailPage() {
         }
 
         if (showFeedback) {
-          toast.info("Todavía no detecto la confirmación. Abre el enlace del email y vuelve a comprobar.");
+          toast.info(text("Confirmation has not been detected yet. Open the link in the email and check again.", "Todavía no detecto la confirmación. Abre el enlace del email y vuelve a comprobar."));
         }
       } catch (error) {
-        toast.error((error as Error).message || "No se pudo comprobar la sesión.");
+        toast.error((error as Error).message || text("The session could not be checked.", "No se pudo comprobar la sesión."));
       } finally {
         if (showFeedback) setChecking(false);
       }
     },
-    [goToTutorial],
+    [goToTutorial, text],
   );
 
   useEffect(() => {
@@ -119,14 +121,14 @@ export default function ConfirmEmailPage() {
 
   const resendEmail = async () => {
     if (!cleanEmail) {
-      toast.error("Escribe el email con el que te registraste.");
+      toast.error(text("Enter the email address you registered with.", "Escribe el email con el que te registraste."));
       return;
     }
 
     const lastResend = Number(localStorage.getItem(LAST_CONFIRMATION_RESEND_KEY) ?? "0");
     const remainingMs = RESEND_COOLDOWN_MS - (Date.now() - lastResend);
     if (remainingMs > 0) {
-      toast.info(`Espera ${Math.ceil(remainingMs / 1000)} segundos antes de reenviar otro email.`);
+      toast.info(text(`Wait ${Math.ceil(remainingMs / 1000)} seconds before resending another email.`, `Espera ${Math.ceil(remainingMs / 1000)} segundos antes de reenviar otro email.`));
       return;
     }
 
@@ -145,9 +147,9 @@ export default function ConfirmEmailPage() {
       sessionStorage.setItem(PENDING_EMAIL_KEY, cleanEmail);
       localStorage.setItem(LAST_CONFIRMATION_RESEND_KEY, String(Date.now()));
       setLastSentAt(new Date());
-      toast.success("Email de confirmación reenviado.");
+      toast.success(text("Confirmation email resent.", "Email de confirmación reenviado."));
     } catch (error) {
-      toast.error((error as Error).message || "No se pudo reenviar el email.");
+      toast.error((error as Error).message || text("The email could not be resent.", "No se pudo reenviar el email."));
     } finally {
       setSending(false);
     }
@@ -156,8 +158,8 @@ export default function ConfirmEmailPage() {
   return (
     <main className="workbench min-h-screen px-4 py-6 text-foreground sm:px-6 lg:px-8">
       <Seo
-        title="Esperando confirmación email - NotCooked"
-        description="Confirma tu email para empezar el tutorial interactivo de NotCooked."
+        title={text("Waiting for email confirmation - NotCooked", "Esperando confirmación email - NotCooked")}
+        description={text("Confirm your email to start the interactive NotCooked tutorial.", "Confirma tu email para empezar el tutorial interactivo de NotCooked.")}
         path="/confirm-email"
         noIndex
       />
@@ -171,7 +173,7 @@ export default function ConfirmEmailPage() {
           <Button asChild variant="ghost" className="gap-2">
             <Link to="/register">
               <ArrowLeft className="h-4 w-4" />
-              Registro
+              {text("Register", "Registro")}
             </Link>
           </Button>
         </header>
@@ -180,21 +182,23 @@ export default function ConfirmEmailPage() {
           <div className="order-2 lg:order-1">
             <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-4 py-2 text-sm font-bold text-primary">
               <ShieldCheck className="h-4 w-4" />
-              Cuenta pendiente de verificación
+              {text("Account awaiting verification", "Cuenta pendiente de verificación")}
             </div>
 
             <h1 className="max-w-3xl text-4xl font-black leading-tight sm:text-5xl lg:text-6xl">
-              esperando confirmacion email
+              {text("waiting for email confirmation", "esperando confirmación de email")}
             </h1>
             <p className="mt-5 max-w-2xl text-base leading-7 text-muted-foreground sm:text-lg">
-              Antes de iniciar el tutorial interactivo necesitamos confirmar tu email. Cuando pulses el enlace del correo,
-              la app entrará automáticamente en el tutorial con la receta de arroz con pollo.
+              {text(
+                "Before starting the interactive tutorial, we need to confirm your email. Once you open the link, the app will automatically begin the chicken and rice tutorial.",
+                "Antes de iniciar el tutorial interactivo necesitamos confirmar tu email. Cuando pulses el enlace del correo, la app entrará automáticamente en el tutorial con la receta de arroz con pollo.",
+              )}
             </p>
 
             <div className="mt-8 grid gap-3 sm:grid-cols-3">
-              {["Revisa Gmail", "Abre el enlace", "Empieza el tutorial"].map((step, index) => (
+              {(language === "es" ? ["Revisa Gmail", "Abre el enlace", "Empieza el tutorial"] : ["Check your inbox", "Open the link", "Start the tutorial"]).map((step, index) => (
                 <div key={step} className="border-y border-border/80 bg-card/70 px-4 py-4 sm:border">
-                  <span className="text-xs font-black uppercase tracking-[0.18em] text-primary">Paso {index + 1}</span>
+                  <span className="text-xs font-black uppercase tracking-[0.18em] text-primary">{text("Step", "Paso")} {index + 1}</span>
                   <p className="mt-2 font-bold">{step}</p>
                 </div>
               ))}
@@ -210,16 +214,16 @@ export default function ConfirmEmailPage() {
                   <span className="absolute -right-1 -top-1 h-4 w-4 rounded-full bg-accent" />
                 </div>
                 <div>
-                  <p className="text-sm font-black uppercase tracking-[0.16em] text-muted-foreground">Confirma tu email</p>
-                  <h2 className="mt-1 text-2xl font-black">Te estamos esperando</h2>
+                  <p className="text-sm font-black uppercase tracking-[0.16em] text-muted-foreground">{text("Confirm your email", "Confirma tu email")}</p>
+                  <h2 className="mt-1 text-2xl font-black">{text("We are waiting for you", "Te estamos esperando")}</h2>
                   <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                    Si Gmail no aparece, usa el reenvío y mira Spam o Promociones.
+                    {text("If the email does not appear, resend it and check Spam or Promotions.", "Si Gmail no aparece, usa el reenvío y mira Spam o Promociones.")}
                   </p>
                 </div>
               </div>
 
               <div className="space-y-3">
-                <Label htmlFor="confirmation-email">Email de registro</Label>
+                <Label htmlFor="confirmation-email">{text("Registration email", "Email de registro")}</Label>
                 <Input
                   id="confirmation-email"
                   type="email"
@@ -234,7 +238,7 @@ export default function ConfirmEmailPage() {
               <div className="mt-5 grid gap-3 sm:grid-cols-2">
                 <Button onClick={resendEmail} disabled={sending} className="h-12 gap-2 font-bold">
                   {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-                  Reenviar email
+                  {text("Resend email", "Reenviar email")}
                 </Button>
                 <Button
                   type="button"
@@ -244,19 +248,21 @@ export default function ConfirmEmailPage() {
                   className="h-12 gap-2 font-bold"
                 >
                   {checking ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-                  Ya confirmé
+                  {text("I have confirmed", "Ya confirmé")}
                 </Button>
               </div>
 
               {lastSentAt ? (
                 <p className="mt-4 text-sm font-medium text-primary">
-                  Último reenvío: {lastSentAt.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}
+                  {text("Last resent", "Último reenvío")}: {lastSentAt.toLocaleTimeString(language === "es" ? "es-ES" : "en-GB", { hour: "2-digit", minute: "2-digit" })}
                 </p>
               ) : null}
 
               <div className="mt-6 border-y border-border/80 bg-muted/40 py-4 text-sm leading-6 text-muted-foreground sm:border sm:px-4">
-                Si no llega ningún Gmail, revisa en Supabase Auth que el envío de emails esté activo, que el SMTP esté
-                configurado si usas dominio propio y que la URL permitida incluya <strong>/confirm-email</strong>.
+                {text(
+                  "If no email arrives, check in Supabase Auth that email delivery is enabled, SMTP is configured when using a custom domain, and the allowed URL includes ",
+                  "Si no llega ningún email, revisa en Supabase Auth que el envío esté activo, que el SMTP esté configurado si usas dominio propio y que la URL permitida incluya ",
+                )}<strong>/confirm-email</strong>.
               </div>
             </div>
           </div>

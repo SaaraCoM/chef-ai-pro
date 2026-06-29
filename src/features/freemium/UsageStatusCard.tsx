@@ -4,9 +4,11 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import { useUsageLimits } from "./useUsageLimits";
+import { useTranslation } from "@/i18n/LanguageProvider";
 
 export function UsageStatusCard() {
   const u = useUsageLimits();
+  const { text } = useTranslation();
 
   if (u.isPremium) {
     return (
@@ -16,8 +18,8 @@ export function UsageStatusCard() {
             <Crown className="h-4 w-4" />
           </span>
           <div className="text-sm">
-            <p className="font-medium">Plan Premium activo</p>
-            <p className="text-muted-foreground">Generación, importación y guardado ilimitados.</p>
+            <p className="font-medium">{text("Premium plan active", "Plan Premium activo")}</p>
+            <p className="text-muted-foreground">{text("Unlimited generation, imports, and saves.", "Generación, importación y guardado ilimitados.")}</p>
           </div>
         </CardContent>
       </Card>
@@ -33,7 +35,7 @@ export function UsageStatusCard() {
         <div>
           <div className="mb-1.5 flex items-center justify-between text-sm">
             <span className="flex items-center gap-1.5 font-medium">
-              <Sparkles className="h-4 w-4 text-primary" /> Generar o importar hoy
+              <Sparkles className="h-4 w-4 text-primary" /> {text("Generate or import today", "Generar o importar hoy")}
             </span>
             <span className="tabular-nums text-muted-foreground">
               {u.recipesToday} / {u.recipesLimit}
@@ -44,7 +46,7 @@ export function UsageStatusCard() {
         <div>
           <div className="mb-1.5 flex items-center justify-between text-sm">
             <span className="flex items-center gap-1.5 font-medium">
-              <BookMarked className="h-4 w-4 text-primary" /> Recetas guardadas
+              <BookMarked className="h-4 w-4 text-primary" /> {text("Saved recipes", "Recetas guardadas")}
             </span>
             <span className="tabular-nums text-muted-foreground">
               {u.savedCount} / {u.savedLimit}
@@ -55,7 +57,7 @@ export function UsageStatusCard() {
         <Button asChild variant="outline" size="sm" className="w-full">
           <Link to="/pricing">
             <Crown className="mr-2 h-4 w-4" />
-            Sube a Premium para ilimitado
+            {text("Upgrade to Premium for unlimited access", "Sube a Premium para ilimitado")}
           </Link>
         </Button>
       </CardContent>

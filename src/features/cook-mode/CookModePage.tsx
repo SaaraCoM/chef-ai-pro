@@ -67,6 +67,7 @@ import {
   stepUsesThermomix,
 } from "@/components/KitchenStepIndicators";
 import { MachineInstructionWidget } from "@/components/MachineInstructionWidget";
+import { useTranslation } from "@/i18n/LanguageProvider";
 
 type CheckMap = Record<number, string[]>;
 type NoteMap = Record<number, string>;
@@ -92,6 +93,7 @@ export default function CookModePage() {
   const [notice, setNotice] = useState("");
   const [generatingStepImages, setGeneratingStepImages] = useState<StepImageStatusMap>({});
   const narrator = useRobotNarrator();
+  const { text } = useTranslation();
 
   const steps = recipe?.steps ?? [];
   const total = steps.length + 1;
@@ -104,12 +106,12 @@ export default function CookModePage() {
   const missingCount = Math.max(0, stepIngredients.length - selectedBowlItems.length);
   const professionalMode = profile?.preferences.cookingLevel === "intermedio";
   const hasCompletedAllSteps = steps.length > 0 && completed.length >= steps.length;
-  const modeLabel = professionalMode ? "Modo profesional" : "Modo guiado";
+  const modeLabel = professionalMode ? text("Professional mode", "Modo profesional") : text("Guided mode", "Modo guiado");
   const levelLabel = professionalMode
-    ? "Ejecución técnica"
+    ? text("Technical execution", "Ejecución técnica")
     : profile?.preferences.studentMode
-      ? "Perfil estudiante"
-      : "Aprendizaje guiado";
+      ? text("Student profile", "Perfil estudiante")
+      : text("Guided learning", "Aprendizaje guiado");
 
   const narrationText = useMemo(() => {
     if (!recipe || !step) return "";
@@ -126,7 +128,7 @@ export default function CookModePage() {
   useEffect(() => narrator.cancel, [narrator]);
 
   if (!recipe || !steps.length) {
-    return <EmptyState title="Sin pasos" description="Genera una receta primero." />;
+    return <EmptyState title={text("No steps", "Sin pasos")} description={text("Generate a recipe first.", "Genera una receta primero.")} />;
   }
 
   const goNext = () => {
@@ -179,10 +181,10 @@ export default function CookModePage() {
   const markDone = () => {
     if (!step) return;
     if (!professionalMode && stepIngredients.length > 0 && missingCount > 0) {
-      setNotice(`Faltan ${missingCount} ingrediente${missingCount === 1 ? "" : "s"} en el bol.`);
+      setNotice(text(`${missingCount} ingredient${missingCount === 1 ? " is" : "s are"} missing from the bowl.`, `Faltan ${missingCount} ingrediente${missingCount === 1 ? "" : "s"} en el bol.`));
       return;
     }
-    setNotice(professionalMode ? "Paso validado. Revisa punto, temperatura y siguiente mise en place." : "Paso completado. Buen ritmo.");
+    setNotice(professionalMode ? text("Step validated. Check doneness, temperature, and the next mise en place.", "Paso validado. Revisa punto, temperatura y siguiente mise en place.") : text("Step completed. Good pace.", "Paso completado. Buen ritmo."));
     setCompleted((current) => current.includes(stepIdx) ? current : [...current, stepIdx]);
   };
 
@@ -211,7 +213,7 @@ export default function CookModePage() {
     const targetStep = recipe.steps[targetIndex];
     if (!targetStep || generatingStepImages[targetIndex]) return;
     if (!user) {
-      toast.error("Inicia sesion para generar imagenes de referencia.");
+      toast.error(text("Sign in to generate reference images.", "Inicia sesión para generar imágenes de referencia."));
       return;
     }
 
@@ -219,7 +221,7 @@ export default function CookModePage() {
     try {
       const imageUrl = await recipeImageService.forStep(recipe, targetStep, targetIndex);
       if (!imageUrl) {
-        toast.error("No se pudo generar la imagen de referencia.");
+        toast.error(text("The reference image could not be generated.", "No se pudo generar la imagen de referencia."));
         return;
       }
 
@@ -234,12 +236,12 @@ export default function CookModePage() {
           await recipeRepository.save(user.uid, updatedRecipe);
           queryClient.invalidateQueries({ queryKey: ["recipes", user.uid] });
         } catch {
-          toast.warning("Imagen generada, pero no se pudo guardar en la receta.");
+          toast.warning(text("Image generated, but it could not be saved to the recipe.", "Imagen generada, pero no se pudo guardar en la receta."));
           return;
         }
       }
 
-      toast.success("Imagen de referencia generada.");
+      toast.success(text("Reference image generated.", "Imagen de referencia generada."));
     } finally {
       setGeneratingStepImages((current) => ({ ...current, [targetIndex]: false }));
     }
@@ -247,12 +249,12 @@ export default function CookModePage() {
 
   return (
     <div className="min-h-screen bg-[#fbf8f3] pb-10 font-sans text-[#2f2924]">
-      <Seo title={`Cocinando: ${recipe.title} - NotCooked`} description="Modo cocinar gamificado con retos, checklists, bol interactivo y temporizadores." path="/cook" noIndex />
+      <Seo title={`${text("Cooking", "Cocinando")}: ${recipe.title} - NotCooked`} description={text("Gamified cooking mode with challenges, checklists, an interactive bowl, and timers.", "Modo cocinar gamificado con retos, checklists, bol interactivo y temporizadores.")} path="/cook" noIndex />
 
       <div className="mx-auto max-w-[1180px] px-3 pt-3 sm:px-5 lg:px-0 lg:pt-2">
         <div className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0">
-            <div className="text-lg font-semibold text-[#6d6258]">Cocinando</div>
+            <div className="text-lg font-semibold text-[#6d6258]">{text("Cooking", "Cocinando")}</div>
             <div className="mt-1 flex flex-wrap items-center gap-3">
               <h1 className="max-w-full truncate text-[32px] font-bold leading-tight text-[#2f2924]">
                 {recipe.title}
@@ -272,14 +274,14 @@ export default function CookModePage() {
               className="motion-press inline-flex h-10 items-center gap-2 rounded-full border border-[#e6ddd3] bg-white px-4 text-sm font-bold text-[#6e6760] hover:bg-[#fff8f0]"
             >
               <ArrowLeft className="h-4 w-4" />
-              Volver
+              {text("Back", "Volver")}
             </button>
             <ModeToggle
               active={voiceEnabled}
               onClick={() => setVoiceEnabled((value) => !value)}
               disabled={!narrator.supported}
               icon={voiceEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
-              label={voiceEnabled ? "Voz activa" : "Voz robotica"}
+              label={voiceEnabled ? text("Voice on", "Voz activa") : text("Robot voice", "Voz robótica")}
             />
             <button
               type="button"
@@ -288,13 +290,13 @@ export default function CookModePage() {
               className="motion-chip inline-flex h-10 items-center gap-2 rounded-full border border-[#e6ddd3] bg-white px-4 text-sm font-bold text-[#4d453f] hover:bg-[#fff8f0] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Volume2 className="h-4 w-4" />
-              Repetir
+              {text("Repeat", "Repetir")}
             </button>
             <ModeToggle
               active={handsFree}
               onClick={() => setHandsFree((value) => !value)}
               icon={<Hand className="h-4 w-4" />}
-              label="Texto grande"
+              label={text("Large text", "Texto grande")}
             />
             <button
               type="button"
@@ -302,7 +304,7 @@ export default function CookModePage() {
               className="motion-chip inline-flex h-10 items-center gap-2 rounded-full bg-[#ff642d] px-4 text-sm font-bold text-white shadow-[0_12px_24px_rgba(36,28,22,0.12)] hover:bg-[#f05a19]"
             >
               <BadgeCheck className="h-4 w-4" />
-              Terminar
+              {text("Finish", "Terminar")}
             </button>
           </div>
         </div>
@@ -358,14 +360,14 @@ export default function CookModePage() {
               disabled={idx === 0}
               className="motion-press inline-flex h-12 min-w-32 items-center justify-center gap-2 rounded-full border border-[#e6ddd3] bg-white px-6 text-sm font-bold text-[#70675e] hover:bg-[#fff8f0] disabled:opacity-50"
             >
-              <ArrowLeft className="w-4 h-4" /> Anterior
+              <ArrowLeft className="w-4 h-4" /> {text("Previous", "Anterior")}
             </button>
             <button 
               onClick={goNext}
               disabled={idx >= total - 1}
               className="motion-press inline-flex h-12 min-w-36 items-center justify-center gap-2 rounded-full bg-[#ff642d] px-6 text-sm font-bold text-white shadow-[0_12px_24px_rgba(36,28,22,0.12)] hover:bg-[#f05a19] disabled:opacity-50"
             >
-              Siguiente <ArrowRight className="w-4 h-4" />
+              {text("Next", "Siguiente")} <ArrowRight className="w-4 h-4" />
             </button>
           </div>
         )}
@@ -374,14 +376,14 @@ export default function CookModePage() {
       <AlertDialog open={finishConfirmOpen} onOpenChange={setFinishConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>seguro que quieres terminar</AlertDialogTitle>
+            <AlertDialogTitle>{text("Are you sure you want to finish?", "¿Seguro que quieres terminar?")}</AlertDialogTitle>
             <AlertDialogDescription>
-              Aún quedan pasos sin marcar como completados. Puedes seguir cocinando o terminar ahora y volver a la receta.
+              {text("Some steps are still incomplete. You can keep cooking or finish now and return to the recipe.", "Aún quedan pasos sin marcar como completados. Puedes seguir cocinando o terminar ahora y volver a la receta.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Seguir cocinando</AlertDialogCancel>
-            <AlertDialogAction onClick={finishCooking}>Terminar de cocinar</AlertDialogAction>
+            <AlertDialogCancel>{text("Keep cooking", "Seguir cocinando")}</AlertDialogCancel>
+            <AlertDialogAction onClick={finishCooking}>{text("Finish cooking", "Terminar de cocinar")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -465,20 +467,21 @@ function ModeToggle({ active, onClick, icon, label, disabled = false }: { active
 }
 
 function IntroSlide({ recipe, professionalMode, onStart }: { recipe: Recipe; professionalMode: boolean; onStart: () => void }) {
+  const { text } = useTranslation();
   return (
     <div className="rounded-[28px] border border-[#eee5db] bg-white p-8 shadow-[0_26px_70px_rgba(36,28,22,0.08)]">
       <div className="mx-auto max-w-2xl space-y-6 text-center">
         <div className="inline-flex items-center gap-2 rounded-full border border-[#ffd6c4] bg-[#fff1e9] px-4 py-2 font-bold text-[#d94a1f]">
-          <Gamepad2 className="h-5 w-5" /> {professionalMode ? "Servicio preparado" : "Misión de cocina lista"}
+          <Gamepad2 className="h-5 w-5" /> {professionalMode ? text("Service ready", "Servicio preparado") : text("Cooking mission ready", "Misión de cocina lista")}
         </div>
-        <h2 className="text-4xl font-heading font-bold text-[#333]">{professionalMode ? "Ejecuta la receta por pases" : "¿Todo preparado para empezar?"}</h2>
+        <h2 className="text-4xl font-heading font-bold text-[#333]">{professionalMode ? text("Execute the recipe in stages", "Ejecuta la receta por pases") : text("Ready to start?", "¿Todo preparado para empezar?")}</h2>
         <p className="text-lg text-[#6f665f]">
           {professionalMode
-            ? `Tienes ${recipe.steps.length} pases. Controla mise en place, punto, temperatura y tiempos sin bloqueos didácticos.`
-            : `Tienes ${recipe.steps.length} retos por delante. Recuerda seguir los pasos, llenar el bol y usar el temporizador.`}
+            ? text(`You have ${recipe.steps.length} stages. Control mise en place, doneness, temperature, and timing.`, `Tienes ${recipe.steps.length} pases. Controla mise en place, punto, temperatura y tiempos sin bloqueos didácticos.`)
+            : text(`You have ${recipe.steps.length} challenges ahead. Follow the steps, fill the bowl, and use the timer.`, `Tienes ${recipe.steps.length} retos por delante. Recuerda seguir los pasos, llenar el bol y usar el temporizador.`)}
         </p>
         <Button onClick={onStart} className="motion-press mt-8 rounded-full bg-[#ff642d] px-8 py-6 text-lg font-bold text-white shadow-[0_14px_28px_rgba(36,28,22,0.14)] hover:bg-[#f05a19]">
-          <ChefHat className="mr-2 h-6 w-6" /> {professionalMode ? "Empezar servicio" : "Empezar a cocinar"}
+          <ChefHat className="mr-2 h-6 w-6" /> {professionalMode ? text("Start service", "Empezar servicio") : text("Start cooking", "Empezar a cocinar")}
         </Button>
       </div>
     </div>
@@ -486,6 +489,7 @@ function IntroSlide({ recipe, professionalMode, onStart }: { recipe: Recipe; pro
 }
 
 function MissionRail({ recipe, currentIndex, completed }: { recipe: Recipe; currentIndex: number; completed: number[] }) {
+  const { text } = useTranslation();
   return (
     <div className="w-full overflow-x-auto rounded-[22px] border border-[#eee5db] bg-white p-2 shadow-[0_12px_34px_rgba(36,28,22,0.05)]">
       <div className="flex min-w-max items-center gap-2">
@@ -514,7 +518,7 @@ function MissionRail({ recipe, currentIndex, completed }: { recipe: Recipe; curr
                 {done && !active ? <CheckCircle2 className="h-4 w-4" /> : index + 1}
               </span>
               <span className="min-w-0">
-                <span className="block text-xs font-black uppercase tracking-wide">Pase {index + 1}</span>
+                <span className="block text-xs font-black uppercase tracking-wide">{text("Stage", "Pase")} {index + 1}</span>
                 <span className="block truncate text-sm font-bold">{buildStepTitle(step.text, index)}</span>
               </span>
             </div>
@@ -549,6 +553,7 @@ function StepGameSlide(props: {
   onResetStep: () => void;
   onGenerateReferenceImage: () => void;
 }) {
+  const { text } = useTranslation();
   const {
     recipe,
     step,
@@ -584,11 +589,11 @@ function StepGameSlide(props: {
     || (machineInstructions.length === 0 && stepUsesDolceGusto(recipe, step));
 
   const checklist = useMemo(() => {
-    const items = professionalMode ? ["Mise en place revisada"] : ["Leí la instrucción"];
-    if (step.visualCue) items.push(professionalMode ? "Punto de control revisado" : "Punto visual revisado");
-    if (step.timerSeconds > 0) items.push(professionalMode ? "Tiempo bajo control" : "Temporizador preparado");
+    const items = professionalMode ? [text("Mise en place checked", "Mise en place revisada")] : [text("I read the instruction", "Leí la instrucción")];
+    if (step.visualCue) items.push(professionalMode ? text("Control point checked", "Punto de control revisado") : text("Visual cue checked", "Punto visual revisado"));
+    if (step.timerSeconds > 0) items.push(professionalMode ? text("Timing under control", "Tiempo bajo control") : text("Timer ready", "Temporizador preparado"));
     return items;
-  }, [professionalMode, step.timerSeconds, step.visualCue]);
+  }, [professionalMode, step.timerSeconds, step.visualCue, text]);
 
   return (
     <div className="overflow-hidden rounded-[28px] border border-[#eee5db] bg-white shadow-[0_26px_70px_rgba(36,28,22,0.08)]">
@@ -683,7 +688,7 @@ function StepGameSlide(props: {
             <div className="text-[42px] font-black leading-none tracking-tight text-[#ff642d]">
               {step.timerSeconds > 0 ? formatClock(timer.seconds) : "00:00"}
             </div>
-            <div className="mt-1 text-[11px] font-black uppercase tracking-widest text-[#b4aaa1]">Tiempo restante</div>
+            <div className="mt-1 text-[11px] font-black uppercase tracking-widest text-[#b4aaa1]">{text("Time remaining", "Tiempo restante")}</div>
           </div>
 
           <div className="mt-5 flex flex-wrap justify-center gap-2">
@@ -693,14 +698,14 @@ function StepGameSlide(props: {
               disabled={step.timerSeconds === 0 || timer.seconds === 0}
               className="motion-press inline-flex h-11 items-center gap-2 rounded-full border border-[#e8ded4] bg-white px-5 text-sm font-bold text-[#5f554e] hover:bg-[#fff8f0] disabled:opacity-50"
             >
-              {timer.running ? <><Pause className="w-4 h-4" /> Pausar</> : <><Play className="w-4 h-4" /> Iniciar</>}
+              {timer.running ? <><Pause className="w-4 h-4" /> {text("Pause", "Pausar")}</> : <><Play className="w-4 h-4" /> {text("Start", "Iniciar")}</>}
             </button>
             <button
               type="button"
               onClick={timer.reset}
               disabled={step.timerSeconds === 0 || timer.seconds === step.timerSeconds}
               className="motion-press inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#e8ded4] bg-white text-[#7c7167] hover:bg-[#fff8f0] disabled:opacity-45"
-              title="Reiniciar temporizador"
+              title={text("Reset timer", "Reiniciar temporizador")}
             >
               <RotateCcw className="w-4 h-4" />
             </button>
@@ -711,7 +716,7 @@ function StepGameSlide(props: {
             className="motion-press mt-5 inline-flex h-12 min-w-[190px] items-center justify-center gap-2 rounded-full bg-[#ff642d] px-6 text-sm font-black text-white shadow-[0_14px_28px_rgba(255,100,45,0.22)] hover:bg-[#f05a19]"
           >
             <BadgeCheck className="h-4 w-4" />
-            Marcar listo
+            {text("Mark ready", "Marcar listo")}
           </button>
         </div>
 
@@ -731,9 +736,9 @@ function StepGameSlide(props: {
         <div className="rounded-2xl border border-[#eee5db] bg-white p-4">
           <div className="flex justify-between items-center cursor-pointer" onClick={onToggleHelp}>
             <div className="flex items-center gap-2 text-primary font-bold text-sm">
-              <HelpCircle className="w-5 h-5" /> {professionalMode ? "Consulta técnica" : "¿Necesitas ayuda?"}
+              <HelpCircle className="w-5 h-5" /> {professionalMode ? text("Technical help", "Consulta técnica") : text("Need help?", "¿Necesitas ayuda?")}
             </div>
-            <div className="motion-press rounded-full border border-[#e8ded4] px-3 py-1 text-xs font-bold text-[#7c7167]">{helpOpen ? "Ocultar" : "Ver"}</div>
+            <div className="motion-press rounded-full border border-[#e8ded4] px-3 py-1 text-xs font-bold text-[#7c7167]">{helpOpen ? text("Hide", "Ocultar") : text("View", "Ver")}</div>
           </div>
           {helpOpen && <div className="mt-4"><HelpPanel recipe={recipe} step={step} /></div>}
         </div>
@@ -741,12 +746,12 @@ function StepGameSlide(props: {
         <div className="relative flex items-start gap-3 rounded-2xl border border-[#eee5db] bg-white p-4">
           <StickyNote className="w-5 h-5 text-[#b4aaa1] mt-0.5" />
           <div className="flex-1">
-            <div className="font-bold text-sm text-gray-700 mb-1">{professionalMode ? "Notas de ejecución" : "Notas para este paso"}</div>
+            <div className="font-bold text-sm text-gray-700 mb-1">{professionalMode ? text("Execution notes", "Notas de ejecución") : text("Notes for this step", "Notas para este paso")}</div>
             <textarea
               value={note}
               onChange={(event) => onNoteChange(event.target.value)}
               className="min-h-[42px] w-full resize-none border-none bg-transparent text-sm text-[#746b63] outline-none placeholder:text-[#b4aaa1]"
-              placeholder={professionalMode ? "Punto, ajuste de sal, temperatura o cambio de técnica..." : "Escribe aquí tus notas o recordatorios..."}
+              placeholder={professionalMode ? text("Doneness, salt adjustment, temperature, or technique change...", "Punto, ajuste de sal, temperatura o cambio de técnica...") : text("Write your notes or reminders here...", "Escribe aquí tus notas o recordatorios...")}
             />
           </div>
         </div>
@@ -769,11 +774,12 @@ function StepReferenceImage({
   onGenerate: () => void;
 }) {
   const [imageFailed, setImageFailed] = useState(false);
+  const { text } = useTranslation();
   const imageUrl = step.imageUrl?.trim() || "";
   const hasImage = Boolean(imageUrl && !imageFailed);
   const referenceText = step.visualReference?.trim()
     || step.visualCue?.trim()
-    || "Referencia pendiente para este pase.";
+    || text("Reference pending for this stage.", "Referencia pendiente para este pase.");
 
   useEffect(() => {
     setImageFailed(false);
@@ -784,10 +790,10 @@ function StepReferenceImage({
       <div className="flex items-center justify-between gap-3 px-4 pt-4">
         <div className="flex min-w-0 items-center gap-2 text-sm font-black text-[#332b25]">
           <ImageIcon className="h-4 w-4 text-[#ff642d]" />
-          <span>Referencia visual</span>
+          <span>{text("Visual reference", "Referencia visual")}</span>
         </div>
         <span className="shrink-0 rounded-full border border-[#ffd6c4] bg-[#fff1e9] px-3 py-1 text-xs font-black text-[#d94a1f]">
-          Pase {stepIndex + 1}
+          {text("Stage", "Pase")} {stepIndex + 1}
         </span>
       </div>
 
@@ -796,7 +802,7 @@ function StepReferenceImage({
           {hasImage ? (
             <img
               src={imageUrl}
-              alt={`Referencia visual del paso ${stepIndex + 1} de ${recipeTitle}`}
+              alt={text(`Visual reference for step ${stepIndex + 1} of ${recipeTitle}`, `Referencia visual del paso ${stepIndex + 1} de ${recipeTitle}`)}
               loading="lazy"
               decoding="async"
               className="h-full w-full object-cover"
@@ -815,7 +821,7 @@ function StepReferenceImage({
                 className="motion-press inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#ff642d] px-4 text-xs font-black text-white shadow-[0_10px_20px_rgba(255,100,45,0.18)] hover:bg-[#f05a19] disabled:cursor-not-allowed disabled:opacity-70"
               >
                 {generating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ImageIcon className="h-3.5 w-3.5" />}
-                {generating ? "Generando" : "Generar imagen"}
+                {generating ? text("Generating", "Generando") : text("Generate image", "Generar imagen")}
               </button>
             </div>
           )}
@@ -836,14 +842,15 @@ function BowlChallenge({ ingredients, selected, professionalMode, onToggle, onAd
   onToggle: (item: string) => void;
   onAddAll: () => void;
 }) {
+  const { text } = useTranslation();
   return (
     <div className="rounded-[20px] border border-[#eee5db] bg-[#fffdf9] p-5">
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2 font-black text-[#332b25]">
-          <Soup className="w-5 h-5 text-[#f2a200]" /> {professionalMode ? "Mise en place" : "Ingredientes en juego"}
+          <Soup className="w-5 h-5 text-[#f2a200]" /> {professionalMode ? "Mise en place" : text("Ingredients in play", "Ingredientes en juego")}
         </div>
         <button type="button" onClick={onAddAll} className="text-xs font-black text-[#ff642d] hover:underline">
-          {professionalMode ? "Marcar listo" : "Añadir todo"}
+          {professionalMode ? text("Mark ready", "Marcar listo") : text("Add all", "Añadir todo")}
         </button>
       </div>
       <div className="flex justify-center mb-5">
@@ -852,7 +859,7 @@ function BowlChallenge({ ingredients, selected, professionalMode, onToggle, onAd
         </div>
       </div>
       {ingredients.length === 0 ? (
-        <p className="text-sm text-gray-400 text-center">{professionalMode ? "Sin mise en place adicional." : "No necesitas ingredientes extra aquí."}</p>
+        <p className="text-sm text-gray-400 text-center">{professionalMode ? text("No additional mise en place.", "Sin mise en place adicional.") : text("You do not need extra ingredients here.", "No necesitas ingredientes extra aquí.")}</p>
       ) : (
         <div className="flex flex-wrap gap-2">
           {ingredients.map((ing) => {
@@ -918,6 +925,7 @@ function formatClock(seconds: number): string {
   return `${minutes}:${remainingSeconds}`;
 }
 function HelpPanel({ recipe, step }: { recipe: Recipe; step: RecipeStep }) {
+  const { text } = useTranslation();
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -942,7 +950,7 @@ function HelpPanel({ recipe, step }: { recipe: Recipe; step: RecipeStep }) {
       setAnswer(response);
       setQuestion("");
     } catch (error) {
-      setAnswer("Ups, hubo un problema conectando con el asistente. Inténtalo de nuevo más tarde.");
+      setAnswer(text("There was a problem connecting to the assistant. Try again later.", "Hubo un problema conectando con el asistente. Inténtalo de nuevo más tarde."));
     } finally {
       setIsLoading(false);
     }
@@ -952,7 +960,7 @@ function HelpPanel({ recipe, step }: { recipe: Recipe; step: RecipeStep }) {
     <div className="space-y-3 text-sm">
       <form onSubmit={handleSubmit} className="rounded-xl border border-primary/20 bg-secondary/60 p-3">
         <label htmlFor="cook-step-question" className="mb-2 block font-semibold text-foreground flex items-center gap-2">
-          Pregunta sobre este paso al Asistente IA <Sparkles className="w-4 h-4 text-primary" />
+          {text("Ask the AI assistant about this step", "Pregunta sobre este paso al Asistente IA")} <Sparkles className="w-4 h-4 text-primary" />
         </label>
         <div className="flex gap-2">
           <input
@@ -961,14 +969,14 @@ function HelpPanel({ recipe, step }: { recipe: Recipe; step: RecipeStep }) {
             onChange={(event) => setQuestion(event.target.value)}
             disabled={isLoading}
             className="min-w-0 flex-1 rounded-xl border border-border bg-white px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-            placeholder="Ej: ¿cómo sé si está dorado?"
+            placeholder={text("E.g. how do I know when it is golden?", "Ej: ¿cómo sé si está dorado?")}
           />
           <button
             type="submit"
             disabled={isLoading || !question.trim()}
             className="motion-press flex items-center justify-center gap-2 rounded-xl bg-primary px-3 py-2 font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50 min-w-[110px]"
           >
-            {isLoading ? <><Loader2 className="w-4 h-4 animate-spin" /> Pensando</> : "Preguntar"}
+            {isLoading ? <><Loader2 className="w-4 h-4 animate-spin" /> {text("Thinking", "Pensando")}</> : text("Ask", "Preguntar")}
           </button>
         </div>
         {answer && (
@@ -979,10 +987,10 @@ function HelpPanel({ recipe, step }: { recipe: Recipe; step: RecipeStep }) {
         )}
       </form>
 
-      <HelpBlock title="Ahora busca" items={[step.visualCue || "Una textura y color coherentes con la instrucción."]} />
-      {done.length > 0 && <HelpBlock title="Listo cuando" items={done} />}
-      {mistakes.length > 0 && <HelpBlock title="Evita" items={mistakes} />}
-      {substitutions.length > 0 && <HelpBlock title="Sustituciones" items={substitutions} />}
+      <HelpBlock title={text("Look for", "Ahora busca")} items={[step.visualCue || text("A texture and color consistent with the instruction.", "Una textura y color coherentes con la instrucción.")]} />
+      {done.length > 0 && <HelpBlock title={text("Ready when", "Listo cuando")} items={done} />}
+      {mistakes.length > 0 && <HelpBlock title={text("Avoid", "Evita")} items={mistakes} />}
+      {substitutions.length > 0 && <HelpBlock title={text("Substitutions", "Sustituciones")} items={substitutions} />}
     </div>
   );
 }

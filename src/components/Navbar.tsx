@@ -26,7 +26,7 @@ export function Navbar({ isSidebar }: { isSidebar?: boolean }) {
   const user = useAuthStore((s) => s.user);
   const isPremium = useAuthStore((s) => s.isPremium);
   const navigate = useNavigate();
-  const { t } = useTranslation();
+  const { t, text } = useTranslation();
 
   const handleLogout = async () => {
     await authRepository.logout();
@@ -70,11 +70,11 @@ export function Navbar({ isSidebar }: { isSidebar?: boolean }) {
             <>
               {isPremium ? (
                 <div className="flex items-center gap-2 rounded-xl bg-secondary px-3 py-2 text-sm font-bold text-foreground">
-                  <Crown className="h-4 w-4" /> Premium Activo
+                  <Crown className="h-4 w-4" /> {text("Premium active", "Premium activo")}
                 </div>
               ) : (
                 <Button variant="outline" asChild className="motion-press w-full justify-start rounded-xl border-primary/35 text-foreground hover:bg-secondary">
-                  <Link to="/pricing"><Crown className="mr-2 h-4 w-4" /> Ser Premium</Link>
+                  <Link to="/pricing"><Crown className="mr-2 h-4 w-4" /> {text("Go Premium", "Ser Premium")}</Link>
                 </Button>
               )}
               
@@ -89,10 +89,10 @@ export function Navbar({ isSidebar }: { isSidebar?: boolean }) {
           ) : (
             <>
               <Button variant="outline" asChild className="motion-press w-full rounded-xl border-border text-muted-foreground">
-                <Link to="/login">Entrar</Link>
+                <Link to="/login">{text("Sign in", "Entrar")}</Link>
               </Button>
               <Button asChild className="motion-press w-full rounded-xl bg-primary font-bold text-primary-foreground shadow-soft hover:bg-primary/90">
-                <Link to="/register">Registrarse</Link>
+                <Link to="/register">{text("Register", "Registrarse")}</Link>
               </Button>
             </>
           )}
@@ -114,10 +114,10 @@ export function Navbar({ isSidebar }: { isSidebar?: boolean }) {
           {!user && (
             <>
               <Button variant="ghost" size="sm" asChild className="motion-press rounded-xl font-bold">
-                <Link to="/login">Entrar</Link>
+                <Link to="/login">{text("Sign in", "Entrar")}</Link>
               </Button>
               <Button size="sm" asChild className="motion-press rounded-xl bg-primary font-bold text-primary-foreground hover:bg-primary/90">
-                <Link to="/register">Crear cuenta</Link>
+                <Link to="/register">{text("Create account", "Crear cuenta")}</Link>
               </Button>
             </>
           )}

@@ -15,6 +15,7 @@ import { useRecipeStore } from "@/features/recipe-view/recipeStore";
 import { toast } from "sonner";
 import { SavedRecipeCard } from "./SavedRecipeCard";
 import { useDeleteRecipe, useSavedRecipes } from "./useSavedRecipes";
+import { useTranslation } from "@/i18n/LanguageProvider";
 
 type SortMode = "recent" | "name" | "time";
 
@@ -29,6 +30,7 @@ export default function SavedRecipesPage() {
   const del = useDeleteRecipe(user?.uid);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortMode>("recent");
+  const { text } = useTranslation();
 
   const filtered = useMemo(() => {
     const recipes = data ? [...data] : [];
@@ -46,27 +48,27 @@ export default function SavedRecipesPage() {
     return matched;
   }, [data, query, sort]);
 
-  if (isLoading) return <LoadingView label="Cargando recetas..." />;
+  if (isLoading) return <LoadingView label={text("Loading recipes...", "Cargando recetas...")} />;
 
   return (
     <div>
-      <Seo title="Mis recetas - NotCooked" description="Tu colección personal de recetas guardadas. Búscalas, edítalas y cocínalas paso a paso." path="/saved" noIndex />
-      <PageHeader title="Mis recetas" subtitle={`${data?.length ?? 0} recetas guardadas en tu colección`} />
+      <Seo title={text("My recipes - NotCooked", "Mis recetas - NotCooked")} description={text("Your personal collection of saved recipes. Search, edit and cook them step by step.", "Tu colección personal de recetas guardadas. Búscalas, edítalas y cocínalas paso a paso.")} path="/saved" noIndex />
+      <PageHeader title={text("My recipes", "Mis recetas")} subtitle={text(`${data?.length ?? 0} recipes saved in your collection`, `${data?.length ?? 0} recetas guardadas en tu colección`)} />
 
       <div className="mb-6 grid gap-4 lg:grid-cols-[1fr_auto] lg:items-start">
         <div className="grid gap-3 sm:grid-cols-[1fr_210px]">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input className="pl-9" placeholder="Buscar por nombre o descripción..." value={query} onChange={(event) => setQuery(event.target.value)} />
+            <Input className="pl-9" placeholder={text("Search by name or description...", "Buscar por nombre o descripción...")} value={query} onChange={(event) => setQuery(event.target.value)} />
           </div>
           <Select value={sort} onValueChange={(value) => setSort(value as SortMode)}>
             <SelectTrigger>
-              <SelectValue placeholder="Ordenar" />
+              <SelectValue placeholder={text("Sort", "Ordenar")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="recent"><ArrowDownAZ className="mr-2 h-4 w-4" />Recientes</SelectItem>
-              <SelectItem value="name">Nombre</SelectItem>
-              <SelectItem value="time"><Clock className="mr-2 h-4 w-4" />Más rápidas</SelectItem>
+              <SelectItem value="recent"><ArrowDownAZ className="mr-2 h-4 w-4" />{text("Recent", "Recientes")}</SelectItem>
+              <SelectItem value="name">{text("Name", "Nombre")}</SelectItem>
+              <SelectItem value="time"><Clock className="mr-2 h-4 w-4" />{text("Fastest", "Más rápidas")}</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -75,9 +77,9 @@ export default function SavedRecipesPage() {
 
       {!filtered.length ? (
         <EmptyState
-          title={query ? "Sin resultados" : "Aún no tienes recetas"}
-          description={query ? "Prueba con otra búsqueda." : "Genera tu primera receta con IA."}
-          action={!query && <PremiumButton onClick={() => navigate("/generate")}><Sparkles className="mr-2 h-4 w-4" />Generar</PremiumButton>}
+          title={query ? text("No results", "Sin resultados") : text("You have no recipes yet", "Aún no tienes recetas")}
+          description={query ? text("Try another search.", "Prueba con otra búsqueda.") : text("Generate your first AI recipe.", "Genera tu primera receta con IA.")}
+          action={!query && <PremiumButton onClick={() => navigate("/generate")}><Sparkles className="mr-2 h-4 w-4" />{text("Generate", "Generar")}</PremiumButton>}
         />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -90,9 +92,9 @@ export default function SavedRecipesPage() {
                   if (!recipe.id) return;
                   try {
                     await del.mutateAsync(recipe.id);
-                    toast.success("Eliminada");
+                    toast.success(text("Deleted", "Eliminada"));
                   } catch {
-                    toast.error("No se pudo eliminar");
+                    toast.error(text("Could not delete", "No se pudo eliminar"));
                   }
                 }}
               />

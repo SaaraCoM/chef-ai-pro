@@ -21,17 +21,17 @@ function MissingSupabaseConfigView() {
         <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-destructive/10 text-destructive">
           <AlertTriangle className="h-6 w-6" />
         </div>
-        <h1 className="mb-3 text-2xl font-semibold">Falta configurar Supabase</h1>
+        <h1 className="mb-3 text-2xl font-semibold">Supabase configuration is missing</h1>
         <p className="text-sm leading-6 text-muted-foreground">
-          La app no puede arrancar porque esta Preview no tiene las variables públicas de Supabase.
-          Añádelas en Vercel para los entornos Preview y Production y vuelve a desplegar.
+          The app cannot start because this preview is missing the public Supabase variables.
+          Add them in Vercel for the Preview and Production environments, then redeploy.
         </p>
         <div className="mt-5 rounded-xl border border-border bg-muted/50 p-4 text-sm">
-          <p className="mb-2 font-medium">Variables necesarias:</p>
+          <p className="mb-2 font-medium">Required variables:</p>
           <ul className="space-y-1 font-mono text-xs text-muted-foreground">
             <li>VITE_SUPABASE_URL</li>
-            <li>VITE_SUPABASE_PUBLISHABLE_KEY o VITE_SUPABASE_ANON_KEY</li>
-            <li>VITE_SUPABASE_PROJECT_ID opcional</li>
+            <li>VITE_SUPABASE_PUBLISHABLE_KEY or VITE_SUPABASE_ANON_KEY</li>
+            <li>VITE_SUPABASE_PROJECT_ID (optional)</li>
           </ul>
         </div>
       </section>

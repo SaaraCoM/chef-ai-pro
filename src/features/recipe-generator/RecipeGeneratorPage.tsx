@@ -25,6 +25,8 @@ import { PremiumButton } from "@/components/PremiumButton";
 import { SectionCard } from "@/components/SectionCard";
 import { Seo } from "@/components/Seo";
 import { analyticsService } from "@/services/analyticsService";
+import { useTranslation } from "@/i18n/LanguageProvider";
+import { localizeDomainLabel } from "@/i18n/domainLabels";
 import { UsageStatusCard } from "@/features/freemium/UsageStatusCard";
 import { PremiumModal } from "@/features/freemium/PremiumModal";
 import { useInvalidateUsage, useUsageLimits } from "@/features/freemium/useUsageLimits";
@@ -57,6 +59,7 @@ export default function RecipeGeneratorPage() {
   const [tutorialGenerating, setTutorialGenerating] = useState(false);
   const submittingRef = useRef(false);
   const isTutorial = searchParams.get("tutorial") === "recipe";
+  const { language, text } = useTranslation();
 
   const form = useForm<RecipeGeneratorForm>({
     resolver: zodResolver(recipeGeneratorSchema),
@@ -152,7 +155,7 @@ export default function RecipeGeneratorPage() {
   const surpriseMe = () => {
     const idea = RECIPE_IDEAS[Math.floor(Math.random() * RECIPE_IDEAS.length)];
     applyIdea(idea);
-    toast.info("Idea cargada en el formulario");
+    toast.info(text("Idea added to the form", "Idea cargada en el formulario"));
   };
 
   const onSubmit = async (raw: RecipeGeneratorForm) => {
@@ -164,20 +167,20 @@ export default function RecipeGeneratorPage() {
       data = recipeGeneratorSchema.parse(raw) as RecipeGeneratorParsed;
     } catch {
       submittingRef.current = false;
-      toast.error("Revisa los campos de la receta.");
+      toast.error(text("Review the recipe fields.", "Revisa los campos de la receta."));
       return;
     }
 
     if (!data.mainIngredient.trim() && !data.desiredDish.trim()) {
       submittingRef.current = false;
-      toast.error("Indica al menos un ingrediente principal o un plato deseado.");
+      toast.error(text("Enter at least a main ingredient or desired dish.", "Indica al menos un ingrediente principal o un plato deseado."));
       return;
     }
 
     if (isTutorial) {
       if (!tutorialDishReady) {
         submittingRef.current = false;
-        toast.info("Escribe arroz con pollo para continuar el tutorial.");
+        toast.info(text("Type chicken and rice to continue the tutorial.", "Escribe arroz con pollo para continuar el tutorial."));
         return;
       }
       setTutorialGenerating(true);
@@ -189,10 +192,10 @@ export default function RecipeGeneratorPage() {
           localStorage.setItem(`notcooked-import-tutorial-pending-${user.uid}`, "true");
         }
         setSearchParams({}, { replace: true });
-        toast.success("Receta de tutorial cargada. Abrimos el modo cocinar.");
+        toast.success(text("Tutorial recipe loaded. Opening cooking mode.", "Receta de tutorial cargada. Abrimos el modo cocinar."));
         navigate("/cook");
       } catch {
-        toast.error("No se pudo cargar la receta del tutorial");
+        toast.error(text("Could not load the tutorial recipe", "No se pudo cargar la receta del tutorial"));
       } finally {
         setTutorialGenerating(false);
         submittingRef.current = false;
@@ -218,10 +221,10 @@ export default function RecipeGeneratorPage() {
       });
       if (user && !usage.isPremium) invalidateUsage();
       setRecipe(recipe);
-      toast.success(recipe.imageUrl ? "Receta e imagen generadas" : "Receta generada");
+      toast.success(recipe.imageUrl ? text("Recipe and image generated", "Receta e imagen generadas") : text("Recipe generated", "Receta generada"));
       navigate("/recipe");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se pudo generar la receta");
+      toast.error(error instanceof Error ? error.message : text("Could not generate the recipe", "No se pudo generar la receta"));
     } finally {
       submittingRef.current = false;
     }
@@ -230,18 +233,18 @@ export default function RecipeGeneratorPage() {
   return (
     <div>
       <Seo
-        title="Generar receta con IA - NotCooked"
-        description="Crea recetas personalizadas con IA según tus ingredientes, utensilios, raciones y restricciones alimentarias."
+        title={text("Generate an AI recipe - NotCooked", "Generar receta con IA - NotCooked")}
+        description={text("Create personalized AI recipes from your ingredients, tools, servings and dietary needs.", "Crea recetas personalizadas con IA según tus ingredientes, utensilios, raciones y restricciones alimentarias.")}
         path="/generate"
         noIndex
       />
       <PageHeader
-        title={isTutorial ? "Tutorial: generar una receta" : "Generar receta con IA"}
-        subtitle={isTutorial ? "Aprende usando la interfaz real. Escribe el plato, revisa las raciones y genera una receta preparada desde cache." : "Pide un plato concreto o empieza desde un ingrediente. Rellena al menos uno y NotCooked genera la receta."}
+        title={isTutorial ? text("Tutorial: generate a recipe", "Tutorial: generar una receta") : text("Generate an AI recipe", "Generar receta con IA")}
+        subtitle={isTutorial ? text("Learn with the real interface. Enter the dish, review servings and load the cached tutorial recipe.", "Aprende usando la interfaz real. Escribe el plato, revisa las raciones y genera una receta preparada desde cache.") : text("Ask for a specific dish or start with an ingredient. Fill in at least one field and NotCooked generates the recipe.", "Pide un plato concreto o empieza desde un ingrediente. Rellena al menos uno y NotCooked genera la receta.")}
         actions={
           <Button type="button" variant="outline" onClick={surpriseMe} disabled={generator.isPending || tutorialGenerating || isTutorial}>
             <Shuffle className="mr-2 h-4 w-4" />
-            Sorpréndeme
+            {text("Surprise me", "Sorpréndeme")}
           </Button>
         }
       />
@@ -254,20 +257,20 @@ export default function RecipeGeneratorPage() {
         <div className="tutorial-guide-panel mb-6 rounded-2xl border border-primary/30 bg-card p-4 shadow-soft sm:p-5">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <p className="font-extrabold">Tutorial guiado</p>
+              <p className="font-extrabold">{text("Guided tutorial", "Tutorial guiado")}</p>
               <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                Sigue el foco naranja. Primero escribe <strong>arroz con pollo</strong>, luego pulsa el botón iluminado. No se llama a la IA: la receta sale del cache del tutorial.
+                {text("Follow the orange focus. First type chicken and rice, then press the highlighted button. This uses a cached tutorial recipe.", "Sigue el foco naranja. Primero escribe arroz con pollo, luego pulsa el botón iluminado. No se llama a la IA: la receta sale del cache del tutorial.")}
               </p>
             </div>
             <div className="grid gap-2 text-sm sm:grid-cols-3 lg:min-w-[430px]">
               <span className={cn("rounded-full border px-3 py-2 font-bold", !tutorialDishReady ? "border-primary bg-primary text-primary-foreground" : "border-accent bg-accent/10 text-accent")}>
-                1. Escribe arroz con pollo
+                {text("1. Type chicken and rice", "1. Escribe arroz con pollo")}
               </span>
               <span className={cn("rounded-full border px-3 py-2 font-bold", tutorialDishReady ? "border-primary/40 bg-primary/10 text-primary" : "border-border bg-muted text-muted-foreground")}>
-                2. Revisa 2 raciones
+                {text("2. Review 2 servings", "2. Revisa 2 raciones")}
               </span>
               <span className={cn("rounded-full border px-3 py-2 font-bold", tutorialDishReady ? "border-primary bg-primary text-primary-foreground tutorial-button-glow" : "border-border bg-muted text-muted-foreground")}>
-                3. Genera
+                {text("3. Generate", "3. Genera")}
               </span>
             </div>
           </div>
@@ -275,13 +278,13 @@ export default function RecipeGeneratorPage() {
       ) : null}
 
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-        <SectionCard title="Elige cómo quieres empezar" icon={<Sparkles className="h-5 w-5" />}>
+        <SectionCard title={text("Choose how to start", "Elige cómo quieres empezar")} icon={<Sparkles className="h-5 w-5" />}>
           <div className="grid gap-5 lg:grid-cols-2">
             <div className={cn("relative border-y border-primary/25 bg-primary/5 py-4 sm:border sm:p-4", isTutorial && !tutorialDishReady && "tutorial-spotlight")}>
               {isTutorial && !tutorialDishReady ? (
                 <div className="tutorial-callout mb-4 rounded-2xl border border-primary/30 bg-card px-4 py-3 text-sm shadow-elegant">
-                  <p className="font-extrabold text-primary">Escribe el plato exacto</p>
-                  <p className="mt-1 text-muted-foreground">Teclea <strong>arroz con pollo</strong> en este campo para desbloquear el siguiente paso.</p>
+                  <p className="font-extrabold text-primary">{text("Enter the exact dish", "Escribe el plato exacto")}</p>
+                  <p className="mt-1 text-muted-foreground">{text("Type chicken and rice in this field to unlock the next step.", "Teclea arroz con pollo en este campo para desbloquear el siguiente paso.")}</p>
                 </div>
               ) : null}
               <div className="mb-3 flex items-center gap-3">
@@ -289,15 +292,15 @@ export default function RecipeGeneratorPage() {
                   <Search className="h-5 w-5" />
                 </span>
                 <div>
-                  <p className="font-bold">Quiero una receta específica</p>
-                  <p className="text-sm leading-5 text-muted-foreground">Escribe el plato: curry, risotto, ramen, tortilla...</p>
+                  <p className="font-bold">{text("I want a specific recipe", "Quiero una receta específica")}</p>
+                  <p className="text-sm leading-5 text-muted-foreground">{text("Enter the dish: curry, risotto, ramen, omelette...", "Escribe el plato: curry, risotto, ramen, tortilla...")}</p>
                 </div>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="desiredDish">Plato deseado (opcional)</Label>
+                <Label htmlFor="desiredDish">{text("Desired dish (optional)", "Plato deseado (opcional)")}</Label>
                 <Input
                   id="desiredDish"
-                  placeholder={isTutorial ? "Escribe: arroz con pollo" : "Ej. risotto de limón, curry cremoso..."}
+                  placeholder={isTutorial ? text("Type: chicken and rice", "Escribe: arroz con pollo") : text("E.g. lemon risotto, creamy curry...", "Ej. risotto de limón, curry cremoso...")}
                   autoFocus={isTutorial}
                   className={cn(isTutorial && !tutorialDishReady && "border-primary bg-primary/5 text-lg font-extrabold shadow-elegant")}
                   {...form.register("desiredDish")}
@@ -311,24 +314,24 @@ export default function RecipeGeneratorPage() {
                   <Utensils className="h-5 w-5" />
                 </span>
                 <div>
-                  <p className="font-bold">Tengo un ingrediente principal</p>
-                  <p className="text-sm leading-5 text-muted-foreground">La IA propone una receta alrededor de lo que ya tienes.</p>
+                  <p className="font-bold">{text("I have a main ingredient", "Tengo un ingrediente principal")}</p>
+                  <p className="text-sm leading-5 text-muted-foreground">{text("AI builds a recipe around what you already have.", "La IA propone una receta alrededor de lo que ya tienes.")}</p>
                 </div>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="mainIngredient">Ingrediente principal (opcional)</Label>
-                <Input id="mainIngredient" placeholder="Ej. pollo, lentejas, salmón..." {...form.register("mainIngredient")} />
+                <Label htmlFor="mainIngredient">{text("Main ingredient (optional)", "Ingrediente principal (opcional)")}</Label>
+                <Input id="mainIngredient" placeholder={text("E.g. chicken, lentils, salmon...", "Ej. pollo, lentejas, salmón...")} {...form.register("mainIngredient")} />
               </div>
             </div>
           </div>
 
           <p className="mt-4 border-y border-border/80 bg-secondary/70 px-4 py-3 text-sm font-semibold text-muted-foreground">
-            Puedes usar uno o ambos campos. La generación sigue funcionando igual: la IA crea la receta y después la abre en la vista de receta.
+            {text("You can use one or both fields. AI creates the recipe and then opens it in the recipe view.", "Puedes usar uno o ambos campos. La generación sigue funcionando igual: la IA crea la receta y después la abre en la vista de receta.")}
           </p>
 
           <div className="mt-5 space-y-2">
             <div className="flex items-center justify-between gap-3">
-              <Label htmlFor="recipeDetails">Detalles para afinar la receta</Label>
+              <Label htmlFor="recipeDetails">{text("Details to refine the recipe", "Detalles para afinar la receta")}</Label>
               <span className="text-xs font-semibold text-muted-foreground">
                 {(form.watch("recipeDetails") ?? "").length}/360
               </span>
@@ -336,7 +339,7 @@ export default function RecipeGeneratorPage() {
             <Textarea
               id="recipeDetails"
               maxLength={360}
-              placeholder="Añade detalles culinarios: textura, utensilios, estilo, presentación, ingredientes visibles, nivel de dificultad..."
+              placeholder={text("Add culinary details: texture, tools, style, presentation, visible ingredients, difficulty...", "Añade detalles culinarios: textura, utensilios, estilo, presentación, ingredientes visibles, nivel de dificultad...")}
               className="min-h-[92px] resize-none bg-background text-foreground placeholder:text-muted-foreground"
               {...form.register("recipeDetails")}
             />
@@ -344,7 +347,7 @@ export default function RecipeGeneratorPage() {
               <p className="text-sm text-destructive">{form.formState.errors.recipeDetails.message}</p>
             ) : (
               <p className="text-sm text-muted-foreground">
-                Ej. “con Thermomix”, “cafetera Dolce Gusto nivel 3”, “más cremoso”, “sin freír” o “presentación sencilla”.
+                {text("E.g. with Thermomix, Dolce Gusto level 3, creamier, no frying or simple presentation.", "Ej. con Thermomix, cafetera Dolce Gusto nivel 3, más cremoso, sin freír o presentación sencilla.")}
               </p>
             )}
           </div>
@@ -352,34 +355,43 @@ export default function RecipeGeneratorPage() {
           <div className="mt-5">
             <p className="mb-2 flex items-center gap-2 text-sm font-bold">
               <Wand2 className="h-4 w-4 text-primary" />
-              Ideas rápidas
+              {text("Quick ideas", "Ideas rápidas")}
             </p>
             <div className="flex flex-wrap gap-2">
-              {RECIPE_IDEAS.map((idea) => (
-                <button
-                  key={`${idea.ingredient}-${idea.dish}`}
-                  type="button"
-                  onClick={() => applyIdea(idea)}
-                  className="motion-chip rounded-full border border-border bg-card px-3 py-1.5 text-sm font-semibold hover:border-primary/50 hover:bg-secondary/70 hover:text-foreground"
-                >
-                  {idea.ingredient} + {idea.dish}
-                </button>
-              ))}
+              {RECIPE_IDEAS.map((idea) => {
+                const dishLabel = idea.dish === "curry cremoso"
+                  ? text("creamy curry", "curry cremoso")
+                  : idea.dish === "bowl con arroz"
+                    ? text("rice bowl", "bowl con arroz")
+                    : idea.dish === "pasta ligera"
+                      ? text("light pasta", "pasta ligera")
+                      : text("quick stew", "guiso rápido");
+                return (
+                  <button
+                    key={`${idea.ingredient}-${idea.dish}`}
+                    type="button"
+                    onClick={() => applyIdea(idea)}
+                    className="motion-chip rounded-full border border-border bg-card px-3 py-1.5 text-sm font-semibold hover:border-primary/50 hover:bg-secondary/70 hover:text-foreground"
+                  >
+                    {localizeDomainLabel(idea.ingredient, language)} + {dishLabel}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
           <div className="mt-5 space-y-2">
-            <Label>Raciones</Label>
+            <Label>{text("Servings", "Raciones")}</Label>
             <Controller
               control={form.control}
               name="servings"
               render={({ field }) => (
                 <div className="flex items-center gap-3">
-                  <Button aria-label="Disminuir raciones" type="button" variant="outline" size="icon" onClick={() => field.onChange(Math.max(1, field.value - 1))}>
+                  <Button aria-label={text("Decrease servings", "Disminuir raciones")} type="button" variant="outline" size="icon" onClick={() => field.onChange(Math.max(1, field.value - 1))}>
                     <Minus className="h-4 w-4" />
                   </Button>
                   <span className="min-w-[3rem] text-center text-2xl font-extrabold tabular-nums">{field.value}</span>
-                  <Button aria-label="Aumentar raciones" type="button" variant="outline" size="icon" onClick={() => field.onChange(Math.min(20, field.value + 1))}>
+                  <Button aria-label={text("Increase servings", "Aumentar raciones")} type="button" variant="outline" size="icon" onClick={() => field.onChange(Math.min(20, field.value + 1))}>
                     <Plus className="h-4 w-4" />
                   </Button>
                 </div>
@@ -388,11 +400,11 @@ export default function RecipeGeneratorPage() {
           </div>
         </SectionCard>
 
-        <SectionCard title="Utensilios de cocina" icon={<ChefHat className="h-5 w-5" />}>
+        <SectionCard title={text("Kitchen tools", "Utensilios de cocina")} icon={<ChefHat className="h-5 w-5" />}>
           <div className="mb-4 flex flex-wrap gap-2 text-xs font-semibold text-muted-foreground">
-            <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-emerald-700">Verde: lo tengo y quiero usarlo</span>
-            <span className="rounded-full border border-red-200 bg-red-50 px-3 py-1 text-red-700">Rojo: no lo tengo</span>
-            <span className="rounded-full border border-border bg-muted px-3 py-1">Gris: se puede usar, pero mejor evitarlo</span>
+            <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-emerald-700">{text("Green: available and preferred", "Verde: lo tengo y quiero usarlo")}</span>
+            <span className="rounded-full border border-red-200 bg-red-50 px-3 py-1 text-red-700">{text("Red: unavailable", "Rojo: no lo tengo")}</span>
+            <span className="rounded-full border border-border bg-muted px-3 py-1">{text("Gray: allowed, but best avoided", "Gris: se puede usar, pero mejor evitarlo")}</span>
           </div>
           <Controller
             control={form.control}
@@ -415,7 +427,7 @@ export default function RecipeGeneratorPage() {
                         !available && !unavailable && "border-border bg-card text-muted-foreground hover:border-primary/50 hover:text-foreground"
                       )}
                     >
-                      {tool}
+                      {localizeDomainLabel(tool, language)}
                     </button>
                   );
                 })}
@@ -424,7 +436,7 @@ export default function RecipeGeneratorPage() {
           />
         </SectionCard>
 
-        <SectionCard title="Restricciones alimentarias" icon={<CheckCircle2 className="h-5 w-5" />}>
+        <SectionCard title={text("Dietary restrictions", "Restricciones alimentarias")} icon={<CheckCircle2 className="h-5 w-5" />}>
           <Controller
             control={form.control}
             name="dietaryRestrictions"
@@ -445,7 +457,7 @@ export default function RecipeGeneratorPage() {
                       )}
                     >
                       {active && <CheckCircle2 className="mr-1.5 h-4 w-4" />}
-                      {diet}
+                      {localizeDomainLabel(diet, language)}
                     </button>
                   );
                 })}
@@ -456,9 +468,9 @@ export default function RecipeGeneratorPage() {
 
         {(generator.isPending || tutorialGenerating) && (
           <AIGenerationPanel
-            title={isTutorial ? "Cargando receta de ejemplo" : "La IA está componiendo tu receta"}
-            description={isTutorial ? "Simulando la generación y recuperando arroz con pollo desde el cache del tutorial." : "Analizando ingredientes, raciones, técnicas, tiempos y nutrición. Si Gemini está ocupado, mantenemos la solicitud activa para evitar cortes prematuros."}
-            steps={["Ingredientes", "Pasos", "Nutrición"]}
+            title={isTutorial ? text("Loading sample recipe", "Cargando receta de ejemplo") : text("AI is composing your recipe", "La IA está componiendo tu receta")}
+            description={isTutorial ? text("Simulating generation and loading the cached tutorial recipe.", "Simulando la generación y recuperando arroz con pollo desde el cache del tutorial.") : text("Analyzing ingredients, servings, techniques, timing and nutrition.", "Analizando ingredientes, raciones, técnicas, tiempos y nutrición.")}
+            steps={[text("Ingredients", "Ingredientes"), text("Steps", "Pasos"), text("Nutrition", "Nutrición")]}
           />
         )}
 
@@ -466,8 +478,8 @@ export default function RecipeGeneratorPage() {
           <div className="relative">
             {isTutorial && tutorialDishReady && !tutorialGenerating ? (
               <div className="tutorial-callout mb-3 rounded-2xl border border-primary/30 bg-card px-4 py-3 text-sm shadow-elegant">
-                <p className="font-extrabold text-primary">Ahora pulsa aquí</p>
-                <p className="mt-1 text-muted-foreground">Simularemos la generación y abriremos la receta fija del tutorial.</p>
+                <p className="font-extrabold text-primary">{text("Now press here", "Ahora pulsa aquí")}</p>
+                <p className="mt-1 text-muted-foreground">{text("We will simulate generation and open the tutorial recipe.", "Simularemos la generación y abriremos la receta fija del tutorial.")}</p>
               </div>
             ) : null}
             <PremiumButton
@@ -479,12 +491,12 @@ export default function RecipeGeneratorPage() {
               {generator.isPending || tutorialGenerating ? (
                 <>
                   <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                  Generando...
+                  {text("Generating...", "Generando...")}
                 </>
               ) : (
                 <>
                   <Sparkles className="mr-2 h-5 w-5" />
-                  {isTutorial ? "Generar arroz con pollo" : "Generar receta"}
+                  {isTutorial ? text("Generate chicken and rice", "Generar arroz con pollo") : text("Generate recipe", "Generar receta")}
                 </>
               )}
             </PremiumButton>
@@ -495,8 +507,8 @@ export default function RecipeGeneratorPage() {
       <PremiumModal
         open={premiumOpen}
         onOpenChange={setPremiumOpen}
-        title="Has alcanzado el límite diario gratuito"
-        description={`Como usuario gratuito puedes generar ${usage.recipesLimit} recetas al día. Hazte Premium para generar sin límites.`}
+        title={text("You reached the free daily limit", "Has alcanzado el límite diario gratuito")}
+        description={text(`Free users can generate ${usage.recipesLimit} recipes per day. Go Premium for unlimited recipes.`, `Como usuario gratuito puedes generar ${usage.recipesLimit} recetas al día. Hazte Premium para generar sin límites.`)}
       />
     </div>
   );

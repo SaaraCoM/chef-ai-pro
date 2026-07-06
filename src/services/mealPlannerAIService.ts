@@ -23,7 +23,7 @@ export function buildPlannerRecipeRequests(setup: PlannerSetupDraft, language: A
     unavailableTools: [],
     avoidedTools: [],
     dietaryRestrictions: setup.avoidedIngredients,
-    availableIngredients: setup.availableIngredients,
+    availableIngredients: [],
     mode: "classic",
     language,
   }));

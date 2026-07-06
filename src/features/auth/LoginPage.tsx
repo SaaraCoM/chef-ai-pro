@@ -18,6 +18,7 @@ import { analyticsService } from "@/services/analyticsService";
 const schema = z.object({
   email: z.string().email("Enter a valid email"),
   password: z.string().min(6, "Use at least 6 characters"),
+  rememberSession: z.boolean(),
 });
 
 type Form = z.infer<typeof schema>;
@@ -29,12 +30,12 @@ export default function LoginPage() {
   const fromLocation = (location.state as { from?: { pathname: string; search?: string } } | null)?.from;
   const from = fromLocation ? `${fromLocation.pathname}${fromLocation.search ?? ""}` : "/app";
 
-  const form = useForm<Form>({ resolver: zodResolver(schema), defaultValues: { email: "", password: "" } });
+  const form = useForm<Form>({ resolver: zodResolver(schema), defaultValues: { email: "", password: "", rememberSession: false } });
 
   const onSubmit = async (data: Form) => {
     setLoading(true);
     try {
-      const user = await authRepository.login(data.email, data.password);
+      const user = await authRepository.login(data.email, data.password, data.rememberSession);
       analyticsService.identify(user.uid, { user_state: "authenticated" });
       analyticsService.capture("login_completed", { user_state: "authenticated" });
       toast.success("Welcome back");
@@ -100,6 +101,17 @@ export default function LoginPage() {
               <Input id="email" type="email" autoComplete="email" {...form.register("email")} />
               {form.formState.errors.email && <p className="text-sm text-destructive">{form.formState.errors.email.message}</p>}
             </div>
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-background/70 p-3 text-sm">
+              <input
+                type="checkbox"
+                className="mt-0.5 h-4 w-4 rounded border-input accent-primary"
+                {...form.register("rememberSession")}
+              />
+              <span>
+                <span className="block font-semibold">Keep me signed in on this device</span>
+                <span className="mt-0.5 block text-muted-foreground">Use only on a private device. Otherwise the session ends when you close the browser.</span>
+              </span>
+            </label>
             <div className="space-y-2">
               <Label htmlFor="password">Password</Label>
               <Input id="password" type="password" autoComplete="current-password" {...form.register("password")} />

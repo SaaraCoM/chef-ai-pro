@@ -5,7 +5,7 @@ import type { RegistrationSurvey } from "@/models/registrationSurvey";
 export const authRepository = {
   current: () => authService.current(),
   subscribe: (cb: (u: AppUser | null) => void) => authService.subscribe(cb),
-  login: (email: string, password: string) => authService.login(email, password),
+  login: (email: string, password: string, rememberSession = false) => authService.login(email, password, rememberSession),
   register: (
     email: string,
     password: string,

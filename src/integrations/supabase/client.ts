@@ -9,9 +9,44 @@ import type { Database } from './types';
 const supabaseUrl = isConfigured ? env.supabaseUrl : 'https://not-configured.supabase.co';
 const supabaseAnonKey = isConfigured ? env.supabaseAnonKey : 'not-configured';
 
+const REMEMBER_SESSION_KEY = 'notcooked-remember-session';
+
+function rememberPreference() {
+  return window.localStorage.getItem(REMEMBER_SESSION_KEY);
+}
+
+const sessionStorageAdapter = {
+  getItem(key: string) {
+    const preference = rememberPreference();
+    if (preference === 'true') return window.localStorage.getItem(key);
+    if (preference === 'false') return window.sessionStorage.getItem(key);
+    // Backwards compatibility for sessions created before the checkbox existed.
+    return window.sessionStorage.getItem(key) ?? window.localStorage.getItem(key);
+  },
+  setItem(key: string, value: string) {
+    const target = rememberPreference() !== 'false'
+      ? window.localStorage
+      : window.sessionStorage;
+    target.setItem(key, value);
+  },
+  removeItem(key: string) {
+    window.localStorage.removeItem(key);
+    window.sessionStorage.removeItem(key);
+  },
+};
+
+export function setRememberSession(remember: boolean) {
+  window.localStorage.setItem(REMEMBER_SESSION_KEY, String(remember));
+  const inactiveStorage = remember ? window.sessionStorage : window.localStorage;
+  for (let index = inactiveStorage.length - 1; index >= 0; index -= 1) {
+    const key = inactiveStorage.key(index);
+    if (key?.startsWith('sb-') && key.endsWith('-auth-token')) inactiveStorage.removeItem(key);
+  }
+}
+
 export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
   auth: {
-    storage: localStorage,
+    storage: sessionStorageAdapter,
     persistSession: true,
     autoRefreshToken: true,
   }

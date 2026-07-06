@@ -15,6 +15,8 @@ import type { Recipe } from "@/models/recipe";
 import { Seo } from "@/components/Seo";
 import { shoppingListService } from "@/services/shoppingListService";
 import { useTranslation } from "@/i18n/LanguageProvider";
+import { MealPlannerSetup } from "./MealPlannerSetup";
+import { plannerSetupKey } from "./mealPlannerSetupModel";
 
 function addDays(iso: string, n: number): string {
   const d = new Date(iso + "T00:00:00");
@@ -24,6 +26,7 @@ function addDays(iso: string, n: number): string {
 
 export default function MealPlannerPage() {
   const user = useAuthStore((s) => s.user);
+  const profile = useAuthStore((s) => s.profile);
   const navigate = useNavigate();
   const { language, text } = useTranslation();
   const [weekStart, setWeekStart] = useState<string>(mealPlanService.weekStart());
@@ -31,6 +34,12 @@ export default function MealPlannerPage() {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [setupComplete, setSetupComplete] = useState(false);
+
+  useEffect(() => {
+    if (!user) return;
+    setSetupComplete(localStorage.getItem(`${plannerSetupKey(user.uid)}:complete`) === "true");
+  }, [user]);
 
   useEffect(() => {
     if (!user) return;
@@ -95,6 +104,33 @@ export default function MealPlannerPage() {
     }
   };
 
+  const completeSetup = async (generatedPlan: MealPlanData) => {
+    setPlan(generatedPlan);
+    setSetupComplete(true);
+    if (!user) return;
+    try {
+      await mealPlanService.upsertWeek(user.uid, weekStart, generatedPlan);
+      toast.success(text("Your meal plan is ready", "Tu Meal Plan está listo"));
+    } catch {
+      toast.error(text("The plan is ready locally, but could not be saved", "El plan está listo localmente, pero no se pudo guardar"));
+    }
+  };
+
+  if (user && !loading && !setupComplete) {
+    return (
+      <div>
+        <Seo title="Meal Planner setup — NotCooked" description={text("Create a weekly plan guided step by step.", "Crea un plan semanal guiado paso a paso.")} path="/planner" noIndex />
+        <MealPlannerSetup
+          uid={user.uid}
+          weekStart={weekStart}
+          recipes={recipes}
+          initialBudget={profile?.preferences.weeklyBudgetEuros ?? 50}
+          onComplete={completeSetup}
+        />
+      </div>
+    );
+  }
+
   return (
     <div>
       <Seo title="Meal planner — NotCooked" description={text("Plan your week with saved recipes in a simple calendar.", "Planifica la semana con tus recetas guardadas: organiza comidas y cenas en un calendario.")} path="/planner" noIndex />
@@ -105,6 +141,7 @@ export default function MealPlannerPage() {
           <>
             <Button variant="outline" onClick={() => setWeekStart(addDays(weekStart, -7))}>← {text("Previous week", "Semana anterior")}</Button>
             <Button variant="outline" onClick={() => setWeekStart(addDays(weekStart, 7))}>{text("Next week", "Semana siguiente")} →</Button>
+            <Button variant="outline" onClick={() => setSetupComplete(false)}>{text("Configure plan", "Configurar plan")}</Button>
             <Button onClick={save} disabled={saving || loading} className="bg-primary text-primary-foreground hover:bg-primary/90">
               {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
               {text("Save", "Guardar")}

@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { AppUser, UserPreferences } from "@/models/appUser";
 import type { RegistrationSurvey } from "@/models/registrationSurvey";
+import { setRememberSession } from "@/integrations/supabase/client";
 
 type SbUser = { id: string; email?: string | null; user_metadata?: Record<string, unknown> } | null | undefined;
 type SupabaseAuthError = Error & { code?: string; status?: number };
@@ -37,7 +38,8 @@ export const authService = {
     return () => sub.subscription.unsubscribe();
   },
 
-  async login(email: string, password: string): Promise<AppUser> {
+  async login(email: string, password: string, rememberSession = false): Promise<AppUser> {
+    setRememberSession(rememberSession);
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) throwAuthError(error);
     return toAppUser(data.user as SbUser)!;

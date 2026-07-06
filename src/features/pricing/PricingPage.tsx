@@ -22,7 +22,7 @@ export default function PricingPage() {
     text("Unlimited recipes with no daily limit", "Recetas ilimitadas sin límite diario"),
     text("Weekly meal planner", "Meal planner semanal"),
     text("Complete nutritional macros", "Macros nutricionales completas"),
-    "Batch cooking",
+    text("AI-generated weekly recipes", "Recetas semanales generadas por IA"),
     text("Full access to What's in my fridge", "Acceso completo a Qué hay en mi nevera"),
     text("Unlimited history", "Historial ilimitado"),
     text("Advanced PDF with techniques, mistakes, and variations", "PDF avanzado con técnicas, errores y variaciones"),
@@ -125,12 +125,12 @@ export default function PricingPage() {
     <div className="mx-auto max-w-6xl px-4 py-8 sm:py-12">
       <Seo
         title={text("Pricing and plans - NotCooked", "Precios y planes - NotCooked")}
-        description={text("NotCooked Premium plans with unlimited recipes, meal planning, batch cooking, and advanced PDF export.", "Planes Premium de NotCooked: recetas ilimitadas, meal planner, batch cooking y exportación PDF avanzada. Cancela cuando quieras.")}
+        description={text("NotCooked Premium plans with unlimited recipes, AI meal planning, and advanced PDF export.", "Planes Premium de NotCooked: recetas ilimitadas, meal planner con IA y exportación PDF avanzada. Cancela cuando quieras.")}
         path="/pricing"
       />
       <PageHeader
         title={text("Upgrade to Premium", "Hazte Premium")}
-        subtitle={text("Unlimited recipes, planner, batch cooking, and advanced exports.", "Recetas ilimitadas, planner, batch cooking y exportación avanzada para cocinar sin fricción.")}
+        subtitle={text("Unlimited recipes, AI planner, and advanced exports.", "Recetas ilimitadas, planner con IA y exportación avanzada para cocinar sin fricción.")}
       />
 
       {isPremium && (

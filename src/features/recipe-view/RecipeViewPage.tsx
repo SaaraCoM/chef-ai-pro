@@ -107,7 +107,7 @@ export default function RecipeViewPage() {
     }
   }, [id, user, recipe, setRecipe, text]);
 
-  // If recipe was persisted without full content (e.g. saved from Batch Cooking),
+  // If a legacy recipe was persisted without full content,
   // lazily generate the full recipe (steps, key points, etc.) and persist it.
   useEffect(() => {
     if (!recipe || !user || genFull || genFullAttempted === recipe.id) return;

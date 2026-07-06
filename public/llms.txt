@@ -2,7 +2,7 @@
 
 > Tu chef personal con IA: genera recetas adaptadas a tus ingredientes, utensilios y restricciones, cocina paso a paso y exporta a PDF.
 
-NotCooked es una aplicación web que crea recetas reproducibles con técnicas culinarias claras, ajusta raciones, sugiere sustituciones por intolerancias y planifica la semana (meal planner y batch cooking) para usuarios Premium.
+NotCooked es una aplicación web que crea recetas reproducibles con técnicas culinarias claras, ajusta raciones, sugiere sustituciones por intolerancias y genera planes semanales con recetas nuevas mediante IA para usuarios Premium.
 
 ## Pages
 

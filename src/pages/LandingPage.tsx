@@ -43,7 +43,7 @@ const benefits = [
   "Dietary needs and kitchen tools considered",
   "Step-by-step cooking mode",
   "Nutrition analysis and adjustable servings",
-  "Meal planner, batch cooking and shopping lists",
+  "AI meal planner and shopping lists",
   "Recipe import from text, links or photos",
 ];
 

@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   ChefHat,
   Crown,
-  Layers,
   Loader2,
   Refrigerator,
   ShoppingBasket,
@@ -96,15 +95,6 @@ const premiumSteps: TutorialStep[] = [
     icon: CalendarDays,
     premiumOnly: true,
   },
-  {
-    title: "Batch cooking",
-    description: "Prepara varias comidas en una sola sesión ordenada.",
-    detail: "Premium crea una estrategia de cocinado por lotes con tiempos e ingredientes compartidos.",
-    route: "/batch-cooking",
-    action: "Abrir batch cooking",
-    icon: Layers,
-    premiumOnly: true,
-  },
 ];
 
 const englishStepCopy: Record<string, Pick<TutorialStep, "title" | "description" | "detail" | "action">> = {
@@ -114,7 +104,6 @@ const englishStepCopy: Record<string, Pick<TutorialStep, "title" | "description"
   "Lista de compra": { title: "Shopping list", description: "Group ingredients and check them off while shopping.", detail: "The shopping list is free and uses your saved, imported, or generated recipes.", action: "View shopping list" },
   "Qué hay en mi nevera": { title: "What's in my fridge", description: "Generate ideas from ingredients you already have.", detail: "Premium unlocks the full fridge mode with no free limit.", action: "Open fridge" },
   "Plan semanal": { title: "Weekly plan", description: "Organize saved recipes by day and meal.", detail: "Use it to plan several days without repeating decisions.", action: "Open planner" },
-  "Batch cooking": { title: "Batch cooking", description: "Prepare several meals in one organized session.", detail: "Premium creates a batch cooking strategy with shared timings and ingredients.", action: "Open batch cooking" },
 };
 
 function tutorialStorageKey(userId: string, mode: TutorialMode) {

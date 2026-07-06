@@ -53,7 +53,7 @@ const MAIN_GOAL_OPTIONS: Array<{ id: RegistrationSurvey["mainGoal"]; label: stri
   { id: "ahorrar", label: "Save money", description: "Prioritize affordable recipes and efficient shopping." },
   { id: "comer_mejor", label: "Eat better", description: "Build a balanced week without making cooking harder." },
   { id: "aprender", label: "Learn to cook", description: "Get clearer explanations and basic techniques." },
-  { id: "ganar_tiempo", label: "Save time", description: "Use quick recipes, batch cooking and fewer decisions." },
+  { id: "ganar_tiempo", label: "Save time", description: "Use quick recipes, AI planning and fewer decisions." },
 ];
 
 const COOKING_FREQUENCY_OPTIONS: Array<{ id: RegistrationSurvey["cookingFrequency"]; label: string }> = [
@@ -65,7 +65,6 @@ const COOKING_FREQUENCY_OPTIONS: Array<{ id: RegistrationSurvey["cookingFrequenc
 const PLANNING_STYLE_OPTIONS: Array<{ id: RegistrationSurvey["planningStyle"]; label: string }> = [
   { id: "improviso", label: "I improvise" },
   { id: "planifico_basico", label: "I do basic planning" },
-  { id: "batch_cooking", label: "Batch cooking" },
 ];
 
 const COOKING_TIME_OPTIONS: Array<{ id: RegistrationSurvey["maxCookingTime"]; label: string }> = [

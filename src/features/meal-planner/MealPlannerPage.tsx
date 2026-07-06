@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Loader2, CalendarDays, Trash2, Plus, ShoppingBasket } from "lucide-react";
+import { Loader2, CalendarDays, Trash2, Plus, ShoppingBasket, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/PageHeader";
 import { SectionCard } from "@/components/SectionCard";
@@ -32,6 +32,7 @@ export default function MealPlannerPage() {
   const [weekStart, setWeekStart] = useState<string>(mealPlanService.weekStart());
   const [plan, setPlan] = useState<MealPlanData>({ days: {} });
   const [recipes, setRecipes] = useState<Recipe[]>([]);
+  const [latestGeneratedRecipes, setLatestGeneratedRecipes] = useState<Recipe[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [setupComplete, setSetupComplete] = useState(false);
@@ -104,8 +105,10 @@ export default function MealPlannerPage() {
     }
   };
 
-  const completeSetup = async (generatedPlan: MealPlanData) => {
+  const completeSetup = async (generatedPlan: MealPlanData, generatedRecipes: Recipe[]) => {
     setPlan(generatedPlan);
+    setRecipes((current) => [...generatedRecipes, ...current]);
+    setLatestGeneratedRecipes(generatedRecipes);
     setSetupComplete(true);
     if (!user) return;
     try {
@@ -123,8 +126,8 @@ export default function MealPlannerPage() {
         <MealPlannerSetup
           uid={user.uid}
           weekStart={weekStart}
-          recipes={recipes}
           initialBudget={profile?.preferences.weeklyBudgetEuros ?? 50}
+          language={language}
           onComplete={completeSetup}
         />
       </div>
@@ -153,6 +156,27 @@ export default function MealPlannerPage() {
           </>
         }
       />
+
+      {latestGeneratedRecipes.length > 0 ? (
+        <SectionCard title={text("Your new AI recipes", "Tus nuevas recetas creadas por IA")} icon={<Sparkles className="h-5 w-5" />}>
+          <p className="mb-4 text-sm text-muted-foreground">
+            {text("They are saved in your account and already distributed across the week.", "Están guardadas en tu cuenta y ya distribuidas durante la semana.")}
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {latestGeneratedRecipes.map((recipe) => (
+              <button
+                key={recipe.id ?? recipe.title}
+                type="button"
+                onClick={() => recipe.id && navigate(`/recipe/${recipe.id}`)}
+                className="action-tile rounded-2xl p-4 text-left"
+              >
+                <span className="block font-bold">{recipe.title}</span>
+                <span className="mt-1 block text-sm text-muted-foreground">{text("Open full recipe", "Abrir receta completa")}</span>
+              </button>
+            ))}
+          </div>
+        </SectionCard>
+      ) : null}
 
       <SectionCard title={`${text("Week of", "Semana del")} ${weekStart}`} icon={<CalendarDays className="h-5 w-5" />}>
         {loading ? (

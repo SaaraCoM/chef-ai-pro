@@ -3,7 +3,7 @@ import type { AppLanguage } from "@/models/language";
 export const translations = {
   en: {
     "nav.home": "Home", "nav.generate": "Generate", "nav.fridge": "Fridge", "nav.recipes": "My recipes",
-    "nav.planner": "Planner", "nav.batch": "Batch", "nav.shopping": "Shopping", "nav.import": "Import",
+    "nav.planner": "Planner", "nav.shopping": "Shopping", "nav.import": "Import",
     "nav.profile": "Profile", "nav.logout": "Log out", "nav.recipesAria": "Open my saved recipes",
     "profile.languageTitle": "Language", "profile.languageDescription": "NotCooked uses this language for the interface and AI recipes.",
     "profile.languageLabel": "Preferred language", "register.languageQuestion": "What language do you prefer?",
@@ -11,7 +11,7 @@ export const translations = {
   },
   es: {
     "nav.home": "Inicio", "nav.generate": "Generar", "nav.fridge": "Nevera", "nav.recipes": "Mis recetas",
-    "nav.planner": "Planificador", "nav.batch": "Batch", "nav.shopping": "Compra", "nav.import": "Importar",
+    "nav.planner": "Planificador", "nav.shopping": "Compra", "nav.import": "Importar",
     "nav.profile": "Perfil", "nav.logout": "Salir", "nav.recipesAria": "Abrir mis recetas guardadas",
     "profile.languageTitle": "Idioma", "profile.languageDescription": "NotCooked usa este idioma para la interfaz y las recetas generadas por IA.",
     "profile.languageLabel": "Idioma preferido", "register.languageQuestion": "¿Qué idioma prefieres?",
@@ -19,7 +19,7 @@ export const translations = {
   },
   de: {
     "nav.home": "Start", "nav.generate": "Erstellen", "nav.fridge": "Kühlschrank", "nav.recipes": "Meine Rezepte",
-    "nav.planner": "Planer", "nav.batch": "Vorkochen", "nav.shopping": "Einkauf", "nav.import": "Importieren",
+    "nav.planner": "Planer", "nav.shopping": "Einkauf", "nav.import": "Importieren",
     "nav.profile": "Profil", "nav.logout": "Abmelden", "nav.recipesAria": "Meine gespeicherten Rezepte öffnen",
     "profile.languageTitle": "Sprache", "profile.languageDescription": "NotCooked verwendet diese Sprache für die Oberfläche und KI-Rezepte.",
     "profile.languageLabel": "Bevorzugte Sprache", "register.languageQuestion": "Welche Sprache bevorzugst du?",
@@ -27,7 +27,7 @@ export const translations = {
   },
   it: {
     "nav.home": "Home", "nav.generate": "Genera", "nav.fridge": "Frigorifero", "nav.recipes": "Le mie ricette",
-    "nav.planner": "Pianificatore", "nav.batch": "Batch", "nav.shopping": "Spesa", "nav.import": "Importa",
+    "nav.planner": "Pianificatore", "nav.shopping": "Spesa", "nav.import": "Importa",
     "nav.profile": "Profilo", "nav.logout": "Esci", "nav.recipesAria": "Apri le mie ricette salvate",
     "profile.languageTitle": "Lingua", "profile.languageDescription": "NotCooked usa questa lingua per l'interfaccia e le ricette IA.",
     "profile.languageLabel": "Lingua preferita", "register.languageQuestion": "Quale lingua preferisci?",
@@ -35,7 +35,7 @@ export const translations = {
   },
   fr: {
     "nav.home": "Accueil", "nav.generate": "Générer", "nav.fridge": "Frigo", "nav.recipes": "Mes recettes",
-    "nav.planner": "Planificateur", "nav.batch": "Batch", "nav.shopping": "Courses", "nav.import": "Importer",
+    "nav.planner": "Planificateur", "nav.shopping": "Courses", "nav.import": "Importer",
     "nav.profile": "Profil", "nav.logout": "Déconnexion", "nav.recipesAria": "Ouvrir mes recettes enregistrées",
     "profile.languageTitle": "Langue", "profile.languageDescription": "NotCooked utilise cette langue pour l'interface et les recettes IA.",
     "profile.languageLabel": "Langue préférée", "register.languageQuestion": "Quelle langue préférez-vous ?",
@@ -43,7 +43,7 @@ export const translations = {
   },
   pt: {
     "nav.home": "Início", "nav.generate": "Gerar", "nav.fridge": "Frigorífico", "nav.recipes": "As minhas receitas",
-    "nav.planner": "Planeador", "nav.batch": "Batch", "nav.shopping": "Compras", "nav.import": "Importar",
+    "nav.planner": "Planeador", "nav.shopping": "Compras", "nav.import": "Importar",
     "nav.profile": "Perfil", "nav.logout": "Sair", "nav.recipesAria": "Abrir as minhas receitas guardadas",
     "profile.languageTitle": "Idioma", "profile.languageDescription": "O NotCooked usa este idioma na interface e nas receitas de IA.",
     "profile.languageLabel": "Idioma preferido", "register.languageQuestion": "Que idioma prefere?",

@@ -9,6 +9,8 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import type { Recipe } from "@/models/recipe";
 import type { MealPlanData, MealSlotKey } from "@/services/mealPlanService";
+import type { AppLanguage } from "@/models/language";
+import { mealPlannerAIService } from "@/services/mealPlannerAIService";
 import {
   buildPlanFromRecipes, defaultPlannerSetup, plannerSetupKey, type PlannerSetupDraft,
 } from "./mealPlannerSetupModel";
@@ -43,12 +45,15 @@ function Choice({ active, children, onClick, description }: { active: boolean; c
   );
 }
 
-export function MealPlannerSetup({ uid, weekStart, recipes, initialBudget, onComplete }: {
-  uid: string; weekStart: string; recipes: Recipe[]; initialBudget: number; onComplete: (plan: MealPlanData) => void;
+export function MealPlannerSetup({ uid, weekStart, initialBudget, language, onComplete }: {
+  uid: string; weekStart: string; initialBudget: number; language: AppLanguage;
+  onComplete: (plan: MealPlanData, generatedRecipes: Recipe[]) => void;
 }) {
   const reduceMotion = useReducedMotion();
   const [step, setStep] = useState(0);
   const [generating, setGenerating] = useState(false);
+  const [generationProgress, setGenerationProgress] = useState({ completed: 0, total: 0 });
+  const [generationError, setGenerationError] = useState("");
   const [customIngredient, setCustomIngredient] = useState("");
   const [draft, setDraft] = useState<PlannerSetupDraft>(() => {
     const fallback = { ...defaultPlannerSetup(), budget: initialBudget };
@@ -71,13 +76,19 @@ export function MealPlannerSetup({ uid, weekStart, recipes, initialBudget, onCom
     return { mealCount, dailyCost: draft.budget / 7, recipes: Math.min(mealCount, Math.max(4, Math.round(draft.budget / 4))) };
   }, [draft.budget, draft.meals.length]);
 
-  const generate = () => {
+  const generate = async () => {
     setGenerating(true);
-    window.setTimeout(() => {
-      const plan = buildPlanFromRecipes(weekStart, draft, recipes);
+    setGenerationError("");
+    setGenerationProgress({ completed: 0, total: Math.min(7, Math.max(1, draft.meals.length * 7)) });
+    try {
+      const generatedRecipes = await mealPlannerAIService.generateAndSave(uid, draft, language, (completed, total) => setGenerationProgress({ completed, total }));
+      const plan = buildPlanFromRecipes(weekStart, draft, generatedRecipes);
       localStorage.setItem(`${plannerSetupKey(uid)}:complete`, "true");
-      onComplete(plan);
-    }, reduceMotion ? 150 : 1400);
+      onComplete(plan, generatedRecipes);
+    } catch (error) {
+      setGenerationError(error instanceof Error ? error.message : "No se pudieron generar las recetas. Inténtalo de nuevo.");
+      setGenerating(false);
+    }
   };
 
   return (
@@ -104,7 +115,7 @@ export function MealPlannerSetup({ uid, weekStart, recipes, initialBudget, onCom
               {step === 4 ? <div className="mx-auto max-w-md text-center"><div className="mb-7 flex min-h-28 items-end justify-center gap-2" aria-hidden="true">{Array.from({ length: Math.min(draft.people, 8) }, (_, index) => <motion.span initial={{ y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: index * 0.04 }} key={index} className="grid h-16 w-12 place-items-center rounded-t-full bg-primary/15 text-primary"><Users className="h-7 w-7" /></motion.span>)}</div><div className="flex items-center justify-center gap-4"><Button type="button" variant="outline" size="icon" aria-label="Una persona menos" onClick={() => update({ people: Math.max(1, draft.people - 1) })}>−</Button><output className="min-w-24 text-4xl font-bold">{draft.people}</output><Button type="button" variant="outline" size="icon" aria-label="Una persona más" onClick={() => update({ people: Math.min(20, draft.people + 1) })}>+</Button></div><p className="mt-3 text-muted-foreground">{draft.people === 1 ? "persona" : "personas"}</p></div> : null}
               {step === 5 ? <div className="grid gap-3 sm:grid-cols-2">{MEALS.map((meal) => <Choice key={meal.id} active={draft.meals.includes(meal.id)} onClick={() => update({ meals: toggle(draft.meals, meal.id) as MealSlotKey[] })} description="Activar o desactivar"><CookingPot className="mb-3 h-6 w-6 text-primary" />{meal.label}</Choice>)}</div> : null}
               {step === 6 ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{APPLIANCES.map((item) => <Choice key={item} active={draft.appliances.includes(item)} onClick={() => update({ appliances: toggle(draft.appliances, item) })}><Utensils className="mb-3 h-6 w-6 text-primary" />{item}</Choice>)}</div> : null}
-              {step === 7 ? <div className="space-y-4"><div className="rounded-3xl border border-primary/20 bg-gradient-to-br from-primary/10 via-card to-accent/10 p-6"><div className="mb-5 flex items-center gap-3"><ChefHat className="h-8 w-8 text-primary" /><div><p className="font-bold">Tu semana, lista para cobrar vida</p><p className="text-sm text-muted-foreground">Estimaciones aproximadas según tus elecciones.</p></div></div><dl className="grid gap-4 sm:grid-cols-2"><div><dt className="text-sm text-muted-foreground">Supermercado</dt><dd className="font-bold">{draft.store}</dd></div><div><dt className="text-sm text-muted-foreground">Presupuesto</dt><dd className="font-bold">{draft.budget} €</dd></div><div><dt className="text-sm text-muted-foreground">Personas</dt><dd className="font-bold">{draft.people}</dd></div><div><dt className="text-sm text-muted-foreground">Objetivo</dt><dd className="font-bold">{draft.goal}</dd></div><div><dt className="text-sm text-muted-foreground">Comidas</dt><dd className="font-bold">{estimates.mealCount} por semana</dd></div><div><dt className="text-sm text-muted-foreground">Coste diario</dt><dd className="font-bold">≈ {estimates.dailyCost.toFixed(2)} €</dd></div></dl></div><Button className="h-14 w-full bg-primary text-lg font-bold text-primary-foreground shadow-elegant hover:bg-primary/90" disabled={generating} onClick={generate}>{generating ? <><Loader2 className="mr-2 h-5 w-5 animate-spin" />Preparando tu semana…</> : <><Sparkles className="mr-2 h-5 w-5" />Generar mi Meal Plan</>}</Button>{recipes.length === 0 ? <p className="text-center text-sm text-muted-foreground">No hay recetas guardadas: se guardará la configuración y podrás añadir recetas desde el calendario.</p> : null}</div> : null}
+              {step === 7 ? <div className="space-y-4"><div className="rounded-3xl border border-primary/20 bg-gradient-to-br from-primary/10 via-card to-accent/10 p-6"><div className="mb-5 flex items-center gap-3"><ChefHat className="h-8 w-8 text-primary" /><div><p className="font-bold">Tu semana, lista para cobrar vida</p><p className="text-sm text-muted-foreground">La IA creará recetas nuevas para estas preferencias.</p></div></div><dl className="grid gap-4 sm:grid-cols-2"><div><dt className="text-sm text-muted-foreground">Supermercado</dt><dd className="font-bold">{draft.store}</dd></div><div><dt className="text-sm text-muted-foreground">Presupuesto</dt><dd className="font-bold">{draft.budget} €</dd></div><div><dt className="text-sm text-muted-foreground">Personas</dt><dd className="font-bold">{draft.people}</dd></div><div><dt className="text-sm text-muted-foreground">Objetivo</dt><dd className="font-bold">{draft.goal}</dd></div><div><dt className="text-sm text-muted-foreground">Comidas</dt><dd className="font-bold">{estimates.mealCount} por semana</dd></div><div><dt className="text-sm text-muted-foreground">Coste diario</dt><dd className="font-bold">≈ {estimates.dailyCost.toFixed(2)} €</dd></div></dl></div>{generating ? <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4" role="status" aria-live="polite"><div className="flex items-center gap-3"><Loader2 className="h-5 w-5 animate-spin text-primary" /><div><p className="font-bold">Creando recetas con IA</p><p className="text-sm text-muted-foreground">{generationProgress.completed} de {generationProgress.total} listas</p></div></div><div className="mt-3 h-2 overflow-hidden rounded-full bg-border"><div className="h-full bg-primary transition-[width]" style={{ width: `${generationProgress.total ? (generationProgress.completed / generationProgress.total) * 100 : 0}%` }} /></div></div> : null}{generationError ? <p className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive" role="alert">{generationError}</p> : null}<Button className="h-14 w-full bg-primary text-lg font-bold text-primary-foreground shadow-elegant hover:bg-primary/90" disabled={generating} onClick={generate}>{generating ? <><Loader2 className="mr-2 h-5 w-5 animate-spin" />Generando recetas…</> : <><Sparkles className="mr-2 h-5 w-5" />Generar mi Meal Plan con IA</>}</Button><p className="text-center text-sm text-muted-foreground">Se crearán hasta 7 recetas nuevas y se guardarán en tu cuenta.</p></div> : null}
             </motion.div>
           </AnimatePresence>
 

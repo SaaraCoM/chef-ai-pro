@@ -31,12 +31,6 @@
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://notcookedai.vercel.app/guias/batch-cooking-semanal</loc>
-    <lastmod>2026-06-28</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
     <loc>https://notcookedai.vercel.app/guias/menu-semanal-saludable</loc>
     <lastmod>2026-06-28</lastmod>
     <changefreq>weekly</changefreq>

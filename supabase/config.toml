@@ -3,9 +3,6 @@ project_id = "bltvnozquxurpzzmgbfr"
 [functions.generate-recipe]
 verify_jwt = false
 
-[functions.generate-batch-cooking]
-verify_jwt = false
-
 [functions.generate-recipe-image]
 verify_jwt = false
 

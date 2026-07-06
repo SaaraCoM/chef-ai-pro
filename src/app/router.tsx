@@ -21,7 +21,6 @@ const PricingPage = lazy(() => import("@/features/pricing/PricingPage"));
 const FridgePage = lazy(() => import("@/features/fridge/FridgePage"));
 const ProfilePage = lazy(() => import("@/features/profile/ProfilePage"));
 const MealPlannerPage = lazy(() => import("@/features/meal-planner/MealPlannerPage"));
-const BatchCookingPage = lazy(() => import("@/features/batch-cooking/BatchCookingPage"));
 const ShoppingListPage = lazy(() => import("@/features/shopping-list/ShoppingListPage"));
 const ImportRecipePage = lazy(() => import("@/features/import-recipes/ImportRecipePage"));
 import { PremiumGate } from "@/components/PremiumGate";
@@ -58,17 +57,6 @@ export function AppRouter() {
                 description="Plan your week with your saved recipes. Available to Premium users."
               >
                 <MealPlannerPage />
-              </PremiumGate>
-            }
-          />
-          <Route
-            path="/batch-cooking"
-            element={
-              <PremiumGate
-                title="Batch cooking Premium"
-                description="Cook for the whole week in one session with an AI-optimized plan."
-              >
-                <BatchCookingPage />
               </PremiumGate>
             }
           />

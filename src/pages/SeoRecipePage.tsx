@@ -39,14 +39,6 @@ const pages: SeoPage[] = [
     ideas: ["Arroz meloso con verduras", "Tortilla completa", "Pollo con patatas al horno"],
   },
   {
-    slug: "batch-cooking-semanal",
-    title: "Batch cooking semanal con IA | NotCooked",
-    description: "Organiza una sesión de batch cooking semanal con recetas, tiempos, preparación y lista de compra.",
-    h1: "Batch cooking semanal con menos decisiones",
-    intro: "Planifica varias comidas, agrupa preparaciones y cocina de forma más eficiente para toda la semana.",
-    ideas: ["Bases de arroz y legumbres", "Proteínas preparadas", "Verduras listas para combinar"],
-  },
-  {
     slug: "menu-semanal-saludable",
     title: "Menú semanal saludable con IA | NotCooked",
     description: "Crea un menú semanal saludable con recetas adaptadas a tus preferencias y restricciones alimentarias.",

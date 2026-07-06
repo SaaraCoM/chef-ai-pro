@@ -33,6 +33,7 @@ export default function MealPlannerPage() {
   const [plan, setPlan] = useState<MealPlanData>({ days: {} });
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [latestGeneratedRecipes, setLatestGeneratedRecipes] = useState<Recipe[]>([]);
+  const [latestAvailableIngredients, setLatestAvailableIngredients] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [setupComplete, setSetupComplete] = useState(false);
@@ -105,10 +106,11 @@ export default function MealPlannerPage() {
     }
   };
 
-  const completeSetup = async (generatedPlan: MealPlanData, generatedRecipes: Recipe[]) => {
+  const completeSetup = async (generatedPlan: MealPlanData, generatedRecipes: Recipe[], availableIngredients: string[]) => {
     setPlan(generatedPlan);
     setRecipes((current) => [...generatedRecipes, ...current]);
     setLatestGeneratedRecipes(generatedRecipes);
+    setLatestAvailableIngredients(availableIngredients);
     setSetupComplete(true);
     if (!user) return;
     try {
@@ -175,6 +177,26 @@ export default function MealPlannerPage() {
               </button>
             ))}
           </div>
+          {latestAvailableIngredients.length > 0 ? (
+            <div className="mt-5 rounded-2xl border border-accent/25 bg-accent/10 p-4">
+              <p className="font-bold">{text("Ingredients we are using", "Ingredientes que vamos a aprovechar")}</p>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                {latestAvailableIngredients.map((ingredient) => {
+                  const normalized = ingredient.toLocaleLowerCase("es");
+                  const matchingRecipes = latestGeneratedRecipes.filter((recipe) => recipe.ingredients.some((item) => item.name.toLocaleLowerCase("es").includes(normalized) || normalized.includes(item.name.toLocaleLowerCase("es"))));
+                  return (
+                    <div key={ingredient} className="rounded-xl bg-card p-3">
+                      <p className="font-semibold">{ingredient}</p>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        {matchingRecipes.length > 0 ? matchingRecipes.map((recipe) => recipe.title).join(", ") : text("Available as a priority ingredient", "Disponible como ingrediente prioritario")}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+              <p className="mt-3 text-sm text-muted-foreground">{text(`Estimated savings ≈ €${(latestAvailableIngredients.length * 1.25).toFixed(2)} · estimated waste avoided ≈ ${latestAvailableIngredients.length * 180} g`, `Ahorro estimado ≈ ${(latestAvailableIngredients.length * 1.25).toFixed(2)} € · desperdicio evitado estimado ≈ ${latestAvailableIngredients.length * 180} g`)}</p>
+            </div>
+          ) : null}
         </SectionCard>
       ) : null}
 

@@ -9,6 +9,7 @@ export interface PlannerSetupDraft {
   budget: number;
   goal: string;
   avoidedIngredients: string[];
+  availableIngredients: string[];
   people: number;
   meals: MealSlotKey[];
   appliances: string[];
@@ -20,6 +21,7 @@ export const defaultPlannerSetup = (): PlannerSetupDraft => ({
   budget: 50,
   goal: "Fácil y rápido",
   avoidedIngredients: [],
+  availableIngredients: [],
   people: 2,
   meals: ["lunch", "dinner"],
   appliances: ["Sartén", "Horno"],

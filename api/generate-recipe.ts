@@ -1232,11 +1232,12 @@ class GeminiRecipeProvider {
     const configured = typeof process.env.GEMINI_RECIPE_MODEL === "string"
       ? process.env.GEMINI_RECIPE_MODEL.trim()
       : "";
-    const preferConfigured = configured && configured !== "gemini-2.5-flash";
-    const models = preferConfigured
-      ? [configured, "gemini-2.0-flash-lite", "gemini-2.0-flash", "gemini-1.5-flash", "gemini-2.5-flash"]
-      : ["gemini-2.0-flash-lite", "gemini-2.0-flash", "gemini-1.5-flash", configured || "gemini-2.5-flash"];
-    return this.uniqueModels(models);
+    const supportedConfigured = /^(gemini-1\.5|gemini-2\.0)/.test(configured) ? "" : configured;
+    return this.uniqueModels([
+      supportedConfigured,
+      "gemini-2.5-flash-lite",
+      "gemini-2.5-flash",
+    ]);
   }
 
   private uniqueModels(models: string[]): string[] {
@@ -1592,13 +1593,14 @@ REPARACION: devuelve un JSON de receta mas corto, completo y parseable. Maximo 6
     const configured = [
       process.env.AI_GATEWAY_TEXT_MODEL,
       process.env.AI_GATEWAY_MODEL,
-    ].filter((model): model is string => typeof model === "string" && model.trim().length > 0);
+    ].filter((model): model is string => typeof model === "string"
+      && model.trim().length > 0
+      && model.trim() !== "xai/grok-4.1-fast-non-reasoning");
 
     return this.uniqueModels([
       ...configured,
-      "xai/grok-4.1-fast-non-reasoning",
       "openai/gpt-4.1-mini",
-      "openai/gpt-4o-mini",
+      "openai/gpt-5-mini",
     ]);
   }
 

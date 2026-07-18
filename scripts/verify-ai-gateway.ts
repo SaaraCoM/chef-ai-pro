@@ -102,6 +102,7 @@ class AiGatewayVerifier {
       process.env.AI_GATEWAY_VERIFY_MODEL,
       process.env.AI_GATEWAY_TEXT_MODEL,
       process.env.AI_GATEWAY_MODEL,
+      "xai/grok-4.1-fast-non-reasoning",
       "openai/gpt-4.1-mini",
       "openai/gpt-5-mini",
     ]);

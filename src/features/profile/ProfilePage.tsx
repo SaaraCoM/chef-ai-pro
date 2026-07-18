@@ -15,6 +15,7 @@ import { Seo } from "@/components/Seo";
 import { useTranslation } from "@/i18n/LanguageProvider";
 import { analyticsService } from "@/services/analyticsService";
 import { normalizeAppLanguage, SUPPORTED_LANGUAGES } from "@/models/language";
+import { SubscriptionManagement } from "./SubscriptionManagement";
 
 export default function ProfilePage() {
   const user = useAuthStore((s) => s.user);
@@ -68,6 +69,11 @@ export default function ProfilePage() {
             </div>
           </div>
         </SectionCard>
+
+        <SubscriptionManagement
+          hasStripeSubscription={Boolean(profile.stripeSubscriptionId)}
+          isPremium={profile.plan === "premium" || profile.isCreator}
+        />
 
         <SectionCard title={t("profile.languageTitle")} icon={<Languages className="h-5 w-5" />}>
           <div className="max-w-md space-y-2">

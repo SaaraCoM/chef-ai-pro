@@ -1593,12 +1593,11 @@ REPARACION: devuelve un JSON de receta mas corto, completo y parseable. Maximo 6
     const configured = [
       process.env.AI_GATEWAY_TEXT_MODEL,
       process.env.AI_GATEWAY_MODEL,
-    ].filter((model): model is string => typeof model === "string"
-      && model.trim().length > 0
-      && model.trim() !== "xai/grok-4.1-fast-non-reasoning");
+    ].filter((model): model is string => typeof model === "string" && model.trim().length > 0);
 
     return this.uniqueModels([
       ...configured,
+      "xai/grok-4.1-fast-non-reasoning",
       "openai/gpt-4.1-mini",
       "openai/gpt-5-mini",
     ]);

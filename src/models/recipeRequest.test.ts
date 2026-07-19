@@ -6,6 +6,7 @@ describe("recipeRequestSchema", () => {
     const parsed = recipeRequestSchema.parse({
       desiredDish: " <script>ramen</script>\u0000  picante ",
       recipeDetails: " Quiero textura crujiente y emplatado sencillo ",
+      supermarket: "  Mercadona  ",
       mainIngredient: " Pollo\n\n",
       servings: 2,
       availableTools: ["Sarten", "sarten", "<b>Olla</b>"],
@@ -19,9 +20,14 @@ describe("recipeRequestSchema", () => {
     expect(parsed.desiredDish).toBe("ramen picante");
     expect(parsed.recipeDetails).toBe("Quiero textura crujiente y emplatado sencillo");
     expect(parsed.mainIngredient).toBe("Pollo");
+    expect(parsed.supermarket).toBe("Mercadona");
     expect(parsed.availableTools).toEqual(["Sarten", "Olla"]);
     expect(parsed.dietaryRestrictions).toEqual(["Sin gluten", "Vegano"]);
     expect(parsed.availableIngredients).toEqual(["Arroz", "Cebolla"]);
+  });
+
+  it("keeps existing requests compatible with any supermarket by default", () => {
+    expect(recipeRequestSchema.parse({ desiredDish: "pasta" }).supermarket).toBe("");
   });
 
   it("rejects invalid servings and mode", () => {

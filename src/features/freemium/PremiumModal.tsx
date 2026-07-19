@@ -17,6 +17,8 @@ interface PremiumModalProps {
   onOpenChange: (open: boolean) => void;
   title?: string;
   description?: string;
+  primaryLabel?: string;
+  secondaryLabel?: string;
 }
 
 export function PremiumModal({
@@ -24,6 +26,8 @@ export function PremiumModal({
   onOpenChange,
   title,
   description,
+  primaryLabel,
+  secondaryLabel,
 }: PremiumModalProps) {
   const navigate = useNavigate();
   const { text } = useTranslation();
@@ -48,9 +52,9 @@ export function PremiumModal({
           <li className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-primary" /> {text("Future premium features included", "Funciones premium futuras incluidas")}</li>
         </ul>
         <DialogFooter className="sm:justify-center gap-2">
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>{text("Not now", "Ahora no")}</Button>
+          <Button variant="ghost" onClick={() => onOpenChange(false)}>{secondaryLabel ?? text("Not now", "Ahora no")}</Button>
           <PremiumButton onClick={() => { onOpenChange(false); navigate("/pricing"); }}>
-            <Crown className="mr-2 h-4 w-4" /> {text("View Premium", "Ver Premium")}
+            <Crown className="mr-2 h-4 w-4" /> {primaryLabel ?? text("View Premium", "Ver Premium")}
           </PremiumButton>
         </DialogFooter>
       </DialogContent>

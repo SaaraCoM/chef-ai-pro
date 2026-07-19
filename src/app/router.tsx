@@ -23,6 +23,7 @@ const ProfilePage = lazy(() => import("@/features/profile/ProfilePage"));
 const MealPlannerPage = lazy(() => import("@/features/meal-planner/MealPlannerPage"));
 const ShoppingListPage = lazy(() => import("@/features/shopping-list/ShoppingListPage"));
 const ImportRecipePage = lazy(() => import("@/features/import-recipes/ImportRecipePage"));
+const BatchCookingPage = lazy(() => import("@/features/batch-cooking/BatchCookingPage"));
 import { PremiumGate } from "@/components/PremiumGate";
 
 export function AppRouter() {
@@ -48,6 +49,7 @@ export function AppRouter() {
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/shopping-list" element={<ShoppingListPage />} />
           <Route path="/import" element={<ImportRecipePage />} />
+          <Route path="/batch-cooking" element={<BatchCookingPage />} />
           <Route path="/share-target" element={<ImportRecipePage />} />
           <Route
             path="/planner"

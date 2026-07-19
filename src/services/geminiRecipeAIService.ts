@@ -214,6 +214,7 @@ class GeminiRecipeAIService {
       mainIngredient: this.cleanKeyText(req.mainIngredient),
       desiredDish: this.cleanKeyText(req.desiredDish),
       recipeDetails: this.cleanKeyText(req.recipeDetails),
+      supermarket: this.cleanKeyText(req.supermarket),
       servings: Number(req.servings ?? 2) || 2,
       availableTools: this.cleanKeyArray(req.availableTools),
       unavailableTools: this.cleanKeyArray(req.unavailableTools),

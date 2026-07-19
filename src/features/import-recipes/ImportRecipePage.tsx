@@ -30,6 +30,7 @@ import type { Recipe } from "@/models/recipe";
 import { Seo } from "@/components/Seo";
 import { analyticsService } from "@/services/analyticsService";
 import { useTranslation } from "@/i18n/LanguageProvider";
+import { InstagramReelImporter } from "./InstagramReelImporter";
 
 const MAX_IMAGE_SIZE_MB = 8;
 
@@ -67,7 +68,7 @@ export default function ImportRecipePage() {
   const invalidateUsage = useInvalidateUsage();
   const isImportTutorial = searchParams.get("tutorial") === "import" || tutorialOpen;
   const tutorialUrlReady = url.trim().replace(/\/$/, "") === TUTORIAL_TIKTOK_URL.replace(/\/$/, "");
-  const { text: localText } = useTranslation();
+  const { text: localText, language } = useTranslation();
   const isSharedImport = searchParams.has("url") || searchParams.has("text") || searchParams.has("title");
 
   useEffect(() => {
@@ -255,6 +256,19 @@ export default function ImportRecipePage() {
   return (
     <div className="space-y-10 pb-10">
       <Seo title={localText("Import recipe - NotCooked", "Importar receta - NotCooked")} description={localText("Import external recipes from a URL, text or photo.", "Importa recetas externas desde URL, texto o foto.")} path="/import" noIndex />
+
+      {user ? (
+        <InstagramReelImporter
+          uid={user.uid}
+          language={language}
+          onSaved={(recipe) => { setRecipe(recipe); void loadImported(); }}
+          onUseManual={(reelUrl) => {
+            setUrl(reelUrl);
+            setText("");
+            toast.info(localText("Complete the recipe text below.", "Completa el texto de la receta más abajo."));
+          }}
+        />
+      ) : null}
 
       <section className="grid gap-8 lg:grid-cols-[0.85fr_1.15fr] lg:items-start">
         <div>

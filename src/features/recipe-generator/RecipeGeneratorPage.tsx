@@ -67,6 +67,7 @@ export default function RecipeGeneratorPage() {
       mainIngredient: "",
       desiredDish: "",
       recipeDetails: "",
+      supermarket: "",
       servings: 2,
       availableTools: [],
       unavailableTools: [],
@@ -115,6 +116,7 @@ export default function RecipeGeneratorPage() {
     form.setValue("desiredDish", "", { shouldDirty: false });
     form.setValue("mainIngredient", "", { shouldDirty: false });
     form.setValue("recipeDetails", "", { shouldDirty: false });
+    form.setValue("supermarket", "", { shouldDirty: false });
     form.setValue("servings", 2, { shouldDirty: true });
   }, [form, isTutorial]);
 
@@ -350,6 +352,31 @@ export default function RecipeGeneratorPage() {
                 {text("E.g. with Thermomix, Dolce Gusto level 3, creamier, no frying or simple presentation.", "Ej. con Thermomix, cafetera Dolce Gusto nivel 3, más cremoso, sin freír o presentación sencilla.")}
               </p>
             )}
+          </div>
+
+          <div className="mt-5 space-y-2">
+            <Label htmlFor="supermarket">{text("Supermarket", "Supermercado")}</Label>
+            <Input
+              id="supermarket"
+              list="notcooked-supermarkets"
+              maxLength={120}
+              placeholder={text("Any supermarket", "Cualquier supermercado")}
+              {...form.register("supermarket")}
+            />
+            <datalist id="notcooked-supermarkets">
+              <option value={text("Any supermarket", "Cualquier supermercado")} />
+              <option value="Mercadona" />
+              <option value="Carrefour" />
+              <option value="Lidl" />
+              <option value="Aldi" />
+              <option value="DIA" />
+            </datalist>
+            <p className="text-sm text-muted-foreground">
+              {text(
+                "We will prioritize common ingredients and suggest generic alternatives. Availability and prices are not guaranteed.",
+                "Priorizaremos ingredientes habituales y propondremos alternativas genéricas. No garantizamos disponibilidad ni precios.",
+              )}
+            </p>
           </div>
 
           <div className="mt-5">

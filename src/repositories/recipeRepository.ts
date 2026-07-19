@@ -8,5 +8,6 @@ export const recipeRepository = {
   save: (uid: string, recipe: Recipe) => firestoreService.saveRecipe(uid, recipe),
   list: (uid: string) => firestoreService.listRecipes(uid),
   get: (uid: string, recipeId: string) => firestoreService.getRecipe(uid, recipeId),
+  findBySourceUrl: (uid: string, canonicalUrl: string) => firestoreService.findRecipeBySourceUrl(uid, canonicalUrl),
   remove: (uid: string, recipeId: string) => firestoreService.deleteRecipe(uid, recipeId),
 };

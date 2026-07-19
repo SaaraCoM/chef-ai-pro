@@ -3,6 +3,7 @@ import { ingredientSchema } from "./ingredient";
 import { kitchenToolSchema } from "./kitchenTool";
 import { machineInstructionsSchema } from "./machineInstruction";
 import { recipeStepSchema } from "./recipeStep";
+import { recipeImportMetadataSchema } from "./recipeImportMetadata";
 
 export const recipeSummarySchema = z.object({
   whatItIs: z.string().default(""),
@@ -32,8 +33,8 @@ export const nutritionStepInsightSchema = z.object({
 });
 
 export const nutritionAnalysisSchema = z.object({
-  perServing: nutritionValuesSchema.default({}),
-  total: nutritionValuesSchema.default({}),
+  perServing: nutritionValuesSchema.default({ kcal: 0, proteinGrams: 0, carbsGrams: 0, fatGrams: 0, fiberGrams: 0, sugarGrams: 0, sodiumMilligrams: 0 }),
+  total: nutritionValuesSchema.default({ kcal: 0, proteinGrams: 0, carbsGrams: 0, fatGrams: 0, fiberGrams: 0, sugarGrams: 0, sodiumMilligrams: 0 }),
   healthScore: z.number().min(0).max(100).default(0),
   macroBalance: z.string().default(""),
   highlights: z.array(z.string()).default([]),
@@ -86,6 +87,7 @@ export const recipeSchema = z.object({
   source: z.enum(["generated", "batch_cooking", "imported", "manual"]).optional(),
   sourceUrl: z.string().optional(),
   importedAt: z.string().optional(),
+  importMetadata: recipeImportMetadataSchema.optional(),
   batchId: z.string().optional(),
   createdAt: z.number().optional(),
   updatedAt: z.number().optional(),

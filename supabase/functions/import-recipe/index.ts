@@ -410,6 +410,15 @@ function isLikelyVideoUrl(sourceUrl: string): boolean {
   }
 }
 
+function isInstagramUrl(sourceUrl: string): boolean {
+  try {
+    const host = new URL(sourceUrl).hostname.replace(/^www\./, "").toLowerCase();
+    return host === "instagram.com";
+  } catch {
+    return false;
+  }
+}
+
 function parseCaptionXml(xml: string): string {
   const lines: string[] = [];
   const regex = /<text\b[^>]*>([\s\S]*?)<\/text>/gi;
@@ -682,6 +691,14 @@ Deno.serve(async (req) => {
     }
 
     if (sourceUrl) {
+      if (isInstagramUrl(sourceUrl)) {
+        return new Response(JSON.stringify({
+          error: "Usa el importador especifico de Reels de Instagram. Esa ruta valida el dominio y consulta unicamente el adaptador autorizado de Meta.",
+        }), {
+          status: 400,
+          headers: { ...headers, "Content-Type": "application/json" },
+        });
+      }
       try {
         if (isLikelyVideoUrl(sourceUrl)) {
           const transcript = await transcriptFromVideo(sourceUrl);

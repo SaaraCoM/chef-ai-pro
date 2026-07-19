@@ -110,6 +110,18 @@ export const firestoreService = {
     return data ? rowToRecipe(data) : null;
   },
 
+  async findRecipeBySourceUrl(uid: string, canonicalUrl: string): Promise<Recipe | null> {
+    const { data, error } = await supabase
+      .from("recipes")
+      .select("id, data, created_at, updated_at")
+      .eq("user_id", uid)
+      .contains("data", { importMetadata: { canonicalUrl } })
+      .limit(1)
+      .maybeSingle();
+    if (error) throw error;
+    return data ? rowToRecipe(data) : null;
+  },
+
   async deleteRecipe(uid: string, recipeId: string): Promise<void> {
     const { error } = await supabase.from("recipes").delete().eq("id", recipeId).eq("user_id", uid);
     if (error) throw error;

@@ -6,10 +6,11 @@ import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from 
 import { assertUserRateLimit, statusForRateLimit } from "../server/rateLimit.js";
 import { sanitizePositiveInteger, sanitizeText, sanitizeTextArray } from "../server/inputSanitizer.js";
 import { hasPremiumEntitlement } from "../server/entitlements.js";
+import { batchCookingPlanSchema } from "../src/models/batchCooking.js";
 
 type BatchCookingMode = "generate" | "consolidate";
 
-interface BatchCookingRequestBody {
+export interface BatchCookingRequestBody {
   mode?: BatchCookingMode;
   servings?: number;
   meals?: number;
@@ -17,6 +18,12 @@ interface BatchCookingRequestBody {
   tools?: string[];
   preferences?: string;
   existingRecipes?: string[];
+  days?: number;
+  mealsPerDay?: string[];
+  allergies?: string[];
+  excludedIngredients?: string[];
+  nutritionalGoal?: string;
+  supermarket?: string;
 }
 
 class BatchCookingRequestReader {
@@ -30,6 +37,12 @@ class BatchCookingRequestReader {
       tools: sanitizeTextArray(body.tools, 20, 80),
       preferences: sanitizeText(body.preferences, 500),
       existingRecipes: sanitizeTextArray(body.existingRecipes, 40, 300),
+      days: sanitizePositiveInteger(body.days, 7, 1, 14),
+      mealsPerDay: sanitizeTextArray(body.mealsPerDay, 4, 20).filter((item) => ["breakfast", "lunch", "dinner", "snack"].includes(item)),
+      allergies: sanitizeTextArray(body.allergies, 20, 80),
+      excludedIngredients: sanitizeTextArray(body.excludedIngredients, 40, 80),
+      nutritionalGoal: sanitizeText(body.nutritionalGoal, 160),
+      supermarket: sanitizeText(body.supermarket, 120),
     };
   }
 
@@ -83,23 +96,23 @@ class SupabasePremiumGuard {
   }
 }
 
-class BatchCookingPromptBuilder {
-  private readonly systemPrompt = "Eres un experto en batch cooking. Disenas planes semanales de cocina por lotes optimizando tiempo, compartiendo ingredientes entre recetas y ordenando las cocciones de mayor a menor temperatura/duracion. Devuelves SOLO JSON valido UTF-8.";
+export class BatchCookingPromptBuilder {
+  private readonly systemPrompt = "Eres un experto prudente en batch cooking. Disenas planes semanales cocinables, optimizas preparaciones compartidas y normalizas ingredientes. No inventas silenciosamente: cualquier cantidad, tiempo o dato no explicito se marca estimated=true y se explica en assumptions. No afirmas stock, precios, marcas ni exclusividades de supermercados. Devuelves SOLO JSON valido UTF-8.";
 
   private readonly schema = `Responde solo con JSON:
 {
   "title": "",
   "summary": "",
-  "totalTimeMinutes": 0,
-  "servingsTotal": 0,
+  "days": [{"day":1,"label":"Dia 1","meals":[{"slot":"lunch","title":"","recipeTitle":"","sourceRecipeId":null,"servings":2,"estimated":false}]}],
   "recipes": [
-    { "title": "", "servings": 0, "mainIngredients": [""], "cookMinutes": 0, "notes": "" }
+    {"title":"","servings":2,"sourceRecipeId":null,"ingredients":[{"name":"","quantity":0,"unit":"","category":"Otros","estimated":false,"alternatives":[]}],"steps":[""],"prepMinutes":0,"cookMinutes":0,"estimated":false}
   ],
-  "shoppingList": [ { "name": "", "quantity": 0, "unit": "" } ],
-  "cookingOrder": [
-    { "step": 1, "action": "", "timeMinutes": 0, "parallelWith": [""] }
-  ],
-  "storageTips": [""]
+  "sessions":[{"title":"Sesion 1","day":"","estimatedMinutes":0,"steps":[""],"parallelTasks":[""]}],
+  "storage":[{"preparation":"","method":"refrigerate","duration":"","instructions":"","estimated":false}],
+  "shoppingList":[{"name":"","quantity":0,"unit":"","category":"Otros","estimated":false,"alternatives":[]}],
+  "assumptions":[],
+  "supermarketNotice":"",
+  "version":1
 }`;
 
   getSystemPrompt(): string {
@@ -114,16 +127,22 @@ class BatchCookingPromptBuilder {
     const tools = this.joinValues(req.tools) || "(estandar)";
     const preferences = typeof req.preferences === "string" && req.preferences.trim() ? req.preferences.trim() : "(equilibrado)";
     const existingRecipes = Array.isArray(req.existingRecipes) ? req.existingRecipes : [];
+    const days = this.numberInRange(req.days, 7, 1, 14);
+    const mealSlots = req.mealsPerDay?.length ? req.mealsPerDay : ["lunch", "dinner"];
+    const allergies = this.joinValues(req.allergies) || "(ninguna)";
+    const exclusions = this.joinValues(req.excludedIngredients) || "(ninguno)";
+    const supermarket = req.supermarket?.trim() || "(cualquier supermercado)";
+    const nutritionalGoal = req.nutritionalGoal?.trim() || "(ninguno)";
 
     if (mode === "consolidate") {
       const recipeLines = existingRecipes.map((recipe, index) => `${index + 1}. ${recipe}`).join("\n");
       return `MODO CONSOLIDAR: tengo este conjunto de recetas planificadas para la semana:
 ${recipeLines}
-Crea un plan de batch cooking que unifique la lista de la compra y ordene las cocciones para hacerlas todas en una sola jornada. Restricciones: ${restrictions}. Utensilios: ${tools}.
+Crea un plan de batch cooking de ${days} dias que unifique la lista y ordene las cocciones. Restricciones: ${restrictions}. Alergias: ${allergies}. Excluir: ${exclusions}. Utensilios: ${tools}. Supermercado: ${supermarket}. No garantices disponibilidad; ofrece alternativas genericas.
 ${this.schema}`;
     }
 
-    return `MODO GENERAR: disena un plan de batch cooking para ${meals} comidas, ${servings} raciones por comida. Restricciones: ${restrictions}. Utensilios: ${tools}. Preferencias: ${preferences}. Maximiza ingredientes compartidos.
+    return `MODO GENERAR: disena un plan de ${days} dias para ${meals} comidas, ${servings} personas. Franjas diarias: ${mealSlots.join(", ")}. Restricciones: ${restrictions}. Alergias o intolerancias: ${allergies}. Ingredientes excluidos: ${exclusions}. Objetivo nutricional: ${nutritionalGoal}. Utensilios: ${tools}. Preferencias: ${preferences}. Supermercado: ${supermarket}. Recetas guardadas/importadas a integrar cuando encajen: ${existingRecipes.join(" | ") || "(ninguna)"}. Maximiza preparaciones compartidas. Consolida ingredientes por nombre y unidad. No garantices disponibilidad, precios ni marcas; ofrece alternativas genericas. Marca estimated=true y anota assumptions cuando falte informacion.
 ${this.schema}`;
   }
 
@@ -179,50 +198,84 @@ class BatchCookingJsonParser {
 class BatchCookingPlanNormalizer {
   normalize(value: unknown): Record<string, unknown> {
     const row = this.record(value);
-    const recipes = this.array(row.recipes).map((item) => this.recipe(item)).filter((item) => item.title);
-    const shoppingList = this.array(row.shoppingList).map((item) => this.shoppingItem(item)).filter((item) => item.name);
-    const cookingOrder = this.array(row.cookingOrder).map((item, index) => this.step(item, index)).filter((item) => item.action);
-
-    return {
+    const candidate = {
       title: this.string(row.title) || "Plan de batch cooking",
       summary: this.string(row.summary),
-      totalTimeMinutes: this.number(row.totalTimeMinutes, cookingOrder.reduce((sum, item) => sum + item.timeMinutes, 0)),
-      servingsTotal: this.number(row.servingsTotal, recipes.reduce((sum, item) => sum + item.servings, 0)),
-      recipes,
-      shoppingList,
-      cookingOrder,
-      storageTips: this.stringArray(row.storageTips),
+      days: this.array(row.days).map((item, index) => this.day(item, index)).filter((item) => item.meals.length > 0),
+      recipes: this.array(row.recipes).map((item) => this.recipe(item)).filter((item) => item.title),
+      sessions: this.array(row.sessions).map((item, index) => this.session(item, index)).filter((item) => item.steps.length > 0),
+      storage: this.array(row.storage).map((item) => this.storageItem(item)).filter((item) => item.preparation),
+      shoppingList: this.array(row.shoppingList).map((item) => this.ingredient(item)).filter((item) => item.name),
+      assumptions: this.stringArray(row.assumptions),
+      supermarketNotice: this.string(row.supermarketNotice),
+      version: Math.max(1, Math.round(this.number(row.version, 1))),
     };
+    const result = batchCookingPlanSchema.safeParse(candidate);
+    if (!result.success) throw new Error("La IA devolvio un plan incompleto. Revisa la configuracion e intentalo de nuevo.");
+    return result.data;
   }
 
   private recipe(value: unknown) {
     const row = this.record(value);
     return {
       title: this.string(row.title),
-      servings: this.number(row.servings, 1),
-      mainIngredients: this.stringArray(row.mainIngredients),
+      servings: Math.max(1, Math.round(this.number(row.servings, 1))),
+      ...(this.string(row.sourceRecipeId) ? { sourceRecipeId: this.string(row.sourceRecipeId) } : {}),
+      ingredients: this.array(row.ingredients).map((item) => this.ingredient(item)).filter((item) => item.name),
+      steps: this.stringArray(row.steps),
+      prepMinutes: this.number(row.prepMinutes, 0),
       cookMinutes: this.number(row.cookMinutes, 0),
-      notes: this.string(row.notes),
+      estimated: row.estimated === true,
     };
   }
 
-  private shoppingItem(value: unknown) {
+  private ingredient(value: unknown) {
     const row = this.record(value);
     return {
       name: this.string(row.name),
       quantity: this.number(row.quantity, 0),
       unit: this.string(row.unit),
+      category: this.string(row.category) || "Otros",
+      estimated: row.estimated === true,
+      alternatives: this.stringArray(row.alternatives).slice(0, 5),
     };
   }
 
-  private step(value: unknown, index: number) {
+  private day(value: unknown, index: number) {
     const row = this.record(value);
     return {
-      step: this.number(row.step, index + 1),
-      action: this.string(row.action),
-      timeMinutes: this.number(row.timeMinutes, 0),
-      parallelWith: this.stringArray(row.parallelWith),
+      day: Math.max(1, Math.round(this.number(row.day, index + 1))),
+      label: this.string(row.label) || `Dia ${index + 1}`,
+      meals: this.array(row.meals).map((item) => {
+        const meal = this.record(item);
+        const slot = ["breakfast", "lunch", "dinner", "snack"].includes(this.string(meal.slot)) ? this.string(meal.slot) : "lunch";
+        return {
+          slot,
+          title: this.string(meal.title) || this.string(meal.recipeTitle),
+          recipeTitle: this.string(meal.recipeTitle) || this.string(meal.title),
+          ...(this.string(meal.sourceRecipeId) ? { sourceRecipeId: this.string(meal.sourceRecipeId) } : {}),
+          servings: Math.max(1, Math.round(this.number(meal.servings, 1))),
+          estimated: meal.estimated === true,
+        };
+      }).filter((meal) => meal.title && meal.recipeTitle),
     };
+  }
+
+  private session(value: unknown, index: number) {
+    const row = this.record(value);
+    return {
+      title: this.string(row.title) || `Sesion ${index + 1}`,
+      day: this.string(row.day),
+      estimatedMinutes: this.number(row.estimatedMinutes, 0),
+      steps: this.stringArray(row.steps),
+      parallelTasks: this.stringArray(row.parallelTasks),
+    };
+  }
+
+  private storageItem(value: unknown) {
+    const row = this.record(value);
+    const method = ["refrigerate", "freeze", "pantry"].includes(this.string(row.method)) ? this.string(row.method) : "refrigerate";
+    return { preparation: this.string(row.preparation), method, duration: this.string(row.duration), instructions: this.string(row.instructions), estimated: row.estimated === true };
   }
 
   private record(value: unknown): Record<string, unknown> {
@@ -265,9 +318,9 @@ class AiGatewayBatchCookingProvider {
       system: this.promptBuilder.getSystemPrompt(),
       prompt: this.promptBuilder.buildUserPrompt(req),
       temperature: 0.25,
-      maxOutputTokens: 3072,
+      maxOutputTokens: 6144,
       maxRetries: 0,
-      timeout: 22000,
+      timeout: 35000,
     });
 
     return this.parser.parse(text);
@@ -311,7 +364,7 @@ class GeminiBatchCookingProvider {
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: this.promptBuilder.getSystemPrompt() }] },
           contents: [{ role: "user", parts: [{ text: this.promptBuilder.buildUserPrompt(req) }] }],
-          generationConfig: { responseMimeType: "application/json", temperature: 0.35, maxOutputTokens: 3072 },
+          generationConfig: { responseMimeType: "application/json", temperature: 0.25, maxOutputTokens: 6144 },
         }),
       });
 

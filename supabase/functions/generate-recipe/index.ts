@@ -22,6 +22,7 @@ interface RecipeRequestBody {
   mainIngredient?: string;
   desiredDish?: string;
   recipeDetails?: string;
+  supermarket?: string;
   servings?: number;
   availableTools?: string[];
   unavailableTools?: string[];
@@ -346,6 +347,7 @@ class RecipeRequestValidator {
       mainIngredient: this.cleanText(body.mainIngredient),
       desiredDish: this.cleanText(body.desiredDish),
       recipeDetails: validateRecipeDetails(body.recipeDetails),
+      supermarket: this.cleanText(body.supermarket).slice(0, 120),
       servings: this.servings(body.servings),
       availableTools: this.cleanArray(body.availableTools, 20),
       unavailableTools: this.cleanArray(body.unavailableTools, 20),
@@ -441,6 +443,7 @@ Maximo: 10 ingredientes, 10 pasos, 3 puntos por lista, 4 savingTips, 4 cheapSwap
 Ingrediente=${req.mainIngredient || "(libre)"}
 Plato=${req.desiredDish || "(libre)"}
 Detalles culinarios del usuario=${req.recipeDetails || "(ninguno)"}
+Supermercado preferido=${req.supermarket || "(cualquier supermercado)"}
 Raciones=${req.servings ?? 8}
 Utensilios disponibles y preferidos=${(req.availableTools ?? []).join(", ") || "(ninguno marcado como preferido)"}
 Utensilios que NO tiene el usuario y NO debes usar=${(req.unavailableTools ?? []).join(", ") || "(ninguno)"}
@@ -448,6 +451,7 @@ Utensilios permitidos solo si son necesarios, pero evita priorizarlos=${(req.avo
 Restricciones=${(req.dietaryRestrictions ?? []).join(", ") || "(ninguna)"}
 ${fridgeLine}
 
+Regla de supermercado: prioriza ingredientes que suelen encontrarse en el supermercado indicado, sin afirmar stock, precio, marca, producto exclusivo ni disponibilidad real. Si no puedes garantizar un ingrediente, ofrece una alternativa generica claramente indicada.
 Regla de utensilios: no incluyas en tools ni en pasos ningun utensilio marcado como no disponible. Si una tecnica requiere uno de esos utensilios, adapta la receta o da una alternativa con utensilios disponibles/preferidos. Los utensilios de evitar solo pueden aparecer cuando no haya alternativa simple.
 
 Thermomix: si el usuario marca Thermomix, robot de cocina o procesador de alimentos, trata ese equipo como Thermomix. SOLO en los pasos donde se use realmente la Thermomix, escribe de forma explicita modo o funcion recomendada, velocidad, temperatura cuando aplique, tiempo, sentido inverso si conviene y mariposa si conviene. En los pasos donde no se use la Thermomix, no menciones Thermomix ni incluyas modo, velocidad o temperatura de Thermomix. Usa rangos culinarios razonables; si no hay un parametro seguro, indicalo como orientativo dentro de ese mismo paso.
@@ -989,6 +993,7 @@ class CacheKeyBuilder {
       mainIngredient: this.norm(body.mainIngredient),
       desiredDish: this.norm(body.desiredDish),
       recipeDetails: this.norm(body.recipeDetails),
+      supermarket: this.norm(body.supermarket),
       servings: Number(body.servings ?? 8) || 8,
       availableTools: this.arr(body.availableTools),
       unavailableTools: this.arr(body.unavailableTools),

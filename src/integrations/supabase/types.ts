@@ -80,6 +80,48 @@ export type Database = {
         }
         Relationships: []
       }
+      batch_cooking_plans: {
+        Row: {
+          config: Json
+          created_at: string
+          id: string
+          plan: Json
+          selected_recipe_ids: string[]
+          status: string
+          supermarket: string
+          title: string
+          updated_at: string
+          user_id: string
+          version: number
+        }
+        Insert: {
+          config?: Json
+          created_at?: string
+          id?: string
+          plan?: Json
+          selected_recipe_ids?: string[]
+          status?: string
+          supermarket?: string
+          title?: string
+          updated_at?: string
+          user_id: string
+          version?: number
+        }
+        Update: {
+          config?: Json
+          created_at?: string
+          id?: string
+          plan?: Json
+          selected_recipe_ids?: string[]
+          status?: string
+          supermarket?: string
+          title?: string
+          updated_at?: string
+          user_id?: string
+          version?: number
+        }
+        Relationships: []
+      }
       meal_plans: {
         Row: {
           created_at: string

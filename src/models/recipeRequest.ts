@@ -76,6 +76,7 @@ export const recipeRequestSchema = z.object({
       .max(360)
       .refine(isValidRecipeDetails, "Usa este campo solo para detalles culinarios de la receta."),
   ).default(""),
+  supermarket: z.preprocess((value) => cleanText(value, 120), z.string().max(120)).default(""),
   servings: z.number().int().min(1).max(20).default(2),
   availableTools: z.preprocess((value) => cleanToolArray(value, 20), z.array(z.string())).default([]),
   unavailableTools: z.preprocess((value) => cleanToolArray(value, 20), z.array(z.string())).default([]),

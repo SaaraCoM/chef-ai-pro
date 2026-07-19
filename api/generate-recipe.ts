@@ -187,10 +187,11 @@ class RecipeGenerationLogger {
   }
 }
 
-interface RecipeRequestBody {
+export interface RecipeRequestBody {
   mainIngredient?: string;
   desiredDish?: string;
   recipeDetails?: string;
+  supermarket?: string;
   servings?: number;
   availableTools?: string[];
   unavailableTools?: string[];
@@ -989,7 +990,7 @@ class ThermomixRecipeValidator {
   }
 }
 
-class RecipePromptBuilder {
+export class RecipePromptBuilder {
   private readonly systemPrompt = "Genera recetas reales, claras y cocinables. Devuelve solo JSON valido sin Markdown. Prioriza latencia baja: receta compacta, util y completa, sin explicaciones fuera del JSON. Respeta raciones, utensilios disponibles, restricciones y presupuesto estudiante. Cada paso debe ser accionable para alguien principiante: verbo inicial, utensilio/ingrediente, tiempo si aplica y senal de exito. No des consejos medicos ni prometas precision clinica.";
 
   private readonly schemaHint = `Devuelve un unico objeto JSON con esta forma compacta:
@@ -1028,6 +1029,7 @@ Limites: 5-8 ingredientes, 5-7 pasos, 0-3 elementos por lista. text debe repetir
 Ingrediente=${this.text(req.mainIngredient) || "(libre)"}
 Plato=${this.text(req.desiredDish) || "(libre)"}
 Detalles culinarios del usuario=${this.text(req.recipeDetails) || "(ninguno)"}
+Supermercado preferido=${this.text(req.supermarket) || "(cualquier supermercado)"}
 Raciones=${this.servings(req.servings)}
 Utensilios disponibles y preferidos=${this.joinValues(req.availableTools) || "(ninguno marcado como preferido)"}
 Utensilios que NO tiene el usuario y NO debes usar=${this.joinValues(req.unavailableTools) || "(ninguno)"}
@@ -1037,6 +1039,7 @@ Herramienta principal=${generationMode.primary_tool || "(ninguna)"}
 Restricciones=${this.joinValues(req.dietaryRestrictions) || "(ninguna)"}
 ${fridgeLine}
 
+Regla de supermercado: prioriza ingredientes que suelen encontrarse en el supermercado indicado, sin afirmar stock, precio, marca, producto exclusivo ni disponibilidad real. Si no puedes garantizar un ingrediente, ofrece una alternativa genérica claramente indicada.
 Regla de utensilios: no incluyas en tools ni pasos utensilios no disponibles. Si una tecnica requiere uno, adapta la receta o da una alternativa simple con utensilios disponibles/preferidos. Los utensilios de evitar solo pueden aparecer si no hay alternativa simple.
 
 ${this.generationModeRules(generationMode)}
@@ -1721,6 +1724,7 @@ class CacheKeyBuilder {
       mainIngredient: this.norm(body.mainIngredient),
       desiredDish: this.norm(body.desiredDish),
       recipeDetails: this.norm(body.recipeDetails),
+      supermarket: this.norm(body.supermarket),
       servings: Number(body.servings ?? 2) || 2,
       availableTools: this.arr(body.availableTools),
       unavailableTools: this.arr(body.unavailableTools),
@@ -2222,6 +2226,7 @@ class GenerateRecipeHandler {
       mainIngredient: sanitizeText(body.mainIngredient, 140),
       desiredDish: sanitizeText(body.desiredDish, 160),
       recipeDetails: this.detailsValidator.validate(body.recipeDetails),
+      supermarket: sanitizeText(body.supermarket, 120),
       servings: sanitizePositiveInteger(body.servings, 2, 1, 20),
       availableTools: normalizeKitchenToolList(sanitizeTextArray(body.availableTools, 20, 80)),
       unavailableTools: normalizeKitchenToolList(sanitizeTextArray(body.unavailableTools, 20, 80)),

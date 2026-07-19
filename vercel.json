@@ -13,6 +13,12 @@
     "api/generate-batch-cooking.ts": {
       "maxDuration": 60
     },
+    "api/import-instagram-reel.ts": {
+      "maxDuration": 30
+    },
+    "api/batch-cooking-plans.ts": {
+      "maxDuration": 30
+    },
     "api/generate-recipe-image.ts": {
       "maxDuration": 60
     },

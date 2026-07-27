@@ -75,6 +75,30 @@ function thermomixCandidate() {
 }
 
 describe("generate-recipe Thermomix priority", () => {
+  it("prioritizes saved fridge items by default and limits the shopping list", () => {
+    const prompt = new RecipePromptBuilder().buildUserPrompt({
+      desiredDish: "pasta cremosa",
+      availableIngredients: ["Tomate (4 unit)", "Queso (250 g)"],
+      mode: "classic",
+    });
+
+    expect(prompt).toContain("Inventario guardado del usuario");
+    expect(prompt).toContain("Tomate (4 unit)");
+    expect(prompt).toContain("compras imprescindibles");
+    expect(prompt).toContain("studentShopping.buyOnlyIfMissing");
+  });
+
+  it("respects the explicit fridge opt-out in classic generation", () => {
+    const prompt = new RecipePromptBuilder().buildUserPrompt({
+      desiredDish: "ramen",
+      availableIngredients: ["Huevos (6 unit)"],
+      prioritizeFridge: false,
+      mode: "classic",
+    });
+
+    expect(prompt).toContain("ha desactivado su uso");
+  });
+
   it("adds the critical Thermomix rule to the AI prompt when Thermomix is available", () => {
     const prompt = new RecipePromptBuilder().buildUserPrompt({
       desiredDish: "crema de calabacin",

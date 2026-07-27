@@ -122,6 +122,72 @@ export type Database = {
         }
         Relationships: []
       }
+      fridge_consumptions: {
+        Row: {
+          adjustments: Json
+          consumption_key: string
+          created_at: string
+          id: string
+          recipe_title: string
+          user_id: string
+        }
+        Insert: {
+          adjustments?: Json
+          consumption_key: string
+          created_at?: string
+          id?: string
+          recipe_title?: string
+          user_id: string
+        }
+        Update: {
+          adjustments?: Json
+          consumption_key?: string
+          created_at?: string
+          id?: string
+          recipe_title?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      fridge_inventory_items: {
+        Row: {
+          confidence: number | null
+          created_at: string
+          id: string
+          name: string
+          normalized_name: string
+          quantity: number
+          source: string
+          unit: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          confidence?: number | null
+          created_at?: string
+          id?: string
+          name: string
+          normalized_name: string
+          quantity?: number
+          source?: string
+          unit?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          confidence?: number | null
+          created_at?: string
+          id?: string
+          name?: string
+          normalized_name?: string
+          quantity?: number
+          source?: string
+          unit?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       meal_plans: {
         Row: {
           created_at: string
@@ -463,6 +529,14 @@ export type Database = {
     }
     Functions: {
       activate_premium_for_user: { Args: { _uid: string }; Returns: undefined }
+      consume_fridge_inventory: {
+        Args: {
+          _adjustments: Json
+          _consumption_key: string
+          _recipe_title: string
+        }
+        Returns: boolean
+      }
       is_creator: { Args: { _uid: string }; Returns: boolean }
     }
     Enums: {

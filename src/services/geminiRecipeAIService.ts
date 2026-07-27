@@ -109,6 +109,10 @@ function normalizeRecipe(candidate: Recipe, req: RecipeRequest): Recipe {
   const recipe = recipeTimingNormalizer.normalize(validation.data);
   assertRecipeHasUsefulContent(recipe);
   recipe.baseServings = recipe.servings;
+  recipe.fridgeContext = {
+    prioritized: req.mode === "fridge" || req.prioritizeFridge !== false,
+    availableIngredients: req.availableIngredients ?? [],
+  };
   recipe.ingredients = recipe.ingredients.map((ingredient) => ({
     ...ingredient,
     baseQuantity: ingredient.quantity,
@@ -221,6 +225,7 @@ class GeminiRecipeAIService {
       avoidedTools: this.cleanKeyArray(req.avoidedTools),
       dietaryRestrictions: this.cleanKeyArray(req.dietaryRestrictions),
       availableIngredients: this.cleanKeyArray(req.availableIngredients),
+      prioritizeFridge: req.prioritizeFridge !== false,
       language: req.language,
     });
   }

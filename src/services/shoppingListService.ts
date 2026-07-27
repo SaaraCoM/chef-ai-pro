@@ -317,9 +317,32 @@ export class ShoppingListService {
   }
 
   async createFromRecipe(uid: string, recipe: Recipe): Promise<string> {
-    const items = recipe.ingredients.map((ingredient) => ingredientToItem(ingredient, recipe));
+    const missing = recipe.fridgeContext?.prioritized
+      ? recipe.studentShopping?.buyOnlyIfMissing ?? []
+      : [];
+    const items = missing.length > 0
+      ? missing.map((label) => {
+          const normalizedLabel = normalizeText(label);
+          const ingredient = recipe.ingredients.find((candidate) => {
+            const normalizedName = normalizeText(candidate.name);
+            return normalizedLabel.includes(normalizedName) || normalizedName.includes(normalizedLabel);
+          });
+          return ingredient
+            ? ingredientToItem(ingredient, recipe)
+            : {
+                name: label,
+                quantity: null,
+                unit: "",
+                category: categorize(label),
+                sourceRecipeId: isUuid(recipe.id) ? recipe.id : null,
+                sourceRecipeTitle: recipe.title,
+              };
+        })
+      : recipe.fridgeContext?.prioritized
+        ? []
+        : recipe.ingredients.map((ingredient) => ingredientToItem(ingredient, recipe));
     return this.create(uid, {
-      title: `Compra: ${recipe.title}`,
+      title: recipe.fridgeContext?.prioritized ? `Falta para: ${recipe.title}` : `Compra: ${recipe.title}`,
       source: "recipe",
       sourceId: recipe.id ?? null,
       items,

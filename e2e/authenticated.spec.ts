@@ -14,9 +14,23 @@ test("login lleva al home de la app", async ({ page }) => {
 test("generador permite preparar una peticion de receta", async ({ page }) => {
   await login(page);
   await page.goto("/generate");
+  await expect(page.getByRole("switch", { name: /Priorizar ingredientes|Prioritize fridge ingredients/i })).toBeChecked();
   await expect(page.getByText(/Quiero una receta espec/i)).toBeVisible();
   await page.getByLabel(/Plato deseado/i).fill("tortilla francesa con queso");
   await expect(page.getByRole("button", { name: /Generar/i }).last()).toBeEnabled();
+});
+
+test("nevera ofrece camara y la navegacion movil tiene los cuatro accesos principales", async ({ page }) => {
+  await login(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/fridge");
+
+  await expect(page.getByRole("button", { name: /Hacer foto de mi nevera|Take a fridge photo/i })).toBeVisible();
+  await expect(page.getByRole("navigation").getByRole("link")).toHaveCount(4);
+  await expect(page.getByRole("link", { name: /Mis recetas|My recipes/i })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Crear receta|Create recipe/i })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Mi nevera|My fridge/i })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Plan semanal|Weekly plan/i })).toBeVisible();
 });
 
 test("importar receta permite texto y boton de guardado aparece tras importar", async ({ page }) => {

@@ -30,6 +30,11 @@ describe("recipeRequestSchema", () => {
     expect(recipeRequestSchema.parse({ desiredDish: "pasta" }).supermarket).toBe("");
   });
 
+  it("accepts an explicit fridge preference without breaking older requests", () => {
+    expect(recipeRequestSchema.parse({ desiredDish: "pasta" }).prioritizeFridge).toBeUndefined();
+    expect(recipeRequestSchema.parse({ desiredDish: "pasta", prioritizeFridge: false }).prioritizeFridge).toBe(false);
+  });
+
   it("rejects invalid servings and mode", () => {
     expect(() => recipeRequestSchema.parse({ servings: 0 })).toThrow();
     expect(() => recipeRequestSchema.parse({ mode: "admin" })).toThrow();

@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { PageHeader } from "@/components/PageHeader";
 import { AIGenerationPanel } from "@/components/AIGenerationPanel";
@@ -37,6 +38,8 @@ import { useRecipeStore } from "../recipe-view/recipeStore";
 import { recipeGeneratorSchema, type RecipeGeneratorForm, type RecipeGeneratorParsed } from "./recipeGeneratorSchema";
 import { useRecipeGenerator } from "./useRecipeGenerator";
 import { tutorialRecipeCache } from "@/features/onboarding/tutorialRecipeCache";
+import { useFridgeInventory } from "@/hooks/useFridgeInventory";
+import { formatInventoryForRecipe } from "@/models/fridgeInventory";
 
 const RECIPE_IDEAS = [
   { ingredient: "Pollo", dish: "curry cremoso" },
@@ -55,6 +58,7 @@ export default function RecipeGeneratorPage() {
   const invalidateUsage = useInvalidateUsage();
   const user = useAuthStore((state) => state.user);
   const profile = useAuthStore((state) => state.profile);
+  const fridgeInventory = useFridgeInventory(user?.uid);
   const [premiumOpen, setPremiumOpen] = useState(false);
   const [tutorialGenerating, setTutorialGenerating] = useState(false);
   const submittingRef = useRef(false);
@@ -74,6 +78,7 @@ export default function RecipeGeneratorPage() {
       avoidedTools: [...COMMON_TOOLS],
       dietaryRestrictions: [],
       availableIngredients: [],
+      prioritizeFridge: true,
       mode: "classic",
     },
   });
@@ -212,8 +217,14 @@ export default function RecipeGeneratorPage() {
     }
 
     try {
+      const prioritizeFridge = data.prioritizeFridge !== false;
+      const availableIngredients = prioritizeFridge
+        ? formatInventoryForRecipe(fridgeInventory.data ?? [])
+        : [];
       const recipe = await generator.mutateAsync({
         ...data,
+        availableIngredients,
+        prioritizeFridge,
         language: profile?.preferences.preferredLanguage ?? "en",
       });
       analyticsService.capture("recipe_generated", {
@@ -280,6 +291,40 @@ export default function RecipeGeneratorPage() {
       ) : null}
 
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+        {!isTutorial ? (
+          <SectionCard title={text("Use what is in my fridge", "Usar lo que tengo en mi nevera")} icon={<ChefHat className="h-5 w-5" />}>
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="max-w-2xl">
+                <p className="font-bold">{text("Prioritize my saved inventory", "Priorizar mi inventario guardado")}</p>
+                <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                  {text(
+                    `Enabled by default. NotCooked will use your fridge as much as possible${(fridgeInventory.data?.length ?? 0) > 0 ? ` (${fridgeInventory.data?.length} saved items)` : ""} and only add essential purchases.`,
+                    `Activado por defecto. NotCooked usará tu nevera todo lo posible${(fridgeInventory.data?.length ?? 0) > 0 ? ` (${fridgeInventory.data?.length} ingredientes guardados)` : ""} y solo añadirá compras imprescindibles.`,
+                  )}
+                </p>
+                {(fridgeInventory.data?.length ?? 0) === 0 ? (
+                  <button type="button" onClick={() => navigate("/fridge")} className="mt-2 text-sm font-bold text-primary underline underline-offset-4">
+                    {text("Add ingredients to my fridge", "Añadir ingredientes a mi nevera")}
+                  </button>
+                ) : null}
+              </div>
+              <Controller
+                control={form.control}
+                name="prioritizeFridge"
+                render={({ field }) => (
+                  <div className="flex items-center gap-3">
+                    <span className="text-sm font-bold">{field.value !== false ? text("On", "Activado") : text("Off", "Desactivado")}</span>
+                    <Switch
+                      checked={field.value !== false}
+                      onCheckedChange={field.onChange}
+                      aria-label={text("Prioritize fridge ingredients", "Priorizar ingredientes de la nevera")}
+                    />
+                  </div>
+                )}
+              />
+            </div>
+          </SectionCard>
+        ) : null}
         <SectionCard title={text("Choose how to start", "Elige cómo quieres empezar")} icon={<Sparkles className="h-5 w-5" />}>
           <div className="grid gap-5 lg:grid-cols-2">
             <div className={cn("relative border-y border-primary/25 bg-primary/5 py-4 sm:border sm:p-4", isTutorial && !tutorialDishReady && "tutorial-spotlight")}>

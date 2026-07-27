@@ -63,6 +63,11 @@ export const beginnerGuideSchema = z.object({
   weeklyCheapMenuIdeas: z.array(z.string()).default([]),
 });
 
+export const fridgeGenerationContextSchema = z.object({
+  prioritized: z.boolean().default(false),
+  availableIngredients: z.array(z.string()).default([]),
+});
+
 export const recipeSchema = z.object({
   id: z.string().optional(),
   title: z.string().min(1),
@@ -80,6 +85,7 @@ export const recipeSchema = z.object({
   budget: recipeBudgetSchema.optional(),
   studentShopping: studentShoppingSchema.optional(),
   beginnerGuide: beginnerGuideSchema.optional(),
+  fridgeContext: fridgeGenerationContextSchema.optional(),
   variations: z.array(z.string()).default([]),
   imageUrl: z.string().optional(),
   description: z.string().optional(),
@@ -100,4 +106,5 @@ export type NutritionAnalysis = z.infer<typeof nutritionAnalysisSchema>;
 export type RecipeBudget = z.infer<typeof recipeBudgetSchema>;
 export type StudentShopping = z.infer<typeof studentShoppingSchema>;
 export type BeginnerGuide = z.infer<typeof beginnerGuideSchema>;
+export type FridgeGenerationContext = z.infer<typeof fridgeGenerationContextSchema>;
 export type Recipe = z.infer<typeof recipeSchema>;

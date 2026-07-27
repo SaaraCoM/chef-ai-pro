@@ -198,6 +198,7 @@ export interface RecipeRequestBody {
   avoidedTools?: string[];
   dietaryRestrictions?: string[];
   availableIngredients?: string[];
+  prioritizeFridge?: boolean;
   mode?: RecipeMode;
   language?: AppLanguage;
   aiProvider?: "auto" | "ai_gateway";
@@ -1021,9 +1022,10 @@ Limites: 5-8 ingredientes, 5-7 pasos, 0-3 elementos por lista. text debe repetir
   buildUserPrompt(req: RecipeRequestBody): string {
     const mode = req.mode === "fridge" ? "fridge" : "classic";
     const generationMode = buildRecipeGenerationMode(Array.isArray(req.availableTools) ? req.availableTools : []);
-    const fridgeLine = mode === "fridge"
-      ? `Nevera: usar preferentemente ${this.joinValues(req.availableIngredients) || "(ninguno)"}.`
-      : "";
+    const prioritizeFridge = mode === "fridge" || req.prioritizeFridge !== false;
+    const fridgeLine = prioritizeFridge
+      ? `Inventario guardado del usuario: ${this.joinValues(req.availableIngredients) || "(vacío)"}.`
+      : "Inventario guardado: el usuario ha desactivado su uso para esta receta.";
 
     return `Idioma obligatorio de toda la receta=${getLanguagePromptName(normalizeAppLanguage(req.language))}
 Ingrediente=${this.text(req.mainIngredient) || "(libre)"}
@@ -1041,6 +1043,7 @@ ${fridgeLine}
 
 Regla de supermercado: prioriza ingredientes que suelen encontrarse en el supermercado indicado, sin afirmar stock, precio, marca, producto exclusivo ni disponibilidad real. Si no puedes garantizar un ingrediente, ofrece una alternativa genérica claramente indicada.
 Regla de utensilios: no incluyas en tools ni pasos utensilios no disponibles. Si una tecnica requiere uno, adapta la receta o da una alternativa simple con utensilios disponibles/preferidos. Los utensilios de evitar solo pueden aparecer si no hay alternativa simple.
+Regla de inventario: si el inventario está activo, construye la receta usando primero y en la mayor medida posible esos ingredientes. Solo añade ingredientes externos cuando omitirlos o sustituirlos perjudique de forma clara el resultado. Incluye exclusivamente esas compras imprescindibles en studentShopping.buyOnlyIfMissing; no afirmes que el inventario cubre cantidades que no aparecen en la lista.
 
 ${this.generationModeRules(generationMode)}
 
@@ -1731,6 +1734,7 @@ class CacheKeyBuilder {
       avoidedTools: this.arr(body.avoidedTools),
       dietaryRestrictions: this.arr(body.dietaryRestrictions),
       availableIngredients: this.arr(body.availableIngredients),
+      prioritizeFridge: body.prioritizeFridge !== false,
       language: normalizeAppLanguage(body.language),
     };
   }
@@ -2233,6 +2237,7 @@ class GenerateRecipeHandler {
       avoidedTools: normalizeKitchenToolList(sanitizeTextArray(body.avoidedTools, 20, 80)),
       dietaryRestrictions: sanitizeTextArray(body.dietaryRestrictions, 20, 80),
       availableIngredients: sanitizeTextArray(body.availableIngredients, 80, 80),
+      prioritizeFridge: body.prioritizeFridge !== false,
       mode: body.mode === "fridge" ? "fridge" : "classic",
       language: normalizeAppLanguage(body.language),
       aiProvider: body.aiProvider === "ai_gateway" ? "ai_gateway" : "auto",

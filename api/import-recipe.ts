@@ -7,6 +7,7 @@ import { assertUserRateLimit, statusForRateLimit } from "../server/rateLimit.js"
 import { sanitizeHttpUrl, sanitizeText } from "../server/inputSanitizer.js";
 import { hasPremiumEntitlement } from "../server/entitlements.js";
 import { getLanguagePromptName, normalizeAppLanguage, type AppLanguage } from "../src/models/language.js";
+import { InstagramImportError, MetaOEmbedInstagramProvider, parseInstagramReelUrl } from "../server/instagramReel.js";
 
 const FREE_DAILY_RECIPE_ACTION_LIMIT = 4;
 
@@ -349,7 +350,7 @@ function extractSocialVideoText(html: string): string {
   return Array.from(values).filter((part) => part.length >= 12).join("\n\n").slice(0, 22000);
 }
 
-function youtubeIdFromUrl(sourceUrl: string): string {
+export function youtubeIdFromUrl(sourceUrl: string): string {
   try {
     const url = new URL(sourceUrl);
     const host = url.hostname.replace(/^www\./, "");
@@ -365,7 +366,7 @@ function youtubeIdFromUrl(sourceUrl: string): string {
   return "";
 }
 
-function isLikelyVideoUrl(sourceUrl: string): boolean {
+export function isLikelyVideoUrl(sourceUrl: string): boolean {
   try {
     const host = new URL(sourceUrl).hostname.replace(/^www\./, "").toLowerCase();
     return host === "youtu.be"
@@ -566,6 +567,17 @@ function parseImageDataUrl(value: unknown): { mimeType: string; data: string } |
   return { mimeType: match[1].toLowerCase(), data };
 }
 
+export function parsePdfDataUrl(value: unknown): { mimeType: "application/pdf"; data: string } | null {
+  if (typeof value !== "string") return null;
+  const match = value.match(/^data:application\/pdf;base64,([a-z0-9+/=\s]+)$/i);
+  if (!match) return null;
+  const data = match[1].replace(/\s/g, "");
+  if (!data || data.length > 4_200_000) return null;
+  const bytes = Buffer.from(data, "base64");
+  if (bytes.length > 3 * 1024 * 1024 || bytes.subarray(0, 5).toString("ascii") !== "%PDF-") return null;
+  return { mimeType: "application/pdf", data };
+}
+
 async function parseWithAiGateway(sourceUrl: string, sourceText: string, language: AppLanguage) {
   const gatewayEnv = new AiGatewayEnvironment();
   gatewayEnv.ensureAliases();
@@ -605,22 +617,35 @@ function geminiProviderError(status: number): Error {
   return new Error("Error del proveedor Gemini.");
 }
 
-async function parseWithGemini(sourceUrl: string, sourceText: string, language: AppLanguage, image?: { mimeType: string; data: string } | null) {
+async function parseWithGemini(
+  sourceUrl: string,
+  sourceText: string,
+  language: AppLanguage,
+  media?: { mimeType: string; data: string } | null,
+  youtubeVideoUrl?: string,
+) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     throw new Error("GEMINI_API_KEY no esta configurada en Vercel.");
   }
 
-  const prompt = image
-    ? `${buildImportPrompt(sourceUrl, sourceText || "Foto de una receta. Extrae título, ingredientes, pasos, raciones y tiempos visibles. Si algo no se ve, usa valores razonables y marca cantidades ambiguas con quantity=0 y unit=\"\".", language)}`
+  const mediaInstruction = media?.mimeType === "application/pdf"
+    ? "Documento PDF de una receta. Extrae la primera receta completa, incluidos titulo, ingredientes, pasos, raciones y tiempos. No inventes cantidades que no aparezcan."
+    : "Foto de una receta. Extrae titulo, ingredientes, pasos, raciones y tiempos visibles. Si algo no se ve, marca cantidades ambiguas con quantity=0 y unit=\"\".";
+  const prompt = media
+    ? buildImportPrompt(sourceUrl, sourceText || mediaInstruction, language)
     : buildImportPrompt(sourceUrl, sourceText, language);
-  const parts: Array<Record<string, unknown>> = [{ text: prompt }];
-  if (image) {
-    parts.push({ inline_data: { mime_type: image.mimeType, data: image.data } });
+  const parts: Array<Record<string, unknown>> = [];
+  if (media) {
+    parts.push({ inline_data: { mime_type: media.mimeType, data: media.data } });
   }
+  if (youtubeVideoUrl) {
+    parts.push({ file_data: { file_uri: youtubeVideoUrl } });
+  }
+  parts.push({ text: prompt });
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 22000);
+  const timeout = setTimeout(() => controller.abort(), youtubeVideoUrl ? 45_000 : 22_000);
   let response: Response;
 
   try {
@@ -705,8 +730,14 @@ function isProviderRateLimitMessage(message: string): boolean {
     || message.includes("429");
 }
 
-async function parseWithProviderFallback(sourceUrl: string, sourceText: string, language: AppLanguage, image?: { mimeType: string; data: string } | null) {
-  if (!image) {
+async function parseWithProviderFallback(
+  sourceUrl: string,
+  sourceText: string,
+  language: AppLanguage,
+  media?: { mimeType: string; data: string } | null,
+  youtubeVideoUrl?: string,
+) {
+  if (!media && !youtubeVideoUrl) {
     try {
       return await parseWithAiGateway(sourceUrl, sourceText, language);
     } catch (error) {
@@ -714,15 +745,15 @@ async function parseWithProviderFallback(sourceUrl: string, sourceText: string, 
       console.error("AI Gateway import provider failed; using Gemini fallback", {
         error: error instanceof Error ? error.message : error,
       });
-      return parseWithGemini(sourceUrl, sourceText, language, image);
+      return parseWithGemini(sourceUrl, sourceText, language, media);
     }
   }
 
   try {
-    return await parseWithGemini(sourceUrl, sourceText, language, image);
+    return await parseWithGemini(sourceUrl, sourceText, language, media, youtubeVideoUrl);
   } catch (error) {
     if (!shouldUseAiGatewayFallback(error)) throw error;
-    if (image && !sourceText.trim()) throw error;
+    if ((media || youtubeVideoUrl) && !sourceText.trim()) throw error;
     console.error("Gemini import provider failed; using AI Gateway fallback", {
       error: error instanceof Error ? error.message : error,
     });
@@ -830,27 +861,40 @@ export default async function handler(req: any, res: any) {
     const sourceUrl = sanitizeHttpUrl(rawUrl);
     let sourceText = sanitizeText(body.text, 22000);
     const image = parseImageDataUrl(body.imageDataUrl);
+    const document = parsePdfDataUrl(body.documentDataUrl);
+    const media = document ?? image;
     const language = normalizeAppLanguage(body.language);
+    const youtubeVideoUrl = youtubeIdFromUrl(sourceUrl) ? sourceUrl : "";
 
     if (rawUrl && !sourceUrl) {
       res.status(400).json({ error: "URL no permitida. Usa una URL publica http/https valida." });
       return;
     }
+    if (body.documentDataUrl && !document) {
+      res.status(400).json({ error: "El PDF no es valido o supera el limite de 3 MB." });
+      return;
+    }
 
     if (sourceUrl) {
       if (isInstagramUrl(sourceUrl)) {
-        res.status(400).json({ error: "Usa el importador específico de Reels de Instagram. Esa ruta valida el dominio y consulta únicamente el adaptador autorizado de Meta." });
-        return;
-      }
-      if (isLikelyVideoUrl(sourceUrl)) {
+        const reference = parseInstagramReelUrl(sourceUrl);
+        const metadata = await new MetaOEmbedInstagramProvider().read(reference);
+        if (!metadata.title.trim()) {
+          res.status(422).json({ error: "El Reel es publico, pero no expone un caption con contenido suficiente para crear la receta." });
+          return;
+        }
+        sourceText = `${sourceText}\n\nCaption publico del Reel:\n${metadata.title}\nAutor: ${metadata.author}`.trim();
+      } else if (isLikelyVideoUrl(sourceUrl)) {
         const videoText = await textFromVideo(sourceUrl);
-        if (!videoText) {
+        if (!videoText && !youtubeVideoUrl) {
           res.status(400).json({
-            error: "No se ha podido leer el video. En YouTube hacen falta subtitulos publicos; en Instagram, Facebook o TikTok hace falta que la publicacion exponga una descripcion o caption con la receta.",
+            error: "No se ha podido leer el video. En Instagram, Facebook o TikTok hace falta que la publicacion exponga una descripcion o caption publico con la receta.",
           });
           return;
         }
-        sourceText = `${sourceText}\n\nTexto publico extraido del video:\n${videoText}`.trim();
+        if (videoText) {
+          sourceText = `${sourceText}\n\nTexto publico extraido del video:\n${videoText}`.trim();
+        }
       } else {
         const page = await fetchText(sourceUrl);
         if (page.ok) {
@@ -864,17 +908,21 @@ export default async function handler(req: any, res: any) {
       }
     }
 
-    if (!sourceText && !image) {
+    if (!sourceText && !media && !youtubeVideoUrl) {
       res.status(400).json({ error: `No se ha podido leer contenido suficiente de la URL: ${slugHint(sourceUrl) || sourceUrl}` });
       return;
     }
 
-    const recipe = await parseWithProviderFallback(sourceUrl, sourceText, language, image);
+    const recipe = await parseWithProviderFallback(sourceUrl, sourceText, language, media, youtubeVideoUrl);
     if (!quota.isPremium) {
       await incrementDailyRecipeAction(userId, quota.today);
     }
     res.status(200).json({ recipe });
   } catch (error) {
+    if (error instanceof InstagramImportError) {
+      res.status(error.httpStatus).json({ error: error.message, code: error.code });
+      return;
+    }
     const rateLimitStatus = statusForRateLimit(error);
     if (rateLimitStatus) {
       res.status(rateLimitStatus).json({ error: error instanceof Error ? error.message : "Demasiadas peticiones." });

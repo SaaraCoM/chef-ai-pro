@@ -5,10 +5,15 @@ import {
   ChefHat,
   ExternalLink,
   FileImage,
+  FileText,
+  Instagram,
   Loader2,
   Save,
+  ShieldCheck,
   ShoppingBasket,
   Upload,
+  Video,
+  Youtube,
   X,
 } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -33,6 +38,7 @@ import { useTranslation } from "@/i18n/LanguageProvider";
 import { InstagramReelImporter } from "./InstagramReelImporter";
 
 const MAX_IMAGE_SIZE_MB = 8;
+const MAX_PDF_SIZE_MB = 3;
 
 function fileToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -58,6 +64,8 @@ export default function ImportRecipePage() {
   const [text, setText] = useState("");
   const [imageDataUrl, setImageDataUrl] = useState("");
   const [imageName, setImageName] = useState("");
+  const [documentDataUrl, setDocumentDataUrl] = useState("");
+  const [documentName, setDocumentName] = useState("");
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState<Recipe | null>(null);
@@ -118,6 +126,8 @@ export default function ImportRecipePage() {
       setText("");
       setImageDataUrl("");
       setImageName("");
+      setDocumentDataUrl("");
+      setDocumentName("");
     }
   }, [searchParams, user]);
 
@@ -134,14 +144,45 @@ export default function ImportRecipePage() {
     try {
       setImageDataUrl(await fileToDataUrl(file));
       setImageName(file.name);
+      setDocumentDataUrl("");
+      setDocumentName("");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : localText("Could not read the image", "No se pudo leer la imagen"));
     }
   };
 
+  const handleFile = async (file: File | undefined) => {
+    if (!file) return;
+    if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
+      if (file.size > MAX_PDF_SIZE_MB * 1024 * 1024) {
+        toast.error(localText(`The PDF must be under ${MAX_PDF_SIZE_MB} MB.`, `El PDF debe pesar menos de ${MAX_PDF_SIZE_MB} MB.`));
+        return;
+      }
+      try {
+        setDocumentDataUrl(await fileToDataUrl(file));
+        setDocumentName(file.name);
+        setImageDataUrl("");
+        setImageName("");
+      } catch {
+        toast.error(localText("Could not read the PDF.", "No se pudo leer el PDF."));
+      }
+      return;
+    }
+    await handleImage(file);
+  };
+
+  const clearSelectedFile = () => {
+    setImageDataUrl("");
+    setImageName("");
+    setDocumentDataUrl("");
+    setDocumentName("");
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    if (cameraInputRef.current) cameraInputRef.current.value = "";
+  };
+
   const parse = async () => {
-    if (!url.trim() && !text.trim() && !imageDataUrl) {
-      toast.error(localText("Add a recipe URL, text or photo", "Añade una URL, texto o una foto de la receta"));
+    if (!url.trim() && !text.trim() && !imageDataUrl && !documentDataUrl) {
+      toast.error(localText("Add a recipe URL, text, photo or PDF", "Añade una URL, texto, foto o PDF de la receta"));
       return;
     }
     if (isImportTutorial) {
@@ -184,12 +225,13 @@ export default function ImportRecipePage() {
         url: url.trim() || undefined,
         text: text.trim() || undefined,
         imageDataUrl: imageDataUrl || undefined,
+        documentDataUrl: documentDataUrl || undefined,
         language: profile?.preferences.preferredLanguage ?? "en",
       });
       setDraft(recipe);
       analyticsService.capture("recipe_imported", {
         language: profile?.preferences.preferredLanguage ?? "en",
-        import_source: isSharedImport ? "web_share_target" : imageDataUrl ? "image" : url ? "url" : "text",
+        import_source: isSharedImport ? "web_share_target" : documentDataUrl ? "pdf" : imageDataUrl ? "image" : url ? "url" : "text",
         user_state: usage.isPremium ? "premium" : "free",
       });
       analyticsService.capture("recipe_translated", {
@@ -255,7 +297,7 @@ export default function ImportRecipePage() {
 
   return (
     <div className="space-y-10 pb-10">
-      <Seo title={localText("Import recipe - NotCooked", "Importar receta - NotCooked")} description={localText("Import external recipes from a URL, text or photo.", "Importa recetas externas desde URL, texto o foto.")} path="/import" noIndex />
+      <Seo title={localText("Import recipe - NotCooked", "Importar receta - NotCooked")} description={localText("Import recipes from YouTube, Instagram, Facebook, PDF, text or photo.", "Importa recetas desde YouTube, Instagram, Facebook, PDF, texto o foto.")} path="/import" noIndex />
 
       {user ? (
         <InstagramReelImporter
@@ -277,13 +319,29 @@ export default function ImportRecipePage() {
             {localText("Bring any recipe into your kitchen", "Trae cualquier receta a tu cocina")}
           </h1>
           <p className="mt-5 max-w-xl text-base leading-7 text-muted-foreground">
-            {localText("Paste a link, copy the text or upload a photo. NotCooked turns it into ingredients, editable steps and cooking actions.", "Pega un enlace, copia el texto o sube una foto. NotCooked la convierte en ingredientes, pasos editables y acciones para cocinar, comprar o planificar.")}
+            {localText("Paste a public video link or upload a PDF or photo. NotCooked turns it into ingredients and editable steps.", "Pega un vídeo público o sube un PDF o una foto. NotCooked lo convierte en ingredientes y pasos editables.")}
           </p>
         </div>
 
         <div className="border-y border-border py-5">
           <div className="grid gap-4">
             <UsageStatusCard />
+            <div aria-label={localText("Supported sources", "Fuentes compatibles")} className="grid grid-cols-4 gap-2">
+              {[
+                { label: "YouTube", icon: Youtube, className: "text-red-600" },
+                { label: "Instagram", icon: Instagram, className: "text-fuchsia-600" },
+                { label: "Facebook", icon: Video, className: "text-blue-600" },
+                { label: "PDF", icon: FileText, className: "text-primary" },
+              ].map(({ label, icon: Icon, className }) => (
+                <div key={label} className="flex min-h-20 flex-col items-center justify-center gap-2 rounded-2xl border border-border bg-card px-2 py-3 text-center text-xs font-bold">
+                  <Icon aria-hidden="true" className={`h-5 w-5 ${className}`} />
+                  <span>{label}</span>
+                </div>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {localText("Public links or a PDF document.", "Enlaces públicos o un documento PDF.")}
+            </p>
             {isImportTutorial ? (
               <div className="tutorial-guide-panel rounded-2xl border border-primary/30 bg-card p-4 shadow-soft">
                 <p className="font-extrabold text-primary">{localText("Tutorial: import a recipe", "Tutorial: importar una receta")}</p>
@@ -299,7 +357,12 @@ export default function ImportRecipePage() {
                 </button>
               </div>
             ) : null}
-            <Input value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://..." />
+            <Input
+              value={url}
+              onChange={(event) => setUrl(event.target.value)}
+              placeholder={localText("Paste a YouTube, Instagram or Facebook link", "Pega un enlace de YouTube, Instagram o Facebook")}
+              aria-label={localText("Recipe or video URL", "URL de receta o vídeo")}
+            />
             <Textarea
               value={text}
               onChange={(event) => setText(event.target.value)}
@@ -310,9 +373,9 @@ export default function ImportRecipePage() {
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/*"
+              accept="image/*,application/pdf"
               className="hidden"
-              onChange={(event) => void handleImage(event.target.files?.[0])}
+              onChange={(event) => void handleFile(event.target.files?.[0])}
             />
             <input
               ref={cameraInputRef}
@@ -324,26 +387,21 @@ export default function ImportRecipePage() {
             />
             <div className="flex flex-col gap-3 border border-dashed border-border bg-card p-4 sm:flex-row sm:items-center">
               <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-secondary text-primary">
-                {imageDataUrl ? <FileImage className="h-5 w-5" /> : <Camera className="h-5 w-5" />}
+                {documentDataUrl ? <FileText className="h-5 w-5" /> : imageDataUrl ? <FileImage className="h-5 w-5" /> : <Upload className="h-5 w-5" />}
               </div>
               <div className="min-w-0 flex-1">
-                <p className="font-semibold">{imageName || localText("Recipe, notebook or screen photo", "Foto de receta, libreta o pantalla")}</p>
-                <p className="text-sm text-muted-foreground">{localText(`JPG, PNG or mobile photo. Maximum ${MAX_IMAGE_SIZE_MB} MB.`, `JPG, PNG o foto móvil. Máximo ${MAX_IMAGE_SIZE_MB} MB.`)}</p>
+                <p className="truncate font-semibold">{documentName || imageName || localText("Upload a PDF or recipe photo", "Sube un PDF o una foto de la receta")}</p>
+                <p className="text-sm text-muted-foreground">{localText(`PDF up to ${MAX_PDF_SIZE_MB} MB · image up to ${MAX_IMAGE_SIZE_MB} MB.`, `PDF hasta ${MAX_PDF_SIZE_MB} MB · imagen hasta ${MAX_IMAGE_SIZE_MB} MB.`)}</p>
               </div>
               <div className="flex gap-2">
-                {imageDataUrl ? (
+                {imageDataUrl || documentDataUrl ? (
                   <Button
                     type="button"
                     variant="outline"
                     size="icon"
                     className="rounded-xl"
-                    onClick={() => {
-                      setImageDataUrl("");
-                      setImageName("");
-                      if (fileInputRef.current) fileInputRef.current.value = "";
-                      if (cameraInputRef.current) cameraInputRef.current.value = "";
-                    }}
-                    aria-label={localText("Remove image", "Quitar imagen")}
+                    onClick={clearSelectedFile}
+                    aria-label={localText("Remove selected file", "Quitar archivo seleccionado")}
                   >
                     <X className="h-4 w-4" />
                   </Button>
@@ -354,13 +412,17 @@ export default function ImportRecipePage() {
                 </Button>
                 <Button type="button" variant="outline" className="rounded-xl" onClick={() => fileInputRef.current?.click()}>
                   <Upload className="mr-2 h-4 w-4" />
-                  {localText("Upload photo", "Subir foto")}
+                  {localText("Upload file", "Subir archivo")}
                 </Button>
               </div>
             </div>
             {imageDataUrl ? (
               <img src={imageDataUrl} alt={localText("Imported recipe preview", "Previsualización de receta importada")} className="max-h-64 w-full object-cover" />
             ) : null}
+            <div className="flex items-start gap-2 rounded-2xl border border-green-600/20 bg-green-600/5 p-3 text-sm text-muted-foreground">
+              <ShieldCheck aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-green-700" />
+              <p>{localText("We only use public content. Review the recipe before saving it.", "Solo usamos contenido público. Revisa la receta antes de guardarla.")}</p>
+            </div>
 
             <Button onClick={parse} disabled={loading || usage.loading} className="h-12 rounded-2xl bg-primary text-primary-foreground">
               {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}

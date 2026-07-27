@@ -1,29 +1,20 @@
 import { useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  Apple,
-  Bean,
-  Beef,
-  Carrot,
-  Cherry,
-  Drumstick,
-  Egg,
-  Fish,
-  Grape,
-  Leaf,
+  Camera,
+  CheckCircle2,
+  ImagePlus,
   Loader2,
-  Milk,
+  Pencil,
   Plus,
   Refrigerator,
-  Salad,
+  Save,
   Sparkles,
   Trash2,
-  Wheat,
+  Upload,
   X,
-  type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/PageHeader";
@@ -38,122 +29,143 @@ import { useAuthStore } from "@/features/auth/authStore";
 import { useRecipeStore } from "@/features/recipe-view/recipeStore";
 import { useRecipeGenerator } from "@/features/recipe-generator/useRecipeGenerator";
 import { useTranslation } from "@/i18n/LanguageProvider";
-import { localizeDomainLabel } from "@/i18n/domainLabels";
+import { useFridgeInventory, useFridgeInventoryMutations } from "@/hooks/useFridgeInventory";
+import {
+  formatInventoryForRecipe,
+  type FridgeCandidate,
+  type FridgeInventoryItem,
+  type FridgeUnit,
+} from "@/models/fridgeInventory";
+import { fridgeInventoryService } from "@/services/fridgeInventoryService";
 
-const SUGGESTIONS = [
-  "Pollo", "Huevos", "Cebolla", "Ajo", "Tomate", "Patata", "Arroz",
-  "Pasta", "Atún", "Lentejas", "Garbanzos", "Espinacas", "Calabacín",
-  "Pimiento", "Zanahoria", "Leche", "Queso", "Yogur",
-];
+const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+const UNITS: FridgeUnit[] = ["unit", "g", "kg", "ml", "l"];
+const SUGGESTIONS = ["Huevos", "Leche", "Tomate", "Cebolla", "Queso", "Pollo", "Yogur", "Calabacín"];
 
-const QUICK_PACKS = [
-  { name: "Cena rápida", items: ["Huevos", "Patata", "Cebolla"] },
-  { name: "Proteico", items: ["Pollo", "Arroz", "Espinacas"] },
-  { name: "Vegetal", items: ["Garbanzos", "Tomate", "Calabacín"] },
-];
-
-const INGREDIENT_ICONS: Array<{ words: string[]; icon: LucideIcon }> = [
-  { words: ["pollo", "pavo"], icon: Drumstick },
-  { words: ["ternera", "cerdo", "carne"], icon: Beef },
-  { words: ["huevo"], icon: Egg },
-  { words: ["leche", "queso", "yogur", "nata"], icon: Milk },
-  { words: ["arroz", "pasta", "pan", "harina", "avena"], icon: Wheat },
-  { words: ["zanahoria", "patata", "cebolla", "ajo", "pimiento", "calabacin"], icon: Carrot },
-  { words: ["tomate", "espinacas", "lechuga"], icon: Salad },
-  { words: ["lentejas", "garbanzos", "alubias"], icon: Bean },
-  { words: ["atun", "salmon", "merluza", "pescado"], icon: Fish },
-  { words: ["manzana"], icon: Apple },
-  { words: ["uva"], icon: Grape },
-  { words: ["fruta"], icon: Cherry },
-];
-
-const showLegacyLoadingPanel = false;
-
-function normalizeIngredient(value: string): string {
-  return value.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+function unitLabel(unit: FridgeUnit, language: string, quantity: number): string {
+  if (unit !== "unit") return unit;
+  if (language === "es") return quantity === 1 ? "unidad" : "unidades";
+  return quantity === 1 ? "unit" : "units";
 }
 
-function iconForIngredient(name: string): LucideIcon {
-  const clean = normalizeIngredient(name);
-  const match = INGREDIENT_ICONS.find((entry) => entry.words.some((word) => clean.includes(word)));
-  return match?.icon ?? Leaf;
+function fileToOptimizedDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    if (!file.type.startsWith("image/")) {
+      reject(new Error("El archivo debe ser una imagen."));
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      reject(new Error("La foto debe pesar menos de 8 MB."));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("No se pudo leer la foto."));
+    reader.onload = () => {
+      const image = new Image();
+      image.onerror = () => reject(new Error("La foto no tiene un formato compatible."));
+      image.onload = () => {
+        const maxEdge = 1280;
+        const scale = Math.min(1, maxEdge / Math.max(image.width, image.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(image.width * scale));
+        canvas.height = Math.max(1, Math.round(image.height * scale));
+        const context = canvas.getContext("2d");
+        if (!context) {
+          reject(new Error("No se pudo preparar la foto."));
+          return;
+        }
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", 0.78));
+      };
+      image.src = String(reader.result || "");
+    };
+    reader.readAsDataURL(file);
+  });
 }
 
-function IngredientIcon({ name, className = "h-4 w-4" }: { name: string; className?: string }) {
-  const Icon = iconForIngredient(name);
-  return <Icon className={className} aria-hidden="true" />;
-}
-
-function FridgeAnimation({ items, loading, aiLabel }: { items: string[]; loading: boolean; aiLabel: string }) {
-  const displayItems = items.slice(0, 8);
-
-  return (
-    <div className="fridge-stage" aria-hidden="true">
-      <div className={`fridge-illustration ${items.length > 0 || loading ? "is-open" : ""}`}>
-        <div className="fridge-cabinet">
-          <div className="fridge-shelf shelf-top">
-            {displayItems.slice(0, 4).map((item, index) => (
-              <span key={`${item}-${index}`} className="fridge-ingredient" style={{ animationDelay: `${index * 70}ms` }}>
-                <IngredientIcon name={item} className="h-5 w-5" />
-              </span>
-            ))}
-          </div>
-          <div className="fridge-shelf shelf-bottom">
-            {displayItems.slice(4, 8).map((item, index) => (
-              <span key={`${item}-${index}`} className="fridge-ingredient" style={{ animationDelay: `${(index + 4) * 70}ms` }}>
-                <IngredientIcon name={item} className="h-5 w-5" />
-              </span>
-            ))}
-          </div>
-          <div className="fridge-drawer" />
-        </div>
-        <div className="fridge-door">
-          <div className="fridge-handle" />
-          <div className="fridge-note">{aiLabel}</div>
-        </div>
-        {loading && <div className="fridge-glow" />}
-      </div>
-    </div>
-  );
+function emptyCandidate(): FridgeCandidate {
+  return { name: "", quantity: 1, unit: "unit", confidence: null };
 }
 
 export default function FridgePage() {
   const navigate = useNavigate();
   const generator = useRecipeGenerator();
-  const setRecipe = useRecipeStore((s) => s.setRecipe);
-  const user = useAuthStore((s) => s.user);
-  const profile = useAuthStore((s) => s.profile);
+  const setRecipe = useRecipeStore((state) => state.setRecipe);
+  const user = useAuthStore((state) => state.user);
+  const profile = useAuthStore((state) => state.profile);
   const usage = useUsageLimits();
   const invalidateUsage = useInvalidateUsage();
-  const [items, setItems] = useState<string[]>([]);
-  const [draft, setDraft] = useState("");
+  const inventory = useFridgeInventory(user?.uid);
+  const mutations = useFridgeInventoryMutations(user?.uid);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const submittingRef = useRef(false);
+  const [manual, setManual] = useState<FridgeCandidate>(emptyCandidate);
+  const [scanItems, setScanItems] = useState<FridgeCandidate[]>([]);
+  const [photoPreview, setPhotoPreview] = useState("");
+  const [analyzing, setAnalyzing] = useState(false);
   const [servings, setServings] = useState(2);
   const [premiumOpen, setPremiumOpen] = useState(false);
-  const submittingRef = useRef(false);
   const { language, text } = useTranslation();
 
-  const remaining = useMemo(() => SUGGESTIONS.filter((suggestion) => !items.includes(suggestion)), [items]);
+  const items = useMemo(() => inventory.data ?? [], [inventory.data]);
+  const recipeIngredients = useMemo(() => formatInventoryForRecipe(items), [items]);
+  const visibleNames = useMemo(() => items.filter((item) => item.quantity > 0).map((item) => item.name), [items]);
 
-  const add = (name: string) => {
-    const value = name.trim();
-    if (!value || items.includes(value)) return;
-    setItems([...items, value]);
-    setDraft("");
+  const resetPhoto = () => {
+    setPhotoPreview("");
+    setScanItems([]);
+    if (cameraInputRef.current) cameraInputRef.current.value = "";
+    if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
-  const addPack = (packItems: string[]) => {
-    const next = [...items];
-    for (const item of packItems) {
-      if (!next.includes(item)) next.push(item);
+  const handlePhoto = async (file: File | undefined) => {
+    if (!file || analyzing) return;
+    setAnalyzing(true);
+    setScanItems([]);
+    try {
+      const imageDataUrl = await fileToOptimizedDataUrl(file);
+      setPhotoPreview(imageDataUrl);
+      const result = await fridgeInventoryService.analyzePhoto(imageDataUrl, language);
+      setScanItems(result.items);
+      if (result.warnings[0]) toast.info(result.warnings[0]);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : text("Could not analyze the photo.", "No se pudo analizar la foto."));
+    } finally {
+      setAnalyzing(false);
     }
-    setItems(next);
   };
 
-  const onSubmit = async () => {
+  const saveScan = async () => {
+    const valid = scanItems.filter((item) => item.name.trim() && item.quantity > 0);
+    if (valid.length === 0) {
+      toast.error(text("Keep at least one detected ingredient.", "Conserva al menos un ingrediente detectado."));
+      return;
+    }
+    try {
+      await mutations.save.mutateAsync({ candidates: valid, source: "camera" });
+      toast.success(text("Fridge inventory saved.", "Inventario de la nevera guardado."));
+      resetPhoto();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : text("Could not save the inventory.", "No se pudo guardar el inventario."));
+    }
+  };
+
+  const addManual = async (candidate = manual) => {
+    if (!candidate.name.trim()) return;
+    try {
+      await mutations.save.mutateAsync({ candidates: [{ ...candidate, confidence: null }], source: "manual" });
+      setManual(emptyCandidate());
+      toast.success(text("Ingredient saved.", "Ingrediente guardado."));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : text("Could not save the ingredient.", "No se pudo guardar el ingrediente."));
+    }
+  };
+
+  const generateRecipe = async () => {
     if (submittingRef.current || generator.isPending || usage.loading) return;
     submittingRef.current = true;
-
-    if (items.length === 0) {
+    if (recipeIngredients.length === 0) {
       toast.error(text("Add at least one ingredient.", "Añade al menos un ingrediente."));
       submittingRef.current = false;
       return;
@@ -163,7 +175,6 @@ export default function FridgePage() {
       submittingRef.current = false;
       return;
     }
-
     try {
       const recipe = await generator.mutateAsync({
         mainIngredient: "",
@@ -177,176 +188,326 @@ export default function FridgePage() {
           ...(profile?.preferences.dietPresets ?? []),
           ...(profile?.preferences.intolerances ?? []).map((item) => `Sin ${item.toLowerCase()}`),
         ],
-        availableIngredients: items,
+        availableIngredients: recipeIngredients,
+        prioritizeFridge: true,
         mode: "fridge",
         language: profile?.preferences.preferredLanguage ?? "en",
       });
       if (user && !usage.isPremium) invalidateUsage();
       setRecipe(recipe);
-      toast.success(text("Recipe ready with what you had", "Receta lista con lo que tenías"));
+      toast.success(text("Recipe ready with what you have.", "Receta lista con lo que tienes."));
       navigate("/recipe");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : text("Could not generate the recipe", "No se pudo generar la receta"));
+      toast.error(error instanceof Error ? error.message : text("Could not generate the recipe.", "No se pudo generar la receta."));
     } finally {
       submittingRef.current = false;
     }
   };
 
   return (
-    <div>
-      <Seo title={text("Smart fridge - NotCooked", "Nevera inteligente - NotCooked")} description={text("Tell us what is in your fridge and AI will suggest a practical recipe.", "Indica los ingredientes que tienes en la nevera y la IA te propondrá recetas reproducibles al instante.")} path="/fridge" noIndex />
-      <PageHeader title={text("What is in my fridge?", "¿Qué hay en mi nevera?")} subtitle={text("Tell me what you have and AI will suggest a recipe.", "Dime qué tienes y la IA te propondrá una receta.")} />
+    <div className="pb-8">
+      <Seo
+        title={text("Smart fridge - NotCooked", "Nevera inteligente - NotCooked")}
+        description={text("Save what is in your fridge, scan it with a photo and cook from your inventory.", "Guarda lo que tienes, escanéalo con una foto y cocina desde tu inventario.")}
+        path="/fridge"
+        noIndex
+      />
+      <PageHeader
+        title={text("What is in my fridge?", "¿Qué hay en mi nevera?")}
+        subtitle={text("Your inventory stays saved and only decreases when you finish cooking.", "Tu inventario queda guardado y solo disminuye cuando terminas de cocinar.")}
+      />
 
       <div className="mb-6 max-w-md"><UsageStatusCard /></div>
 
-      {!usage.isPremium && (
-        <div className="mb-6 rounded-2xl border border-primary/30 bg-primary/5 p-4 text-sm">
-          {usage.fridgeEverUsed ? (
-            <p>{text("You have used your free trial for this feature.", "Ya has usado tu prueba gratuita de esta función.")} <a href="/pricing" className="font-semibold text-primary underline">{text("Go Premium", "Hazte Premium")}</a> {text("for full access.", "para acceso completo.")}</p>
-          ) : (
-            <p>{text("You have", "Tienes")} <strong>{text("1 free trial", "1 prueba gratuita")}</strong> {text("of this feature. Premium is required afterwards.", "de esta función. Después necesitarás Premium.")}</p>
-          )}
-        </div>
-      )}
+      <SectionCard
+        title={text("Scan your fridge", "Escanea tu nevera")}
+        icon={<Camera className="h-5 w-5" />}
+        className="mb-6 overflow-hidden"
+      >
+        <input
+          ref={cameraInputRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          className="hidden"
+          onChange={(event) => void handlePhoto(event.target.files?.[0])}
+        />
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={(event) => void handlePhoto(event.target.files?.[0])}
+        />
 
-      <div className="mb-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-center">
-        <div className="border-y border-border/80 bg-card/80 p-4 lg:border lg:shadow-soft">
-          <div className="flex flex-wrap items-center gap-2">
-            {items.length === 0 ? (
-              <span className="text-sm text-muted-foreground">{text("Add ingredients to open the smart fridge.", "Añade ingredientes para abrir la nevera inteligente.")}</span>
-            ) : (
-              items.slice(0, 10).map((item) => (
-                <span key={item} className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/5 px-3 py-1.5 text-sm font-semibold text-primary">
-                  <IngredientIcon name={item} />
-                  {localizeDomainLabel(item, language)}
-                </span>
-              ))
-            )}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Button type="button" size="lg" className="min-h-12" onClick={() => cameraInputRef.current?.click()} disabled={analyzing}>
+            <Camera className="mr-2 h-5 w-5" />
+            {text("Take a fridge photo", "Hacer foto de mi nevera")}
+          </Button>
+          <Button type="button" size="lg" variant="outline" className="min-h-12" onClick={() => fileInputRef.current?.click()} disabled={analyzing}>
+            <Upload className="mr-2 h-5 w-5" />
+            {text("Choose a photo", "Elegir una foto")}
+          </Button>
+        </div>
+
+        {analyzing ? (
+          <div className="mt-5 flex items-center gap-4 rounded-2xl border border-primary/25 bg-primary/5 p-4" role="status">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground">
+              <Loader2 className="h-5 w-5 animate-spin" />
+            </span>
+            <div>
+              <p className="font-bold">{text("Reading visible ingredients", "Leyendo ingredientes visibles")}</p>
+              <p className="text-sm text-muted-foreground">{text("The photo is not stored. You will review everything before saving.", "La foto no se almacena. Revisarás todo antes de guardar.")}</p>
+            </div>
           </div>
-        </div>
-        <FridgeAnimation items={items} loading={generator.isPending} aiLabel={text("AI", "IA")} />
-      </div>
+        ) : null}
 
-      <div className="space-y-6">
-        <SectionCard
-          title={text("Your ingredients", "Tus ingredientes")}
-          icon={<Refrigerator className="h-5 w-5" />}
-          actions={items.length > 0 ? (
-            <Button type="button" variant="ghost" size="sm" onClick={() => setItems([])}>
-              <Trash2 className="mr-2 h-4 w-4" />
-              {text("Clear", "Limpiar")}
-            </Button>
-          ) : null}
-        >
-          <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); add(draft); }}>
+        {photoPreview && !analyzing ? (
+          <div className="mt-5 grid gap-5 lg:grid-cols-[220px_1fr]">
+            <div className="relative overflow-hidden rounded-2xl border bg-muted">
+              <img src={photoPreview} alt={text("Fridge scan preview", "Vista previa de la nevera")} className="h-48 w-full object-cover lg:h-full" />
+              <Button type="button" size="icon" variant="secondary" className="absolute right-2 top-2" onClick={resetPhoto} aria-label={text("Discard photo", "Descartar foto")}>
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+            <div>
+              <div className="mb-3 flex items-center gap-2">
+                <CheckCircle2 className="h-5 w-5 text-accent" />
+                <h3 className="text-lg font-extrabold">{text("Review detected items", "Revisa lo detectado")}</h3>
+              </div>
+              {scanItems.length > 0 ? (
+                <div className="space-y-3">
+                  {scanItems.map((candidate, index) => (
+                    <CandidateEditor
+                      key={`${candidate.name}-${index}`}
+                      candidate={candidate}
+                      language={language}
+                      onChange={(next) => setScanItems((current) => current.map((item, itemIndex) => itemIndex === index ? next : item))}
+                      onRemove={() => setScanItems((current) => current.filter((_, itemIndex) => itemIndex !== index))}
+                    />
+                  ))}
+                  <Button type="button" className="w-full sm:w-auto" onClick={() => void saveScan()} disabled={mutations.save.isPending}>
+                    {mutations.save.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                    {text("Save to my fridge", "Guardar en mi nevera")}
+                  </Button>
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-dashed p-5 text-sm text-muted-foreground">
+                  {text("No clear foods were detected. Try another photo or add them manually.", "No se detectaron alimentos claros. Prueba otra foto o añádelos manualmente.")}
+                </div>
+              )}
+            </div>
+          </div>
+        ) : null}
+      </SectionCard>
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <SectionCard title={text("In your fridge", "En tu nevera")} icon={<Refrigerator className="h-5 w-5" />}>
+          <form
+            className="mb-5 grid gap-2 sm:grid-cols-[minmax(0,1fr)_110px_110px_auto]"
+            onSubmit={(event) => { event.preventDefault(); void addManual(); }}
+          >
             <Input
-              placeholder={text("Add an ingredient and press Enter (e.g. chicken, tomato)...", "Añade un ingrediente y pulsa Enter (ej. pollo, tomate)...")}
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              maxLength={50}
+              value={manual.name}
+              onChange={(event) => setManual({ ...manual, name: event.target.value })}
+              placeholder={text("Ingredient", "Ingrediente")}
+              aria-label={text("Ingredient name", "Nombre del ingrediente")}
+              maxLength={80}
             />
-            <Button aria-label={text("Add ingredient", "Añadir ingrediente")} type="submit" variant="outline"><Plus className="h-4 w-4" /></Button>
+            <Input
+              type="number"
+              min="0.001"
+              step="0.001"
+              value={manual.quantity}
+              onChange={(event) => setManual({ ...manual, quantity: Number(event.target.value) })}
+              aria-label={text("Quantity", "Cantidad")}
+            />
+            <UnitSelect value={manual.unit} onChange={(unit) => setManual({ ...manual, unit })} language={language} />
+            <Button type="submit" variant="outline" disabled={!manual.name.trim() || mutations.save.isPending} aria-label={text("Save ingredient", "Guardar ingrediente")}>
+              <Plus className="h-4 w-4" />
+            </Button>
           </form>
 
-          <div className="mt-4 flex flex-wrap gap-2">
-            {QUICK_PACKS.map((pack) => (
-              <button
-                key={pack.name}
-                type="button"
-                onClick={() => addPack(pack.items)}
-                className="motion-chip rounded-full border border-primary/30 bg-primary/5 px-3 py-1.5 text-sm font-semibold text-primary hover:bg-primary/10"
-              >
-                + {pack.name === "Cena rápida" ? text("Quick dinner", "Cena rápida") : pack.name === "Proteico" ? text("High protein", "Proteico") : text("Plant-based", "Vegetal")}
-              </button>
-            ))}
-          </div>
-
-          {items.length > 0 && (
-            <div className="mt-4 flex flex-wrap gap-2">
-              {items.map((item, index) => (
-                <Badge key={item} variant="secondary" className="gap-1 py-1.5 pl-3 pr-1.5 stagger-in" style={{ animationDelay: `${index * 35}ms` }}>
-                  <IngredientIcon name={item} className="h-3.5 w-3.5" />
-                  {localizeDomainLabel(item, language)}
-                  <button
-                    type="button"
-                    onClick={() => setItems(items.filter((candidate) => candidate !== item))}
-                    className="ml-1 rounded-full p-0.5 hover:bg-foreground/10"
-                    aria-label={text(`Remove ${localizeDomainLabel(item, language)}`, `Quitar ${item}`)}
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                </Badge>
+          {inventory.isLoading ? (
+            <div className="space-y-3" aria-label={text("Loading inventory", "Cargando inventario")}>
+              {[0, 1, 2].map((item) => <div key={item} className="h-16 animate-pulse rounded-xl bg-muted" />)}
+            </div>
+          ) : inventory.isError ? (
+            <div className="rounded-2xl border border-destructive/30 bg-destructive/5 p-5">
+              <p className="font-bold text-destructive">{text("The inventory could not be loaded.", "No se pudo cargar el inventario.")}</p>
+              <Button type="button" variant="outline" className="mt-3" onClick={() => void inventory.refetch()}>{text("Try again", "Reintentar")}</Button>
+            </div>
+          ) : items.length === 0 ? (
+            <div className="rounded-2xl border border-dashed p-8 text-center">
+              <ImagePlus className="mx-auto h-8 w-8 text-primary" />
+              <p className="mt-3 font-extrabold">{text("Your fridge is ready to be filled", "Tu nevera está lista para llenarse")}</p>
+              <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">{text("Take a photo or add the first ingredient manually. It will stay saved for future recipes.", "Haz una foto o añade el primer ingrediente. Quedará guardado para próximas recetas.")}</p>
+            </div>
+          ) : (
+            <div className="divide-y">
+              {items.map((item) => (
+                <InventoryRow
+                  key={item.id}
+                  item={item}
+                  language={language}
+                  saving={mutations.update.isPending || mutations.remove.isPending}
+                  onSave={(patch) => mutations.update.mutateAsync({ itemId: item.id, patch })}
+                  onRemove={() => mutations.remove.mutateAsync(item.id)}
+                />
               ))}
             </div>
           )}
 
-          {remaining.length > 0 && (
-            <div className="mt-6">
-              <p className="mb-2 text-sm text-muted-foreground">{text("Quick suggestions:", "Sugerencias rápidas:")}</p>
-              <div className="flex flex-wrap gap-2">
-                {remaining.map((suggestion) => (
-                  <button
-                    key={suggestion}
-                    type="button"
-                    onClick={() => add(suggestion)}
-                    className="motion-chip rounded-full border border-border bg-card px-3 py-1.5 text-sm hover:border-primary/50 hover:bg-secondary/70"
-                  >
-                    <span className="inline-flex items-center gap-1.5">
-                      <IngredientIcon name={suggestion} className="h-3.5 w-3.5" />
-                      {localizeDomainLabel(suggestion, language)}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-        </SectionCard>
-
-        <SectionCard title={text("Servings", "Raciones")}>
-          <div className="flex items-center gap-3">
-            <Button aria-label={text("Decrease servings", "Disminuir raciones")} type="button" variant="outline" size="icon" onClick={() => setServings(Math.max(1, servings - 1))}>-</Button>
-            <span className="min-w-[3rem] text-center text-2xl font-semibold tabular-nums">{servings}</span>
-            <Button aria-label={text("Increase servings", "Aumentar raciones")} type="button" variant="outline" size="icon" onClick={() => setServings(Math.min(20, servings + 1))}>+</Button>
+          <div className="mt-5 flex flex-wrap gap-2">
+            {SUGGESTIONS.filter((suggestion) => !items.some((item) => item.name.toLowerCase() === suggestion.toLowerCase())).map((suggestion) => (
+              <button
+                key={suggestion}
+                type="button"
+                className="motion-chip rounded-full border bg-card px-3 py-1.5 text-sm font-semibold hover:border-primary/50 hover:bg-primary/5"
+                onClick={() => void addManual({ name: suggestion, quantity: 1, unit: "unit", confidence: null })}
+              >
+                + {suggestion}
+              </button>
+            ))}
           </div>
         </SectionCard>
 
-        {generator.isPending ? (
-          <AIGenerationPanel
-            title={text("Finding the best combination", "Buscando la mejor combinación")}
-            description={text("AI is combining your ingredients with techniques, timing and nutritional balance.", "La IA está cruzando lo que tienes en la nevera con técnicas, tiempos y equilibrio nutricional.")}
-            steps={[text("Fridge", "Nevera"), text("Recipe", "Receta"), text("Macros", "Macros")]}
-          />
-        ) : null}
-
-        {showLegacyLoadingPanel && generator.isPending && (
-          <SectionCard className="border-primary/30 bg-primary/5">
-            <div className="flex items-center gap-4">
-              <Loader2 className="h-6 w-6 animate-spin text-primary" />
-              <div>
-                <p className="font-semibold">{text("Finding the best combination", "Buscando la mejor combinación")}</p>
-                <p className="text-sm text-muted-foreground">{text("AI is turning your ingredients into a complete recipe. If Gemini is busy, we retry without duplicating the request.", "La IA está convirtiendo tus ingredientes en una receta completa. Si Gemini está ocupado, reintentamos sin duplicar la solicitud.")}</p>
+        <aside className="space-y-5">
+          <div className="fridge-stage" aria-hidden="true">
+            <div className={`fridge-illustration ${visibleNames.length > 0 || generator.isPending ? "is-open" : ""}`}>
+              <div className="fridge-cabinet">
+                <div className="fridge-shelf shelf-top" />
+                <div className="fridge-shelf shelf-bottom" />
+                <div className="fridge-drawer" />
+              </div>
+              <div className="fridge-door"><div className="fridge-handle" /><div className="fridge-note">{text("AI", "IA")}</div></div>
+              {generator.isPending ? <div className="fridge-glow" /> : null}
+            </div>
+          </div>
+          <SectionCard title={text("Cook from your fridge", "Cocina con tu nevera")}>
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <span className="text-sm text-muted-foreground">{text("Servings", "Raciones")}</span>
+              <div className="flex items-center gap-2">
+                <Button type="button" variant="outline" size="icon" onClick={() => setServings(Math.max(1, servings - 1))} aria-label={text("Decrease servings", "Reducir raciones")}>-</Button>
+                <span className="min-w-8 text-center text-xl font-bold tabular-nums">{servings}</span>
+                <Button type="button" variant="outline" size="icon" onClick={() => setServings(Math.min(20, servings + 1))} aria-label={text("Increase servings", "Aumentar raciones")}>+</Button>
               </div>
             </div>
+            <PremiumButton className="w-full" onClick={() => void generateRecipe()} disabled={generator.isPending || usage.loading || items.length === 0}>
+              {generator.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
+              {text("Create with what I have", "Crear con lo que tengo")}
+            </PremiumButton>
           </SectionCard>
-        )}
-
-        <div className="flex justify-end">
-          <PremiumButton size="lg" disabled={generator.isPending || usage.loading} onClick={onSubmit} className="min-w-[220px]">
-            {generator.isPending ? (
-              <><Loader2 className="mr-2 h-5 w-5 animate-spin" />{text("Generating with retries...", "Generando con reintentos...")}</>
-            ) : (
-              <><Sparkles className="mr-2 h-5 w-5" />{text("Generate recipe", "Generar receta")}</>
-            )}
-          </PremiumButton>
-        </div>
+        </aside>
       </div>
+
+      {generator.isPending ? (
+        <div className="mt-6">
+          <AIGenerationPanel
+            title={text("Combining your inventory", "Combinando tu inventario")}
+            description={text("We prioritize what you have and only add essential purchases.", "Priorizamos lo que tienes y solo añadimos compras imprescindibles.")}
+            steps={[text("Fridge", "Nevera"), text("Recipe", "Receta"), text("Shopping", "Compra")]}
+          />
+        </div>
+      ) : null}
 
       <PremiumModal
         open={premiumOpen}
         onOpenChange={setPremiumOpen}
-        title={text("You reached the free daily limit", "Has alcanzado el límite diario gratuito")}
-        description={text(`Free users can generate ${usage.recipesLimit} recipes per day. Go Premium for unlimited recipes.`, `Como usuario gratuito puedes generar ${usage.recipesLimit} recetas al día. Hazte Premium para generar sin límites.`)}
+        title={text("You reached the free limit", "Has alcanzado el límite gratuito")}
+        description={text("Go Premium to keep creating recipes from your fridge.", "Hazte Premium para seguir creando recetas desde tu nevera.")}
       />
+    </div>
+  );
+}
+
+function UnitSelect({ value, onChange, language }: { value: FridgeUnit; onChange: (unit: FridgeUnit) => void; language: string }) {
+  return (
+    <select
+      value={value}
+      onChange={(event) => onChange(event.target.value as FridgeUnit)}
+      className="h-10 rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+      aria-label={language === "es" ? "Unidad" : "Unit"}
+    >
+      {UNITS.map((unit) => <option key={unit} value={unit}>{unitLabel(unit, language, 2)}</option>)}
+    </select>
+  );
+}
+
+function CandidateEditor({ candidate, language, onChange, onRemove }: {
+  candidate: FridgeCandidate;
+  language: string;
+  onChange: (candidate: FridgeCandidate) => void;
+  onRemove: () => void;
+}) {
+  return (
+    <div className="grid gap-2 rounded-xl border bg-card p-3 sm:grid-cols-[minmax(0,1fr)_100px_100px_auto]">
+      <Input value={candidate.name} onChange={(event) => onChange({ ...candidate, name: event.target.value })} aria-label={language === "es" ? "Ingrediente detectado" : "Detected ingredient"} />
+      <Input type="number" min="0.001" step="0.001" value={candidate.quantity} onChange={(event) => onChange({ ...candidate, quantity: Number(event.target.value) })} aria-label={language === "es" ? "Cantidad detectada" : "Detected quantity"} />
+      <UnitSelect value={candidate.unit} onChange={(unit) => onChange({ ...candidate, unit })} language={language} />
+      <Button type="button" variant="ghost" size="icon" onClick={onRemove} aria-label={language === "es" ? `Quitar ${candidate.name}` : `Remove ${candidate.name}`}>
+        <Trash2 className="h-4 w-4" />
+      </Button>
+    </div>
+  );
+}
+
+function InventoryRow({ item, language, saving, onSave, onRemove }: {
+  item: FridgeInventoryItem;
+  language: string;
+  saving: boolean;
+  onSave: (patch: Pick<FridgeCandidate, "name" | "quantity" | "unit">) => Promise<void>;
+  onRemove: () => Promise<void>;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState({ name: item.name, quantity: item.quantity, unit: item.unit });
+
+  const save = async () => {
+    try {
+      await onSave(draft);
+      setEditing(false);
+      toast.success(language === "es" ? "Ingrediente actualizado." : "Ingredient updated.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : language === "es" ? "No se pudo actualizar." : "Could not update.");
+    }
+  };
+
+  const remove = async () => {
+    try {
+      await onRemove();
+      toast.success(language === "es" ? "Ingrediente eliminado." : "Ingredient removed.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : language === "es" ? "No se pudo eliminar." : "Could not remove.");
+    }
+  };
+
+  if (editing) {
+    return (
+      <div className="grid gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_100px_100px_auto]">
+        <Input value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} aria-label={language === "es" ? "Ingrediente" : "Ingredient"} />
+        <Input type="number" min="0" step="0.001" value={draft.quantity} onChange={(event) => setDraft({ ...draft, quantity: Number(event.target.value) })} aria-label={language === "es" ? "Cantidad" : "Quantity"} />
+        <UnitSelect value={draft.unit} onChange={(unit) => setDraft({ ...draft, unit })} language={language} />
+        <Button type="button" size="icon" onClick={() => void save()} disabled={saving} aria-label={language === "es" ? "Guardar cambios" : "Save changes"}>
+          <Save className="h-4 w-4" />
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex min-h-16 items-center gap-3 py-3">
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent/10 text-accent"><CheckCircle2 className="h-5 w-5" /></span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-bold">{item.name}</p>
+        <p className="text-sm text-muted-foreground">{item.quantity} {unitLabel(item.unit, language, item.quantity)}</p>
+      </div>
+      <Button type="button" variant="ghost" size="icon" onClick={() => setEditing(true)} aria-label={language === "es" ? `Editar ${item.name}` : `Edit ${item.name}`}>
+        <Pencil className="h-4 w-4" />
+      </Button>
+      <Button type="button" variant="ghost" size="icon" onClick={() => void remove()} disabled={saving} aria-label={language === "es" ? `Eliminar ${item.name}` : `Delete ${item.name}`}>
+        <Trash2 className="h-4 w-4" />
+      </Button>
     </div>
   );
 }

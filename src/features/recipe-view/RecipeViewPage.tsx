@@ -343,7 +343,7 @@ export default function RecipeViewPage() {
           ) : null}
 
           {hasStudentShopping && recipe.studentShopping ? (
-            <SectionCard title={text("Student shopping", "Compra estudiante")} icon={<ShoppingBasket className="h-5 w-5" />}>
+            <SectionCard title={text("Shopping needed", "Compras necesarias")} icon={<ShoppingBasket className="h-5 w-5" />}>
               <div className="space-y-3 text-sm">
                 {recipe.studentShopping.buyOnlyIfMissing.length > 0 ? (
                   <div>

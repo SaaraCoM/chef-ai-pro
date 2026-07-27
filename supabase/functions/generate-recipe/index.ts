@@ -29,6 +29,7 @@ interface RecipeRequestBody {
   avoidedTools?: string[];
   dietaryRestrictions?: string[];
   availableIngredients?: string[];
+  prioritizeFridge?: boolean;
   mode?: RecipeMode;
   language?: AppLanguage;
   noCache?: boolean;
@@ -354,6 +355,7 @@ class RecipeRequestValidator {
       avoidedTools: this.cleanArray(body.avoidedTools, 20),
       dietaryRestrictions: this.cleanArray(body.dietaryRestrictions, 20),
       availableIngredients: this.cleanArray(body.availableIngredients, 80),
+      prioritizeFridge: body.prioritizeFridge !== false,
       mode,
       language: normalizeLanguage(body.language),
       noCache: body.noCache === true,
@@ -435,9 +437,10 @@ Maximo: 10 ingredientes, 10 pasos, 3 puntos por lista, 4 savingTips, 4 cheapSwap
 
   buildUserPrompt(req: RecipeRequestBody): string {
     const mode = req.mode === "fridge" ? "fridge" : "classic";
-    const fridgeLine = mode === "fridge"
-      ? `Nevera: usar preferentemente ${(req.availableIngredients ?? []).join(", ") || "(ninguno)"}.`
-      : "";
+    const prioritizeFridge = mode === "fridge" || req.prioritizeFridge !== false;
+    const fridgeLine = prioritizeFridge
+      ? `Inventario guardado del usuario: ${(req.availableIngredients ?? []).join(", ") || "(vacío)"}.`
+      : "Inventario guardado: el usuario ha desactivado su uso para esta receta.";
 
     return `Idioma obligatorio de toda la receta=${LANGUAGE_NAMES[normalizeLanguage(req.language)]}
 Ingrediente=${req.mainIngredient || "(libre)"}
@@ -453,6 +456,7 @@ ${fridgeLine}
 
 Regla de supermercado: prioriza ingredientes que suelen encontrarse en el supermercado indicado, sin afirmar stock, precio, marca, producto exclusivo ni disponibilidad real. Si no puedes garantizar un ingrediente, ofrece una alternativa generica claramente indicada.
 Regla de utensilios: no incluyas en tools ni en pasos ningun utensilio marcado como no disponible. Si una tecnica requiere uno de esos utensilios, adapta la receta o da una alternativa con utensilios disponibles/preferidos. Los utensilios de evitar solo pueden aparecer cuando no haya alternativa simple.
+Regla de inventario: si el inventario está activo, construye la receta usando primero y en la mayor medida posible esos ingredientes. Solo añade ingredientes externos cuando omitirlos o sustituirlos perjudique de forma clara el resultado. Incluye exclusivamente esas compras imprescindibles en studentShopping.buyOnlyIfMissing; no afirmes que el inventario cubre cantidades que no aparecen en la lista.
 
 Thermomix: si el usuario marca Thermomix, robot de cocina o procesador de alimentos, trata ese equipo como Thermomix. SOLO en los pasos donde se use realmente la Thermomix, escribe de forma explicita modo o funcion recomendada, velocidad, temperatura cuando aplique, tiempo, sentido inverso si conviene y mariposa si conviene. En los pasos donde no se use la Thermomix, no menciones Thermomix ni incluyas modo, velocidad o temperatura de Thermomix. Usa rangos culinarios razonables; si no hay un parametro seguro, indicalo como orientativo dentro de ese mismo paso.
 
@@ -1000,6 +1004,7 @@ class CacheKeyBuilder {
       avoidedTools: this.arr(body.avoidedTools),
       dietaryRestrictions: this.arr(body.dietaryRestrictions),
       availableIngredients: this.arr(body.availableIngredients),
+      prioritizeFridge: body.prioritizeFridge !== false,
     };
   }
 

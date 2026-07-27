@@ -7,7 +7,25 @@ export interface RecipeImportInput {
   url?: string;
   text?: string;
   imageDataUrl?: string;
+  documentDataUrl?: string;
   language?: AppLanguage;
+}
+
+export function shouldUseDirectImportApi(input: RecipeImportInput): boolean {
+  if (input.documentDataUrl) return true;
+  if (!input.url) return false;
+
+  try {
+    const host = new URL(input.url).hostname.replace(/^www\./, "").toLowerCase();
+    return host === "youtu.be"
+      || host.endsWith("youtube.com")
+      || host.endsWith("instagram.com")
+      || host.endsWith("facebook.com")
+      || host === "fb.watch"
+      || host.endsWith("fb.watch");
+  } catch {
+    return false;
+  }
 }
 
 function shouldUseVercelFallback(message: string): boolean {
@@ -223,6 +241,7 @@ export class ImportRecipeService {
   async parse(input: RecipeImportInput): Promise<Recipe> {
     const localJsonRecipe = parseRecipeJsonText(input.text);
     if (localJsonRecipe) return localJsonRecipe;
+    if (shouldUseDirectImportApi(input)) return parseWithVercelApi(input);
 
     try {
       const { data, error } = await supabase.functions.invoke("import-recipe", { body: input });

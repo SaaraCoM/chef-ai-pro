@@ -68,10 +68,27 @@ import {
 } from "@/components/KitchenStepIndicators";
 import { MachineInstructionWidget } from "@/components/MachineInstructionWidget";
 import { useTranslation } from "@/i18n/LanguageProvider";
+import { fridgeInventoryService } from "@/services/fridgeInventoryService";
+import { buildFridgeAvailability } from "@/models/fridgeInventory";
 
 type CheckMap = Record<number, string[]>;
 type NoteMap = Record<number, string>;
 type StepImageStatusMap = Record<number, boolean>;
+
+function cookingSessionStorageKey(recipe: Recipe): string {
+  return `notcooked:cooking-session:${recipe.id ?? normalizeText(recipe.title).slice(0, 60)}`;
+}
+
+function getOrCreateCookingSessionId(recipe: Recipe): string {
+  const storageKey = cookingSessionStorageKey(recipe);
+  const existing = sessionStorage.getItem(storageKey);
+  if (existing) return existing;
+  const next = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  sessionStorage.setItem(storageKey, next);
+  return next;
+}
 
 export default function CookModePage() {
   const recipe = useRecipeStore((s) => s.current);
@@ -90,6 +107,7 @@ export default function CookModePage() {
   const [voiceEnabled, setVoiceEnabled] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [finishConfirmOpen, setFinishConfirmOpen] = useState(false);
+  const [finishing, setFinishing] = useState(false);
   const [notice, setNotice] = useState("");
   const [generatingStepImages, setGeneratingStepImages] = useState<StepImageStatusMap>({});
   const narrator = useRobotNarrator();
@@ -188,17 +206,43 @@ export default function CookModePage() {
     setCompleted((current) => current.includes(stepIdx) ? current : [...current, stepIdx]);
   };
 
-  const finishCooking = () => {
+  const finishCooking = async () => {
+    if (finishing || !recipe) return;
+    setFinishing(true);
     setFinishConfirmOpen(false);
     setNotice("");
     setHelpOpen(false);
     narrator.cancel();
-    navigate("/recipe");
+    try {
+      if (user) {
+        const inventory = await fridgeInventoryService.list(user.uid);
+        const availability = buildFridgeAvailability(recipe.ingredients, inventory);
+        if (availability.adjustments.length > 0) {
+          const consumed = await fridgeInventoryService.consume(
+            getOrCreateCookingSessionId(recipe),
+            recipe.title,
+            availability.adjustments,
+          );
+          if (consumed) {
+            await queryClient.invalidateQueries({ queryKey: ["fridge-inventory", user.uid] });
+            toast.success(text("Your fridge was updated with the ingredients used.", "Tu nevera se actualizó con los ingredientes utilizados."));
+          }
+        }
+      }
+      sessionStorage.removeItem(cookingSessionStorageKey(recipe));
+      navigate("/recipe");
+    } catch (error) {
+      toast.error(error instanceof Error
+        ? error.message
+        : text("The fridge could not be updated. Try finishing again.", "No se pudo actualizar la nevera. Intenta terminar de nuevo."));
+    } finally {
+      setFinishing(false);
+    }
   };
 
   const requestFinishCooking = () => {
     if (hasCompletedAllSteps) {
-      finishCooking();
+      void finishCooking();
       return;
     }
     setFinishConfirmOpen(true);
@@ -301,10 +345,11 @@ export default function CookModePage() {
             <button
               type="button"
               onClick={requestFinishCooking}
+              disabled={finishing}
               className="motion-chip inline-flex h-10 items-center gap-2 rounded-full bg-[#ff642d] px-4 text-sm font-bold text-white shadow-[0_12px_24px_rgba(36,28,22,0.12)] hover:bg-[#f05a19]"
             >
-              <BadgeCheck className="h-4 w-4" />
-              {text("Finish", "Terminar")}
+              {finishing ? <Loader2 className="h-4 w-4 animate-spin" /> : <BadgeCheck className="h-4 w-4" />}
+              {finishing ? text("Updating fridge", "Actualizando nevera") : text("Finish", "Terminar")}
             </button>
           </div>
         </div>
@@ -383,7 +428,10 @@ export default function CookModePage() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{text("Keep cooking", "Seguir cocinando")}</AlertDialogCancel>
-            <AlertDialogAction onClick={finishCooking}>{text("Finish cooking", "Terminar de cocinar")}</AlertDialogAction>
+            <AlertDialogAction onClick={() => void finishCooking()} disabled={finishing}>
+              {finishing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              {text("Finish cooking", "Terminar de cocinar")}
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

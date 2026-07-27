@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { ingredientSchema } from "./ingredient";
-import { kitchenToolSchema } from "./kitchenTool";
-import { machineInstructionsSchema } from "./machineInstruction";
-import { recipeStepSchema } from "./recipeStep";
-import { recipeImportMetadataSchema } from "./recipeImportMetadata";
+import { ingredientSchema } from "./ingredient.js";
+import { kitchenToolSchema } from "./kitchenTool.js";
+import { machineInstructionsSchema } from "./machineInstruction.js";
+import { recipeStepSchema } from "./recipeStep.js";
+import { recipeImportMetadataSchema } from "./recipeImportMetadata.js";
 
 export const recipeSummarySchema = z.object({
   whatItIs: z.string().default(""),

@@ -1,7 +1,8 @@
 import { createClient } from "@supabase/supabase-js";
-import { guardCors } from "../server/cors.js";
-import { getSupabasePublicKey, getSupabaseUrl } from "../server/supabaseEnv.js";
-import { assertUserRateLimit, retryAfterForRateLimit, statusForRateLimit } from "../server/rateLimit.js";
+import { guardCors } from "../cors.js";
+import { getSupabasePublicKey, getSupabaseUrl } from "../supabaseEnv.js";
+import { assertUserRateLimit, retryAfterForRateLimit, statusForRateLimit } from "../rateLimit.js";
+import type { ApiRequestLike, ApiResponseLike } from "./httpTypes.js";
 
 type JsonRecord = Record<string, unknown>;
 type SupportedUnit = "g" | "kg" | "ml" | "l" | "unit";
@@ -11,9 +12,9 @@ interface ParsedImage {
   data: string;
 }
 
-function jsonBody(req: any): JsonRecord {
+function jsonBody(req: ApiRequestLike): JsonRecord {
   if (!req.body) return {};
-  if (typeof req.body === "object" && !Array.isArray(req.body)) return req.body;
+  if (typeof req.body === "object" && !Array.isArray(req.body)) return req.body as JsonRecord;
   if (typeof req.body !== "string") return {};
   try {
     const parsed = JSON.parse(req.body);
@@ -79,7 +80,7 @@ function cleanItems(value: unknown) {
   return items;
 }
 
-async function requireUser(req: any): Promise<string> {
+async function requireUser(req: ApiRequestLike): Promise<string> {
   const authHeader = req.headers.authorization || req.headers.Authorization || "";
   if (!authHeader || !getSupabaseUrl() || !getSupabasePublicKey()) throw new Error("Unauthorized");
   const token = String(authHeader).replace(/^Bearer\s+/i, "").trim();
@@ -136,7 +137,9 @@ JSON exacto:
       (error as Error & { retryable?: boolean }).retryable = retryable;
       throw error;
     }
-    const data = await response.json() as any;
+    const data = await response.json() as {
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    };
     const content = data?.candidates?.[0]?.content?.parts
       ?.map((part: { text?: string }) => part.text ?? "")
       .join("") ?? "";
@@ -160,7 +163,7 @@ JSON exacto:
   }
 }
 
-export default async function handler(req: any, res: any) {
+export default async function handler(req: ApiRequestLike, res: ApiResponseLike) {
   if (!guardCors(req, res)) return;
   if (req.method !== "POST") {
     res.status(405).json({ error: { code: "METHOD_NOT_ALLOWED", message: "Método no permitido.", retryable: false } });

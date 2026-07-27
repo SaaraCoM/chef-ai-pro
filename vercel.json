@@ -13,9 +13,6 @@
     "api/generate-batch-cooking.ts": {
       "maxDuration": 60
     },
-    "api/import-instagram-reel.ts": {
-      "maxDuration": 30
-    },
     "api/batch-cooking-plans.ts": {
       "maxDuration": 30
     },
@@ -27,6 +24,14 @@
     }
   },
   "rewrites": [
+    {
+      "source": "/api/analyze-fridge",
+      "destination": "/api/import-recipe?operation=analyze-fridge"
+    },
+    {
+      "source": "/api/import-instagram-reel",
+      "destination": "/api/import-recipe?operation=instagram-reel"
+    },
     {
       "source": "/(.*)",
       "destination": "/index.html"

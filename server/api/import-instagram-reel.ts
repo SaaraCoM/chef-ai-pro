@@ -1,18 +1,19 @@
 import { createGateway, gateway, generateText } from "ai";
 import { createClient } from "@supabase/supabase-js";
-import { guardCors } from "../server/cors.js";
-import { AiGatewayEnvironment } from "../server/aiGatewayEnv.js";
-import { assertUserRateLimit, statusForRateLimit } from "../server/rateLimit.js";
-import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "../server/supabaseEnv.js";
+import { guardCors } from "../cors.js";
+import { AiGatewayEnvironment } from "../aiGatewayEnv.js";
+import { assertUserRateLimit, statusForRateLimit } from "../rateLimit.js";
+import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "../supabaseEnv.js";
 import {
   InstagramImportError,
   MetaOEmbedInstagramProvider,
   parseInstagramReelUrl,
   type InstagramPublicMetadata,
   type InstagramReelReference,
-} from "../server/instagramReel.js";
-import { recipeSchema, type Recipe } from "../src/models/recipe.js";
-import { normalizeAppLanguage, type AppLanguage } from "../src/models/language.js";
+} from "../instagramReel.js";
+import { recipeSchema, type Recipe } from "../../src/models/recipe.js";
+import { normalizeAppLanguage, type AppLanguage } from "../../src/models/language.js";
+import type { ApiRequestLike, ApiResponseLike } from "./httpTypes.js";
 
 interface StructuredReelRecipe {
   recipe: Recipe;
@@ -21,7 +22,7 @@ interface StructuredReelRecipe {
   errors: string[];
 }
 
-function rawBody(req: any): Record<string, unknown> {
+function rawBody(req: ApiRequestLike): Record<string, unknown> {
   if (!req.body) return {};
   if (typeof req.body === "string") {
     try {
@@ -31,10 +32,10 @@ function rawBody(req: any): Record<string, unknown> {
       return {};
     }
   }
-  return typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
+  return typeof req.body === "object" && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {};
 }
 
-async function requireUser(req: any): Promise<string> {
+async function requireUser(req: ApiRequestLike): Promise<string> {
   const authorization = req.headers.authorization || req.headers.Authorization || "";
   if (!authorization || !getSupabaseUrl() || !getSupabasePublicKey()) {
     throw new InstagramImportError("unauthorized", "Unauthorized", 401);
@@ -164,7 +165,7 @@ class InstagramRecipeStructurer {
 const provider = new MetaOEmbedInstagramProvider();
 const structurer = new InstagramRecipeStructurer();
 
-export default async function importInstagramReel(req: any, res: any) {
+export default async function importInstagramReel(req: ApiRequestLike, res: ApiResponseLike) {
   if (!guardCors(req, res)) return;
   if (req.method !== "POST") {
     res.status(405).json({ error: { code: "method_not_allowed", message: "Método no permitido", retryable: false } });

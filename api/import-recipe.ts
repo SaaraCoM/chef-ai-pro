@@ -8,6 +8,9 @@ import { sanitizeHttpUrl, sanitizeText } from "../server/inputSanitizer.js";
 import { hasPremiumEntitlement } from "../server/entitlements.js";
 import { getLanguagePromptName, normalizeAppLanguage, type AppLanguage } from "../src/models/language.js";
 import { InstagramImportError, MetaOEmbedInstagramProvider, parseInstagramReelUrl } from "../server/instagramReel.js";
+import analyzeFridge from "../server/api/analyze-fridge.js";
+import importInstagramReel from "../server/api/import-instagram-reel.js";
+import { resolveConsolidatedApiOperation } from "../server/api/hobbyRouter.js";
 
 const FREE_DAILY_RECIPE_ACTION_LIMIT = 4;
 
@@ -841,6 +844,10 @@ function readBody(req: any): Record<string, unknown> {
 }
 
 export default async function handler(req: any, res: any) {
+  const operation = resolveConsolidatedApiOperation(req.query?.operation);
+  if (operation === "analyze-fridge") return analyzeFridge(req, res);
+  if (operation === "instagram-reel") return importInstagramReel(req, res);
+
   if (!guardCors(req, res)) return;
   if (req.method !== "POST") {
     res.status(405).json({ error: "Metodo no permitido" });

@@ -1,5 +1,5 @@
 import { Link, NavLink, useNavigate } from "react-router-dom";
-import { ChefHat, LogOut, Sparkles, BookMarked, Crown, Refrigerator, User, CalendarDays, ShoppingBasket, Upload, CookingPot } from "lucide-react";
+import { ChefHat, LogOut, Sparkles, BookMarked, Crown, Refrigerator, User, CalendarDays, ShoppingBasket, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { AppLogo } from "@/components/AppLogo";
@@ -17,7 +17,6 @@ const items: Array<{ to: string; labelKey: TranslationKey; icon: typeof ChefHat 
   { to: "/fridge", labelKey: "nav.fridge", icon: Refrigerator },
   { to: "/saved", labelKey: "nav.recipes", icon: BookMarked },
   { to: "/planner", labelKey: "nav.planner", icon: CalendarDays },
-  { to: "/batch-cooking", labelKey: "nav.batchCooking", icon: CookingPot },
   { to: "/shopping-list", labelKey: "nav.shopping", icon: ShoppingBasket },
   { to: "/import", labelKey: "nav.import", icon: Upload },
 ];

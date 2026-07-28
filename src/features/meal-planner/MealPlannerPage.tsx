@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { Loader2, CalendarDays, Trash2, Plus, ShoppingBasket, Sparkles } from "lucide-react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { Loader2, CalendarDays, Trash2, Plus, ShoppingBasket, Sparkles, CookingPot } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/PageHeader";
 import { SectionCard } from "@/components/SectionCard";
@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuthStore } from "@/features/auth/authStore";
 import { mealPlanService, type MealPlanData } from "@/services/mealPlanService";
 import { recipeRepository } from "@/repositories/recipeRepository";
@@ -17,6 +18,7 @@ import { shoppingListService } from "@/services/shoppingListService";
 import { useTranslation } from "@/i18n/LanguageProvider";
 import { MealPlannerSetup } from "./MealPlannerSetup";
 import { plannerSetupKey } from "./mealPlannerSetupModel";
+import { WeeklyCookingPlanner } from "./WeeklyCookingPlanner";
 
 function addDays(iso: string, n: number): string {
   const d = new Date(iso + "T00:00:00");
@@ -28,7 +30,9 @@ export default function MealPlannerPage() {
   const user = useAuthStore((s) => s.user);
   const profile = useAuthStore((s) => s.profile);
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { language, text } = useTranslation();
+  const plannerView = searchParams.get("view") === "cooking" ? "cooking" : "calendar";
   const [weekStart, setWeekStart] = useState<string>(mealPlanService.weekStart());
   const [plan, setPlan] = useState<MealPlanData>({ days: {} });
   const [recipes, setRecipes] = useState<Recipe[]>([]);
@@ -119,7 +123,7 @@ export default function MealPlannerPage() {
     }
   };
 
-  if (user && !loading && !setupComplete) {
+  if (user && !loading && !setupComplete && plannerView === "calendar") {
     return (
       <div>
         <Seo title="Meal Planner setup — NotCooked" description={text("Create a weekly plan guided step by step.", "Crea un plan semanal guiado paso a paso.")} path="/planner" noIndex />
@@ -140,7 +144,7 @@ export default function MealPlannerPage() {
       <PageHeader
         title={text("Weekly meal planner", "Meal planner semanal")}
         subtitle={text("Organize your week with your saved recipes.", "Organiza tus comidas de la semana con tus recetas guardadas.")}
-        actions={
+        actions={plannerView === "calendar" ? (
           <>
             <Button variant="outline" onClick={() => setWeekStart(addDays(weekStart, -7))}>← {text("Previous week", "Semana anterior")}</Button>
             <Button variant="outline" onClick={() => setWeekStart(addDays(weekStart, 7))}>{text("Next week", "Semana siguiente")} →</Button>
@@ -154,9 +158,26 @@ export default function MealPlannerPage() {
               {text("Generate weekly list", "Generar lista semanal")}
             </Button>
           </>
-        }
+        ) : undefined}
       />
 
+      <Tabs
+        value={plannerView}
+        onValueChange={(value) => setSearchParams(value === "cooking" ? { view: "cooking" } : {}, { replace: true })}
+        className="space-y-6"
+      >
+        <TabsList className="grid h-auto w-full max-w-xl grid-cols-2 rounded-2xl p-1">
+          <TabsTrigger value="calendar" className="min-h-11 rounded-xl">
+            <CalendarDays className="mr-2 h-4 w-4" />
+            {text("Weekly calendar", "Calendario semanal")}
+          </TabsTrigger>
+          <TabsTrigger value="cooking" className="min-h-11 rounded-xl">
+            <CookingPot className="mr-2 h-4 w-4" />
+            {text("Weekly cooking", "Cocina semanal")}
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="calendar" className="space-y-6">
       {latestGeneratedRecipes.length > 0 ? (
         <SectionCard title={text("Your new AI recipes", "Tus nuevas recetas creadas por IA")} icon={<Sparkles className="h-5 w-5" />}>
           <p className="mb-4 text-sm text-muted-foreground">
@@ -223,6 +244,12 @@ export default function MealPlannerPage() {
           </div>
         )}
       </SectionCard>
+        </TabsContent>
+
+        <TabsContent value="cooking">
+          <WeeklyCookingPlanner />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

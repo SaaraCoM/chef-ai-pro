@@ -30,7 +30,7 @@ async function api<T>(path: string, init: RequestInit, timeoutMs = 20_000): Prom
     const data = await response.json().catch(() => null);
     if (!response.ok) {
       const error = data?.error;
-      throw new AppError(typeof error === "string" ? error : error?.message || "No se pudo procesar Batch Cooking.", error?.code || `http/${response.status}`);
+      throw new AppError(typeof error === "string" ? error : error?.message || "No se pudo procesar la cocina semanal.", error?.code || `http/${response.status}`);
     }
     return data as T;
   } catch (error) {

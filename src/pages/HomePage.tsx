@@ -12,7 +12,6 @@ import {
   Upload,
   User,
   Wand2,
-  CookingPot,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AppLogo } from "@/components/AppLogo";
@@ -30,7 +29,6 @@ export default function HomePage() {
     { to: "/fridge", title: text("Cook from my fridge", "Cocinar con mi nevera"), description: text("Make the most of what you already have.", "Aprovecha lo que tienes en casa."), icon: Refrigerator },
     { to: "/shopping-list", title: text("Shopping list", "Lista de compra"), description: text("Grouped ingredients that are easy to check off.", "Ingredientes agrupados y fáciles de marcar."), icon: ShoppingBasket },
     { to: "/import", title: text("Import a recipe", "Importar receta"), description: text("Turn an external recipe into usable steps.", "Convierte una receta externa en pasos usables."), icon: Upload },
-    { to: "/batch-cooking", title: "Batch Cooking", description: text("Prepare your week, storage guide and shopping list in one flow.", "Prepara tu semana, conservación y compra en un único flujo."), icon: CookingPot },
   ];
   const productSteps = [
     { title: text("Generate", "Genera"), description: text("Ask for a dish or start with ingredients.", "Pide un plato o empieza por ingredientes."), icon: Wand2 },

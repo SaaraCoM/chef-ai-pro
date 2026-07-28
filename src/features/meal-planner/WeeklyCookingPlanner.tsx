@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Seo } from "@/components/Seo";
 import { PremiumModal } from "@/features/freemium/PremiumModal";
 import { useAuthStore } from "@/features/auth/authStore";
 import { useTranslation } from "@/i18n/LanguageProvider";
@@ -25,7 +24,7 @@ function validUuid(value: string | undefined): value is string {
   return Boolean(value && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value));
 }
 
-export default function BatchCookingPage() {
+export function WeeklyCookingPlanner() {
   const user = useAuthStore((state) => state.user);
   const isPremium = useAuthStore((state) => state.isPremium);
   const profile = useAuthStore((state) => state.profile);
@@ -55,7 +54,7 @@ export default function BatchCookingPage() {
     setLoading(true);
     const requests: Promise<unknown>[] = [recipeRepository.list(user.uid).then(setRecipes)];
     if (isPremium) requests.push(batchCookingService.list().then(setSavedPlans));
-    Promise.all(requests).catch(() => toast.error(text("Batch Cooking data could not be loaded.", "No se pudieron cargar los datos de Batch Cooking."))).finally(() => setLoading(false));
+    Promise.all(requests).catch(() => toast.error(text("Weekly cooking data could not be loaded.", "No se pudieron cargar los datos de cocina semanal."))).finally(() => setLoading(false));
   }, [isPremium, text, user]);
 
   const selectedRecipes = useMemo(() => recipes.filter((recipe) => validUuid(recipe.id) && config.selectedRecipeIds.includes(recipe.id)), [config.selectedRecipeIds, recipes]);
@@ -76,7 +75,7 @@ export default function BatchCookingPage() {
     try {
       const result = await batchCookingService.generate(batchCookingConfigSchema.parse(config), selectedRecipes);
       setPlan(result);
-      toast.success(text("Your Batch Cooking plan is ready.", "Tu plan de Batch Cooking está listo."));
+      toast.success(text("Your weekly cooking plan is ready.", "Tu plan de cocina semanal está listo."));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : text("The plan could not be generated.", "No se pudo generar el plan."));
     } finally {
@@ -114,10 +113,8 @@ export default function BatchCookingPage() {
 
   return (
     <div className="space-y-8 pb-10">
-      <Seo title="Batch Cooking - NotCooked" description={text("Generate a weekly cooking plan, storage guide and consolidated shopping list.", "Genera un plan semanal, guía de conservación y lista de compra consolidada.")} path="/batch-cooking" noIndex />
-
       <header className="flex flex-col justify-between gap-4 border-b border-border pb-6 sm:flex-row sm:items-end">
-        <div><p className="mb-2 text-sm font-semibold text-primary">{text("Plan once, cook with calm", "Planifica una vez, cocina con calma")}</p><h1 className="text-4xl font-semibold sm:text-5xl">Batch Cooking</h1><p className="mt-3 max-w-2xl text-muted-foreground">{text("Prepare several meals efficiently and get one clear plan for cooking, storage and shopping.", "Prepara varias comidas con eficiencia y obtén un único plan de cocinado, conservación y compra.")}</p></div>
+        <div><p className="mb-2 text-sm font-semibold text-primary">{text("Plan once, cook with calm", "Planifica una vez, cocina con calma")}</p><h2 className="text-3xl font-semibold sm:text-4xl">{text("Weekly cooking", "Cocina semanal")}</h2><p className="mt-3 max-w-2xl text-muted-foreground">{text("Prepare several meals efficiently and get one clear plan for cooking, storage and shopping.", "Prepara varias comidas con eficiencia y obtén un único plan de cocinado, conservación y compra.")}</p></div>
         <Badge className={isPremium ? "bg-accent text-accent-foreground" : "bg-primary text-primary-foreground"}><Crown className="mr-1 h-4 w-4" />{isPremium ? text("Premium active", "Premium activo") : text("Premium feature", "Función Premium")}</Badge>
       </header>
 
@@ -162,8 +159,7 @@ export default function BatchCookingPage() {
 
       {isPremium && savedPlans.length > 0 ? <section className="border-t border-border pt-6"><h2 className="text-2xl font-semibold">{text("Saved plans", "Planes guardados")}</h2><div className="mt-4 divide-y divide-border border-y border-border">{savedPlans.map((stored) => <article key={stored.id} className="flex flex-col justify-between gap-3 py-4 sm:flex-row sm:items-center"><button type="button" className="text-left" onClick={() => { setConfig(stored.config); setPlan(stored.plan); }}><span className="block font-semibold">{stored.title}</span><span className="text-sm text-muted-foreground">{new Date(stored.updatedAt).toLocaleDateString()} · {stored.config.days} {text("days", "días")} · {stored.config.people} <Users className="inline h-4 w-4" /></span></button><div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => { setConfig(stored.config); setPlan(stored.plan); }}><Check className="mr-1 h-4 w-4" />{text("Open", "Abrir")}</Button><Button variant="ghost" size="icon" aria-label={text("Delete plan", "Eliminar plan")} onClick={() => void remove(stored)}><Trash2 className="h-4 w-4" /></Button></div></article>)}</div></section> : null}
 
-      <PremiumModal open={premiumOpen} onOpenChange={setPremiumOpen} title={text("Premium feature", "Función Premium")} description={text("You need a Premium subscription to generate and save weekly batch cooking plans with their shopping list.", "Necesitas una suscripción Premium para generar y guardar planes semanales de batch cooking con su lista de la compra.")} primaryLabel={text("Upgrade to Premium", "Mejorar a Premium")} secondaryLabel={text("Not now", "Ahora no")} />
+      <PremiumModal open={premiumOpen} onOpenChange={setPremiumOpen} title={text("Premium feature", "Función Premium")} description={text("You need a Premium subscription to generate and save weekly cooking plans with their shopping list.", "Necesitas una suscripción Premium para generar y guardar planes de cocina semanal con su lista de la compra.")} primaryLabel={text("Upgrade to Premium", "Mejorar a Premium")} secondaryLabel={text("Not now", "Ahora no")} />
     </div>
   );
 }
-

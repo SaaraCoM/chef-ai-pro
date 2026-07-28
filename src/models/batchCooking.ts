@@ -42,7 +42,7 @@ const mealSchema = z.object({
 });
 
 export const batchCookingPlanSchema = z.object({
-  title: z.string().min(1).max(200).default("Plan de batch cooking"),
+  title: z.string().min(1).max(200).default("Plan de cocina semanal"),
   summary: z.string().max(1_000).default(""),
   days: z.array(z.object({ day: z.number().int().min(1).max(14), label: z.string().max(80), meals: z.array(mealSchema).max(4) })).max(14).default([]),
   recipes: z.array(batchRecipeSchema).max(40).default([]),
@@ -81,4 +81,3 @@ export const storedBatchCookingPlanSchema = z.object({
 export type BatchCookingConfig = z.infer<typeof batchCookingConfigSchema>;
 export type BatchCookingPlan = z.infer<typeof batchCookingPlanSchema>;
 export type StoredBatchCookingPlan = z.infer<typeof storedBatchCookingPlanSchema>;
-

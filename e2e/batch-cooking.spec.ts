@@ -11,7 +11,7 @@ function fakeJwt(userId: string, expiresAt: number): string {
   return `${encode({ alg: "HS256", typ: "JWT" })}.${encode({ sub: userId, exp: expiresAt, aud: "authenticated", email: "qa@example.test" })}.qa`;
 }
 
-test("Batch Cooking is visible to free users and opens the accessible Premium gate", async ({ page }) => {
+test("weekly cooking is integrated into the weekly planner", async ({ page }) => {
   const env = localEnv();
   const supabaseUrl = env.VITE_SUPABASE_URL.replace(/\/$/, "");
   const projectRef = new URL(supabaseUrl).hostname.split(".")[0];
@@ -37,14 +37,15 @@ test("Batch Cooking is visible to free users and opens the accessible Premium ga
     id: userId,
     email: user.email,
     display_name: "QA",
-    plan: "free",
+    plan: "premium",
     is_creator: false,
-    subscription_status: "none",
+    subscription_status: "active",
     stripe_customer_id: null,
     stripe_subscription_id: null,
     premium_expires_at: null,
     preferences: {
       preferredLanguage: "es",
+      premiumTutorialCompleted: true,
       tools: [],
       intolerances: ["Lactosa"],
       dietPresets: ["Mediterránea"],
@@ -69,19 +70,18 @@ test("Batch Cooking is visible to free users and opens the accessible Premium ga
     localStorage.setItem(key, JSON.stringify(value));
     localStorage.setItem("notcooked-language", "es");
   }, { key: `sb-${projectRef}-auth-token`, value: session });
+  await page.route("**/api/batch-cooking-plans**", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ plans: [] }),
+  }));
 
   await page.goto("/batch-cooking");
-  await expect(page.getByRole("heading", { name: "Batch Cooking", exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/planner\?view=cooking$/);
+  const heading = page.getByRole("heading", { name: "Cocina semanal", exact: true });
+  await expect(heading).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "es");
   await expect(page.locator("#batch-days")).toHaveValue("7");
   await expect(page.getByText("Tu semana aparecerá aquí")).toBeVisible();
 
-  await page.getByRole("button", { name: "Generar plan semanal" }).click();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("heading", { name: "Función Premium" })).toBeVisible();
-  await expect(dialog.locator(":focus")).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(dialog).toBeHidden();
-
-  await page.screenshot({ path: "docs/batch-cooking-implemented.png", fullPage: true });
 });

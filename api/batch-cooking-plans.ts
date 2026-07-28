@@ -39,7 +39,7 @@ async function authorize(req: any): Promise<string> {
     .eq("id", data.user.id)
     .maybeSingle();
   if (!hasPremiumEntitlement(profile)) {
-    throw new BatchPlanApiError("premium_required", "Batch Cooking es una función Premium.", 403);
+    throw new BatchPlanApiError("premium_required", "La cocina semanal es una función Premium.", 403);
   }
   return data.user.id;
 }
@@ -169,4 +169,3 @@ export default async function batchCookingPlans(req: any, res: any) {
     res.status(known?.status ?? 500).json({ error: { code: known?.code ?? "batch_plan_failed", message: known?.message ?? "No se pudo procesar el plan." } });
   }
 }
-

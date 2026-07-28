@@ -199,7 +199,7 @@ class BatchCookingPlanNormalizer {
   normalize(value: unknown): Record<string, unknown> {
     const row = this.record(value);
     const candidate = {
-      title: this.string(row.title) || "Plan de batch cooking",
+      title: this.string(row.title) || "Plan de cocina semanal",
       summary: this.string(row.summary),
       days: this.array(row.days).map((item, index) => this.day(item, index)).filter((item) => item.meals.length > 0),
       recipes: this.array(row.recipes).map((item) => this.recipe(item)).filter((item) => item.title),

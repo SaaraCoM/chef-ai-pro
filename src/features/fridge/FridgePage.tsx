@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Camera,
@@ -37,6 +37,7 @@ import {
   type FridgeUnit,
 } from "@/models/fridgeInventory";
 import { fridgeInventoryService } from "@/services/fridgeInventoryService";
+import { requestEnvironmentCamera, stopCameraStream } from "@/services/cameraService";
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const UNITS: FridgeUnit[] = ["unit", "g", "kg", "ml", "l"];
@@ -97,13 +98,16 @@ export default function FridgePage() {
   const invalidateUsage = useInvalidateUsage();
   const inventory = useFridgeInventory(user?.uid);
   const mutations = useFridgeInventoryMutations(user?.uid);
-  const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const cameraStreamRef = useRef<MediaStream | null>(null);
   const submittingRef = useRef(false);
   const [manual, setManual] = useState<FridgeCandidate>(emptyCandidate);
   const [scanItems, setScanItems] = useState<FridgeCandidate[]>([]);
   const [photoPreview, setPhotoPreview] = useState("");
   const [analyzing, setAnalyzing] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [cameraStarting, setCameraStarting] = useState(false);
   const [servings, setServings] = useState(2);
   const [premiumOpen, setPremiumOpen] = useState(false);
   const { language, text } = useTranslation();
@@ -111,12 +115,44 @@ export default function FridgePage() {
   const items = useMemo(() => inventory.data ?? [], [inventory.data]);
   const recipeIngredients = useMemo(() => formatInventoryForRecipe(items), [items]);
   const visibleNames = useMemo(() => items.filter((item) => item.quantity > 0).map((item) => item.name), [items]);
+  const manualValid = Boolean(manual.name.trim() && Number.isFinite(manual.quantity) && manual.quantity > 0);
+
+  const closeCamera = () => {
+    stopCameraStream(cameraStreamRef.current);
+    cameraStreamRef.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
+    setCameraOpen(false);
+  };
+
+  useEffect(() => {
+    if (cameraOpen && videoRef.current && cameraStreamRef.current) {
+      videoRef.current.srcObject = cameraStreamRef.current;
+    }
+  }, [cameraOpen]);
+
+  useEffect(() => () => stopCameraStream(cameraStreamRef.current), []);
 
   const resetPhoto = () => {
     setPhotoPreview("");
     setScanItems([]);
-    if (cameraInputRef.current) cameraInputRef.current.value = "";
     if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  const openCamera = async () => {
+    if (cameraStarting || analyzing) return;
+    setCameraStarting(true);
+    try {
+      closeCamera();
+      cameraStreamRef.current = await requestEnvironmentCamera();
+      setCameraOpen(true);
+    } catch (error) {
+      const denied = error instanceof DOMException && (error.name === "NotAllowedError" || error.name === "SecurityError");
+      toast.error(denied
+        ? text("Camera permission was denied. Allow it in your browser settings.", "No se ha permitido la cámara. Actívala en los ajustes del navegador.")
+        : text("This browser cannot open the camera directly. Use Choose a photo instead.", "Este navegador no puede abrir la cámara directamente. Usa Elegir una foto."));
+    } finally {
+      setCameraStarting(false);
+    }
   };
 
   const handlePhoto = async (file: File | undefined) => {
@@ -136,6 +172,28 @@ export default function FridgePage() {
     }
   };
 
+  const captureCameraPhoto = async () => {
+    const video = videoRef.current;
+    if (!video || video.videoWidth <= 0 || video.videoHeight <= 0) {
+      toast.error(text("The camera is not ready yet.", "La cámara todavía no está lista."));
+      return;
+    }
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const context = canvas.getContext("2d");
+    if (!context) return;
+    context.drawImage(video, 0, 0);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.86));
+    if (!blob) {
+      toast.error(text("The photo could not be captured.", "No se pudo capturar la foto."));
+      return;
+    }
+    const file = new File([blob], "fridge-camera.jpg", { type: "image/jpeg" });
+    closeCamera();
+    await handlePhoto(file);
+  };
+
   const saveScan = async () => {
     const valid = scanItems.filter((item) => item.name.trim() && item.quantity > 0);
     if (valid.length === 0) {
@@ -152,7 +210,10 @@ export default function FridgePage() {
   };
 
   const addManual = async (candidate = manual) => {
-    if (!candidate.name.trim()) return;
+    if (!candidate.name.trim() || !Number.isFinite(candidate.quantity) || candidate.quantity <= 0) {
+      toast.error(text("Enter an ingredient and a quantity greater than zero.", "Introduce un ingrediente y una cantidad mayor que cero."));
+      return;
+    }
     try {
       await mutations.save.mutateAsync({ candidates: [{ ...candidate, confidence: null }], source: "manual" });
       setManual(emptyCandidate());
@@ -225,14 +286,6 @@ export default function FridgePage() {
         className="mb-6 overflow-hidden"
       >
         <input
-          ref={cameraInputRef}
-          type="file"
-          accept="image/*"
-          capture="environment"
-          className="hidden"
-          onChange={(event) => void handlePhoto(event.target.files?.[0])}
-        />
-        <input
           ref={fileInputRef}
           type="file"
           accept="image/*"
@@ -241,8 +294,8 @@ export default function FridgePage() {
         />
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Button type="button" size="lg" className="min-h-12" onClick={() => cameraInputRef.current?.click()} disabled={analyzing}>
-            <Camera className="mr-2 h-5 w-5" />
+          <Button type="button" size="lg" className="min-h-12" onClick={() => void openCamera()} disabled={analyzing || cameraStarting}>
+            {cameraStarting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Camera className="mr-2 h-5 w-5" />}
             {text("Take a fridge photo", "Hacer foto de mi nevera")}
           </Button>
           <Button type="button" size="lg" variant="outline" className="min-h-12" onClick={() => fileInputRef.current?.click()} disabled={analyzing}>
@@ -250,6 +303,34 @@ export default function FridgePage() {
             {text("Choose a photo", "Elegir una foto")}
           </Button>
         </div>
+
+        {cameraOpen ? (
+          <div
+            className="mt-5 overflow-hidden rounded-2xl border border-primary/25 bg-foreground p-3 shadow-soft"
+            role="dialog"
+            aria-modal="true"
+            aria-label={text("Fridge camera", "Cámara de la nevera")}
+          >
+            <video
+              ref={videoRef}
+              autoPlay
+              muted
+              playsInline
+              className="max-h-[65vh] w-full rounded-xl bg-black object-contain"
+              onLoadedMetadata={(event) => void event.currentTarget.play()}
+            />
+            <div className="mt-3 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button type="button" variant="secondary" onClick={closeCamera}>
+                <X className="mr-2 h-4 w-4" />
+                {text("Close camera", "Cerrar cámara")}
+              </Button>
+              <Button type="button" onClick={() => void captureCameraPhoto()}>
+                <Camera className="mr-2 h-4 w-4" />
+                {text("Capture photo", "Capturar foto")}
+              </Button>
+            </div>
+          </div>
+        ) : null}
 
         {analyzing ? (
           <div className="mt-5 flex items-center gap-4 rounded-2xl border border-primary/25 bg-primary/5 p-4" role="status">
@@ -324,7 +405,7 @@ export default function FridgePage() {
               aria-label={text("Quantity", "Cantidad")}
             />
             <UnitSelect value={manual.unit} onChange={(unit) => setManual({ ...manual, unit })} language={language} />
-            <Button type="submit" variant="outline" disabled={!manual.name.trim() || mutations.save.isPending} aria-label={text("Save ingredient", "Guardar ingrediente")}>
+            <Button type="submit" variant="outline" disabled={!manualValid || mutations.save.isPending} aria-label={text("Save ingredient", "Guardar ingrediente")}>
               <Plus className="h-4 w-4" />
             </Button>
           </form>

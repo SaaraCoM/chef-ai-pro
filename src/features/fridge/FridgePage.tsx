@@ -2,14 +2,18 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Camera,
+  CakeSlice,
   CheckCircle2,
+  Coffee,
   ImagePlus,
   Loader2,
+  Moon,
   Pencil,
   Plus,
   Refrigerator,
   Save,
   Sparkles,
+  SunMedium,
   Trash2,
   Upload,
   X,
@@ -17,6 +21,8 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { PageHeader } from "@/components/PageHeader";
 import { AIGenerationPanel } from "@/components/AIGenerationPanel";
 import { PremiumButton } from "@/components/PremiumButton";
@@ -42,6 +48,13 @@ import { requestEnvironmentCamera, stopCameraStream } from "@/services/cameraSer
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const UNITS: FridgeUnit[] = ["unit", "g", "kg", "ml", "l"];
 const SUGGESTIONS = ["Huevos", "Leche", "Tomate", "Cebolla", "Queso", "Pollo", "Yogur", "Calabacín"];
+const MEAL_TYPES = [
+  { value: "breakfast", english: "Breakfast", spanish: "Desayuno", icon: Coffee },
+  { value: "lunch", english: "Lunch", spanish: "Almuerzo", icon: SunMedium },
+  { value: "dinner", english: "Dinner", spanish: "Cena", icon: Moon },
+  { value: "dessert", english: "Dessert", spanish: "Postre", icon: CakeSlice },
+] as const;
+type FridgeMealType = typeof MEAL_TYPES[number]["value"];
 
 function unitLabel(unit: FridgeUnit, language: string, quantity: number): string {
   if (unit !== "unit") return unit;
@@ -109,6 +122,7 @@ export default function FridgePage() {
   const [cameraOpen, setCameraOpen] = useState(false);
   const [cameraStarting, setCameraStarting] = useState(false);
   const [servings, setServings] = useState(2);
+  const [mealType, setMealType] = useState<FridgeMealType>("lunch");
   const [premiumOpen, setPremiumOpen] = useState(false);
   const { language, text } = useTranslation();
 
@@ -251,6 +265,7 @@ export default function FridgePage() {
         ],
         availableIngredients: recipeIngredients,
         prioritizeFridge: true,
+        mealType,
         mode: "fridge",
         language: profile?.preferences.preferredLanguage ?? "en",
       });
@@ -467,6 +482,32 @@ export default function FridgePage() {
             </div>
           </div>
           <SectionCard title={text("Cook from your fridge", "Cocina con tu nevera")}>
+            <fieldset className="mb-5">
+              <legend className="mb-2 text-sm font-semibold">
+                {text("What do you want to prepare?", "¿Qué quieres preparar?")}
+              </legend>
+              <RadioGroup
+                value={mealType}
+                onValueChange={(value) => setMealType(value as FridgeMealType)}
+                className="grid grid-cols-2 gap-2"
+                aria-label={text("Meal type", "Tipo de comida")}
+              >
+                {MEAL_TYPES.map((option) => {
+                  const Icon = option.icon;
+                  return (
+                    <Label
+                      key={option.value}
+                      htmlFor={`fridge-meal-${option.value}`}
+                      className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border bg-card px-3 py-2 text-sm font-semibold transition-colors has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-primary/10"
+                    >
+                      <RadioGroupItem id={`fridge-meal-${option.value}`} value={option.value} />
+                      <Icon className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                      <span>{language === "es" ? option.spanish : option.english}</span>
+                    </Label>
+                  );
+                })}
+              </RadioGroup>
+            </fieldset>
             <div className="mb-4 flex items-center justify-between gap-3">
               <span className="text-sm text-muted-foreground">{text("Servings", "Raciones")}</span>
               <div className="flex items-center gap-2">

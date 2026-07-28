@@ -35,6 +35,12 @@ describe("recipeRequestSchema", () => {
     expect(recipeRequestSchema.parse({ desiredDish: "pasta", prioritizeFridge: false }).prioritizeFridge).toBe(false);
   });
 
+  it("accepts the requested meal type and keeps older requests compatible", () => {
+    expect(recipeRequestSchema.parse({ mode: "fridge" }).mealType).toBeUndefined();
+    expect(recipeRequestSchema.parse({ mode: "fridge", mealType: "dessert" }).mealType).toBe("dessert");
+    expect(() => recipeRequestSchema.parse({ mode: "fridge", mealType: "brunch" })).toThrow();
+  });
+
   it("rejects invalid servings and mode", () => {
     expect(() => recipeRequestSchema.parse({ servings: 0 })).toThrow();
     expect(() => recipeRequestSchema.parse({ mode: "admin" })).toThrow();

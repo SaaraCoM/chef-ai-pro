@@ -199,6 +199,7 @@ export interface RecipeRequestBody {
   dietaryRestrictions?: string[];
   availableIngredients?: string[];
   prioritizeFridge?: boolean;
+  mealType?: "breakfast" | "lunch" | "dinner" | "dessert";
   mode?: RecipeMode;
   language?: AppLanguage;
   aiProvider?: "auto" | "ai_gateway";
@@ -1023,6 +1024,7 @@ Limites: 5-8 ingredientes, 5-7 pasos, 0-3 elementos por lista. text debe repetir
     const mode = req.mode === "fridge" ? "fridge" : "classic";
     const generationMode = buildRecipeGenerationMode(Array.isArray(req.availableTools) ? req.availableTools : []);
     const prioritizeFridge = mode === "fridge" || req.prioritizeFridge !== false;
+    const mealType = this.mealType(req.mealType);
     const fridgeLine = prioritizeFridge
       ? `Inventario guardado del usuario: ${this.joinValues(req.availableIngredients) || "(vacío)"}.`
       : "Inventario guardado: el usuario ha desactivado su uso para esta receta.";
@@ -1039,11 +1041,13 @@ Utensilios permitidos solo si son necesarios, pero evita priorizarlos=${this.joi
 Modo de generacion=${generationMode.recipe_mode}
 Herramienta principal=${generationMode.primary_tool || "(ninguna)"}
 Restricciones=${this.joinValues(req.dietaryRestrictions) || "(ninguna)"}
+Tipo de comida solicitado=${mealType}
 ${fridgeLine}
 
 Regla de supermercado: prioriza ingredientes que suelen encontrarse en el supermercado indicado, sin afirmar stock, precio, marca, producto exclusivo ni disponibilidad real. Si no puedes garantizar un ingrediente, ofrece una alternativa genérica claramente indicada.
 Regla de utensilios: no incluyas en tools ni pasos utensilios no disponibles. Si una tecnica requiere uno, adapta la receta o da una alternativa simple con utensilios disponibles/preferidos. Los utensilios de evitar solo pueden aparecer si no hay alternativa simple.
 Regla de inventario: si el inventario está activo, construye la receta usando primero y en la mayor medida posible esos ingredientes. Solo añade ingredientes externos cuando omitirlos o sustituirlos perjudique de forma clara el resultado. Incluye exclusivamente esas compras imprescindibles en studentShopping.buyOnlyIfMissing; no afirmes que el inventario cubre cantidades que no aparecen en la lista.
+Regla de tipo de comida: cuando se indique, la receta completa debe encajar claramente como ${mealType}; no cambies a otra categoría aunque algunos ingredientes sean más habituales en ella.
 
 ${this.generationModeRules(generationMode)}
 
@@ -1054,6 +1058,14 @@ ${this.schemaHint}`;
 
   private text(value: unknown): string {
     return typeof value === "string" ? value.trim() : "";
+  }
+
+  private mealType(value: RecipeRequestBody["mealType"]): string {
+    if (value === "breakfast") return "desayuno";
+    if (value === "lunch") return "almuerzo";
+    if (value === "dinner") return "cena";
+    if (value === "dessert") return "postre";
+    return "(libre)";
   }
 
   private servings(value: unknown): number {
@@ -1735,6 +1747,7 @@ class CacheKeyBuilder {
       dietaryRestrictions: this.arr(body.dietaryRestrictions),
       availableIngredients: this.arr(body.availableIngredients),
       prioritizeFridge: body.prioritizeFridge !== false,
+      mealType: body.mealType ?? "",
       language: normalizeAppLanguage(body.language),
     };
   }
@@ -2238,6 +2251,12 @@ class GenerateRecipeHandler {
       dietaryRestrictions: sanitizeTextArray(body.dietaryRestrictions, 20, 80),
       availableIngredients: sanitizeTextArray(body.availableIngredients, 80, 80),
       prioritizeFridge: body.prioritizeFridge !== false,
+      mealType: body.mealType === "breakfast"
+        || body.mealType === "lunch"
+        || body.mealType === "dinner"
+        || body.mealType === "dessert"
+        ? body.mealType
+        : undefined,
       mode: body.mode === "fridge" ? "fridge" : "classic",
       language: normalizeAppLanguage(body.language),
       aiProvider: body.aiProvider === "ai_gateway" ? "ai_gateway" : "auto",

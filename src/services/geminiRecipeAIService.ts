@@ -226,6 +226,7 @@ class GeminiRecipeAIService {
       dietaryRestrictions: this.cleanKeyArray(req.dietaryRestrictions),
       availableIngredients: this.cleanKeyArray(req.availableIngredients),
       prioritizeFridge: req.prioritizeFridge !== false,
+      mealType: req.mealType,
       language: req.language,
     });
   }

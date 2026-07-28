@@ -54,6 +54,7 @@ No se crea un lenguaje visual nuevo. Se reutilizan:
 Cambios visibles mínimos:
 
 - Visor de cámara inline con botones Capturar y Cerrar.
+- Selector compacto y accesible para generar desayuno, almuerzo, cena o postre desde el inventario.
 - Pestañas Calendario/Cocina semanal bajo la cabecera del Planner.
 - Eliminación del acceso Batch Cooking en navegación e inicio.
 

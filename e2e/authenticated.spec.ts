@@ -26,6 +26,11 @@ test("nevera ofrece camara y la navegacion movil tiene los cuatro accesos princi
   await page.goto("/fridge");
 
   await expect(page.getByRole("button", { name: /Hacer foto de mi nevera|Take a fridge photo/i })).toBeVisible();
+  const mealType = page.getByRole("radiogroup", { name: /Tipo de comida|Meal type/i });
+  await expect(mealType).toBeVisible();
+  await expect(mealType.getByRole("radio", { name: /Almuerzo|Lunch/i })).toBeChecked();
+  await mealType.getByRole("radio", { name: /Postre|Dessert/i }).check();
+  await expect(mealType.getByRole("radio", { name: /Postre|Dessert/i })).toBeChecked();
   await expect(page.getByRole("navigation").getByRole("link")).toHaveCount(4);
   await expect(page.getByRole("link", { name: /Mis recetas|My recipes/i })).toBeVisible();
   await expect(page.getByRole("link", { name: /Crear receta|Create recipe/i })).toBeVisible();

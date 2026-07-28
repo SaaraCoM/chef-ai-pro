@@ -84,6 +84,7 @@ export const recipeRequestSchema = z.object({
   dietaryRestrictions: z.preprocess((value) => cleanArray(value, 20), z.array(z.string())).default([]),
   availableIngredients: z.preprocess((value) => cleanArray(value, 80), z.array(z.string())).default([]),
   prioritizeFridge: z.boolean().optional(),
+  mealType: z.enum(["breakfast", "lunch", "dinner", "dessert"]).optional(),
   mode: z.enum(["classic", "fridge"]).default("classic"),
 });
 

@@ -30,6 +30,16 @@ describe("recipeRequestSchema", () => {
     expect(recipeRequestSchema.parse({ desiredDish: "pasta" }).supermarket).toBe("");
   });
 
+  it("uses grams by default and accepts every supported measurement preference", () => {
+    expect(recipeRequestSchema.parse({ desiredDish: "pasta" }).measurementUnit).toBe("grams");
+
+    for (const measurementUnit of ["grams", "us_ounces", "imperial_ounces", "pounds", "cups", "tablespoons"]) {
+      expect(recipeRequestSchema.parse({ desiredDish: "pasta", measurementUnit }).measurementUnit).toBe(measurementUnit);
+    }
+
+    expect(() => recipeRequestSchema.parse({ desiredDish: "pasta", measurementUnit: "liters" })).toThrow();
+  });
+
   it("accepts an explicit fridge preference without breaking older requests", () => {
     expect(recipeRequestSchema.parse({ desiredDish: "pasta" }).prioritizeFridge).toBeUndefined();
     expect(recipeRequestSchema.parse({ desiredDish: "pasta", prioritizeFridge: false }).prioritizeFridge).toBe(false);

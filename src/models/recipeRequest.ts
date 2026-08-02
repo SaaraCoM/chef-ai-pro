@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { normalizeKitchenToolList, normalizeKitchenToolName } from "./kitchenToolNormalizer";
 import type { AppLanguage } from "./language";
+import { measurementUnitSchema, type MeasurementUnit } from "./measurementUnit";
 
 function cleanText(value: unknown, maxLength = 160): string {
   if (typeof value !== "string") return "";
@@ -78,6 +79,7 @@ export const recipeRequestSchema = z.object({
   ).default(""),
   supermarket: z.preprocess((value) => cleanText(value, 120), z.string().max(120)).default(""),
   servings: z.number().int().min(1).max(20).default(2),
+  measurementUnit: measurementUnitSchema.default("grams"),
   availableTools: z.preprocess((value) => cleanToolArray(value, 20), z.array(z.string())).default([]),
   unavailableTools: z.preprocess((value) => cleanToolArray(value, 20), z.array(z.string())).default([]),
   avoidedTools: z.preprocess((value) => cleanToolArray(value, 20), z.array(z.string())).default([]),
@@ -88,4 +90,11 @@ export const recipeRequestSchema = z.object({
   mode: z.enum(["classic", "fridge"]).default("classic"),
 });
 
-export type RecipeRequest = z.infer<typeof recipeRequestSchema> & { language?: AppLanguage };
+type ParsedRecipeRequest = z.infer<typeof recipeRequestSchema>;
+
+// Keep programmatic callers and older clients source-compatible; the schema and server
+// still normalize a missing preference to grams.
+export type RecipeRequest = Omit<ParsedRecipeRequest, "measurementUnit"> & {
+  measurementUnit?: MeasurementUnit;
+  language?: AppLanguage;
+};

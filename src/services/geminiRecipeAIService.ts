@@ -3,6 +3,7 @@ import { AppError } from "@/core/errors";
 import { supabase } from "@/integrations/supabase/client";
 import { recipeSchema, type Recipe } from "@/models/recipe";
 import type { RecipeRequest } from "@/models/recipeRequest";
+import { normalizeMeasurementUnit } from "@/models/measurementUnit";
 
 const GENERATION_TIMEOUT_MS = 58000;
 
@@ -220,6 +221,7 @@ class GeminiRecipeAIService {
       recipeDetails: this.cleanKeyText(req.recipeDetails),
       supermarket: this.cleanKeyText(req.supermarket),
       servings: Number(req.servings ?? 2) || 2,
+      measurementUnit: normalizeMeasurementUnit(req.measurementUnit),
       availableTools: this.cleanKeyArray(req.availableTools),
       unavailableTools: this.cleanKeyArray(req.unavailableTools),
       avoidedTools: this.cleanKeyArray(req.avoidedTools),

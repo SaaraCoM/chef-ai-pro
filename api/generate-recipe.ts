@@ -12,6 +12,7 @@ import { hasThermomixTool, normalizeKitchenToolList } from "../src/models/kitche
 import { buildRecipeGenerationMode, type RecipeGenerationMode } from "../src/models/recipeGenerationMode.js";
 import { normalizeMachineInstructions } from "../src/models/machineInstruction.js";
 import { getLanguagePromptName, normalizeAppLanguage, type AppLanguage } from "../src/models/language.js";
+import { getMeasurementUnitPrompt, normalizeMeasurementUnit, type MeasurementUnit } from "../src/models/measurementUnit.js";
 
 type RecipeMode = "classic" | "fridge";
 type JsonRecord = Record<string, unknown>;
@@ -193,6 +194,7 @@ export interface RecipeRequestBody {
   recipeDetails?: string;
   supermarket?: string;
   servings?: number;
+  measurementUnit?: MeasurementUnit;
   availableTools?: string[];
   unavailableTools?: string[];
   avoidedTools?: string[];
@@ -1035,6 +1037,7 @@ Plato=${this.text(req.desiredDish) || "(libre)"}
 Detalles culinarios del usuario=${this.text(req.recipeDetails) || "(ninguno)"}
 Supermercado preferido=${this.text(req.supermarket) || "(cualquier supermercado)"}
 Raciones=${this.servings(req.servings)}
+Unidad de medida obligatoria=${getMeasurementUnitPrompt(req.measurementUnit)}
 Utensilios disponibles y preferidos=${this.joinValues(req.availableTools) || "(ninguno marcado como preferido)"}
 Utensilios que NO tiene el usuario y NO debes usar=${this.joinValues(req.unavailableTools) || "(ninguno)"}
 Utensilios permitidos solo si son necesarios, pero evita priorizarlos=${this.joinValues(req.avoidedTools) || "(ninguno)"}
@@ -1048,6 +1051,7 @@ Regla de supermercado: prioriza ingredientes que suelen encontrarse en el superm
 Regla de utensilios: no incluyas en tools ni pasos utensilios no disponibles. Si una tecnica requiere uno, adapta la receta o da una alternativa simple con utensilios disponibles/preferidos. Los utensilios de evitar solo pueden aparecer si no hay alternativa simple.
 Regla de inventario: si el inventario está activo, construye la receta usando primero y en la mayor medida posible esos ingredientes. Solo añade ingredientes externos cuando omitirlos o sustituirlos perjudique de forma clara el resultado. Incluye exclusivamente esas compras imprescindibles en studentShopping.buyOnlyIfMissing; no afirmes que el inventario cubre cantidades que no aparecen en la lista.
 Regla de tipo de comida: cuando se indique, la receta completa debe encajar claramente como ${mealType}; no cambies a otra categoría aunque algunos ingredientes sean más habituales en ella.
+Regla de medidas: expresa todos los ingredientes medibles en la unidad elegida y no mezcles con otro sistema. Los alimentos contables, como huevos o piezas de fruta, pueden mantenerse en unidades. Redondea a cantidades culinarias prácticas sin cambiar la proporción de la receta.
 
 ${this.generationModeRules(generationMode)}
 
@@ -1741,6 +1745,7 @@ class CacheKeyBuilder {
       recipeDetails: this.norm(body.recipeDetails),
       supermarket: this.norm(body.supermarket),
       servings: Number(body.servings ?? 2) || 2,
+      measurementUnit: normalizeMeasurementUnit(body.measurementUnit),
       availableTools: this.arr(body.availableTools),
       unavailableTools: this.arr(body.unavailableTools),
       avoidedTools: this.arr(body.avoidedTools),
@@ -2245,6 +2250,7 @@ class GenerateRecipeHandler {
       recipeDetails: this.detailsValidator.validate(body.recipeDetails),
       supermarket: sanitizeText(body.supermarket, 120),
       servings: sanitizePositiveInteger(body.servings, 2, 1, 20),
+      measurementUnit: normalizeMeasurementUnit(body.measurementUnit),
       availableTools: normalizeKitchenToolList(sanitizeTextArray(body.availableTools, 20, 80)),
       unavailableTools: normalizeKitchenToolList(sanitizeTextArray(body.unavailableTools, 20, 80)),
       avoidedTools: normalizeKitchenToolList(sanitizeTextArray(body.avoidedTools, 20, 80)),

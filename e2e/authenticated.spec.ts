@@ -16,6 +16,10 @@ test("generador permite preparar una peticion de receta", async ({ page }) => {
   await page.goto("/generate");
   await expect(page.getByRole("switch", { name: /Priorizar ingredientes|Prioritize fridge ingredients/i })).toBeChecked();
   await expect(page.getByText(/Quiero una receta espec/i)).toBeVisible();
+  const measurementUnit = page.getByRole("radiogroup", { name: /Unidad de medida de la receta|Recipe measurement unit/i });
+  await expect(measurementUnit.getByRole("radio", { name: /Gramos|Grams/i })).toBeChecked();
+  await measurementUnit.getByRole("radio", { name: /Libras|Pounds/i }).check();
+  await expect(measurementUnit.getByRole("radio", { name: /Libras|Pounds/i })).toBeChecked();
   await page.getByLabel(/Plato deseado/i).fill("tortilla francesa con queso");
   await expect(page.getByRole("button", { name: /Generar/i }).last()).toBeEnabled();
 });
@@ -31,6 +35,10 @@ test("nevera ofrece camara y la navegacion movil tiene los cuatro accesos princi
   await expect(mealType.getByRole("radio", { name: /Almuerzo|Lunch/i })).toBeChecked();
   await mealType.getByRole("radio", { name: /Postre|Dessert/i }).check();
   await expect(mealType.getByRole("radio", { name: /Postre|Dessert/i })).toBeChecked();
+  const measurementUnit = page.getByRole("radiogroup", { name: /Unidad de medida de la receta|Recipe measurement unit/i });
+  await expect(measurementUnit.getByRole("radio", { name: /Gramos|Grams/i })).toBeChecked();
+  await measurementUnit.getByRole("radio", { name: /imperiales|Imperial/i }).check();
+  await expect(measurementUnit.getByRole("radio", { name: /imperiales|Imperial/i })).toBeChecked();
   await expect(page.getByRole("navigation").getByRole("link")).toHaveCount(4);
   await expect(page.getByRole("link", { name: /Mis recetas|My recipes/i })).toBeVisible();
   await expect(page.getByRole("link", { name: /Crear receta|Create recipe/i })).toBeVisible();

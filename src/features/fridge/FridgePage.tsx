@@ -25,6 +25,7 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { PageHeader } from "@/components/PageHeader";
 import { AIGenerationPanel } from "@/components/AIGenerationPanel";
+import { MeasurementUnitSelector } from "@/components/MeasurementUnitSelector";
 import { PremiumButton } from "@/components/PremiumButton";
 import { SectionCard } from "@/components/SectionCard";
 import { Seo } from "@/components/Seo";
@@ -44,6 +45,7 @@ import {
 } from "@/models/fridgeInventory";
 import { fridgeInventoryService } from "@/services/fridgeInventoryService";
 import { requestEnvironmentCamera, stopCameraStream } from "@/services/cameraService";
+import type { MeasurementUnit } from "@/models/measurementUnit";
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const UNITS: FridgeUnit[] = ["unit", "g", "kg", "ml", "l"];
@@ -123,6 +125,7 @@ export default function FridgePage() {
   const [cameraStarting, setCameraStarting] = useState(false);
   const [servings, setServings] = useState(2);
   const [mealType, setMealType] = useState<FridgeMealType>("lunch");
+  const [measurementUnit, setMeasurementUnit] = useState<MeasurementUnit>("grams");
   const [premiumOpen, setPremiumOpen] = useState(false);
   const { language, text } = useTranslation();
 
@@ -256,6 +259,7 @@ export default function FridgePage() {
         desiredDish: "",
         recipeDetails: "",
         servings,
+        measurementUnit,
         availableTools: profile?.preferences.tools ?? [],
         unavailableTools: [],
         avoidedTools: [],
@@ -515,6 +519,13 @@ export default function FridgePage() {
                 <span className="min-w-8 text-center text-xl font-bold tabular-nums">{servings}</span>
                 <Button type="button" variant="outline" size="icon" onClick={() => setServings(Math.min(20, servings + 1))} aria-label={text("Increase servings", "Aumentar raciones")}>+</Button>
               </div>
+            </div>
+            <div className="mb-5">
+              <MeasurementUnitSelector
+                idPrefix="fridge-measurement"
+                value={measurementUnit}
+                onChange={setMeasurementUnit}
+              />
             </div>
             <PremiumButton className="w-full" onClick={() => void generateRecipe()} disabled={generator.isPending || usage.loading || items.length === 0}>
               {generator.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}

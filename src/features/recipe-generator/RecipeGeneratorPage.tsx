@@ -22,6 +22,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { PageHeader } from "@/components/PageHeader";
 import { AIGenerationPanel } from "@/components/AIGenerationPanel";
+import { MeasurementUnitSelector } from "@/components/MeasurementUnitSelector";
 import { PremiumButton } from "@/components/PremiumButton";
 import { SectionCard } from "@/components/SectionCard";
 import { Seo } from "@/components/Seo";
@@ -73,6 +74,7 @@ export default function RecipeGeneratorPage() {
       recipeDetails: "",
       supermarket: "",
       servings: 2,
+      measurementUnit: "grams",
       availableTools: [],
       unavailableTools: [],
       avoidedTools: [...COMMON_TOOLS],
@@ -467,6 +469,20 @@ export default function RecipeGeneratorPage() {
                     <Plus className="h-4 w-4" />
                   </Button>
                 </div>
+              )}
+            />
+          </div>
+
+          <div className="mt-5">
+            <Controller
+              control={form.control}
+              name="measurementUnit"
+              render={({ field }) => (
+                <MeasurementUnitSelector
+                  idPrefix="generator-measurement"
+                  value={field.value ?? "grams"}
+                  onChange={field.onChange}
+                />
               )}
             />
           </div>

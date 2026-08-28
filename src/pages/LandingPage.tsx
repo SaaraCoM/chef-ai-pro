@@ -129,7 +129,7 @@ export default function LandingPage() {
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <Button asChild size="lg" className="h-12 bg-primary px-6 font-bold text-primary-foreground shadow-elegant hover:bg-primary/90">
-                  <Link to="/generate">
+                  <Link to="/login" state={{ from: { pathname: "/generate" } }}>
                     Try the recipe generator
                     <ArrowRight className="h-5 w-5" />
                   </Link>
@@ -231,7 +231,7 @@ export default function LandingPage() {
                 <Link to="/register" state={{ from: { pathname: "/app" } }}>Create a free account</Link>
               </Button>
               <Button asChild size="lg" variant="outline" className="h-12 border-background/30 bg-transparent font-black text-background hover:bg-background hover:text-foreground">
-                <Link to="/import">
+                <Link to="/login" state={{ from: { pathname: "/import" } }}>
                   <Upload className="h-4 w-4" />
                   Import a recipe
                 </Link>

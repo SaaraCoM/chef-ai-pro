@@ -4,6 +4,7 @@ import { kitchenToolSchema } from "./kitchenTool.js";
 import { machineInstructionsSchema } from "./machineInstruction.js";
 import { recipeStepSchema } from "./recipeStep.js";
 import { recipeImportMetadataSchema } from "./recipeImportMetadata.js";
+import { measurementUnitSchema } from "./measurementUnit.js";
 
 export const recipeSummarySchema = z.object({
   whatItIs: z.string().default(""),
@@ -76,6 +77,7 @@ export const recipeSchema = z.object({
   kcal: z.number().nonnegative().default(0),
   servings: z.number().int().positive().default(2),
   baseServings: z.number().int().positive().optional(),
+  displayMeasurementUnit: measurementUnitSchema.optional(),
   ingredients: z.array(ingredientSchema).default([]),
   tools: z.array(kitchenToolSchema).default([]),
   steps: z.array(recipeStepSchema).default([]),

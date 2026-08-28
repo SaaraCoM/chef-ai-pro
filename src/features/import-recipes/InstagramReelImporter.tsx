@@ -82,11 +82,11 @@ export function InstagramReelImporter({ uid, language, onSaved, onUseManual }: I
             <span className="grid h-11 w-11 place-items-center rounded-2xl bg-primary text-primary-foreground"><Instagram className="h-5 w-5" /></span>
             <div>
               <h2 id="instagram-reel-heading" className="text-2xl font-semibold">{text("Import from Instagram Reel", "Importar desde un Reel de Instagram")}</h2>
-              <p className="text-sm text-muted-foreground">{text("Public metadata only. We never download the video or audio.", "Solo metadatos públicos. Nunca descargamos el vídeo ni el audio.")}</p>
+              <p className="text-sm text-muted-foreground">{text("We analyze the public video first and use its description only when needed.", "Analizamos primero el vídeo público y usamos su descripción solo cuando hace falta.")}</p>
             </div>
           </div>
           <p className="mt-4 max-w-xl text-sm leading-6 text-muted-foreground">
-            {text("If Meta cannot provide enough information, you can complete the recipe manually. Inferred or missing fields remain clearly marked.", "Si Meta no facilita información suficiente, podrás completar la receta manualmente. Los campos inferidos o ausentes quedan claramente marcados.")}
+            {text("NotCooked transcribes spoken content and reads visible text. If neither the video nor its public description contains a recipe, the Reel is marked as invalid.", "NotCooked transcribe el contenido hablado y lee el texto visible. Si ni el vídeo ni su descripción pública contienen una receta, el Reel se marca como no válido.")}
           </p>
         </div>
 
@@ -159,4 +159,3 @@ export function InstagramReelImporter({ uid, language, onSaved, onUseManual }: I
     </section>
   );
 }
-

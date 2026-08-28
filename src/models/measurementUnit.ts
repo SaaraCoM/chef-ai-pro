@@ -33,3 +33,17 @@ export function getMeasurementUnitPrompt(value: unknown): string {
   if (unit === "tablespoons") return "cucharadas (tbsp, 15 ml)";
   return "gramos (g)";
 }
+
+export const MEASUREMENT_UNIT_LABELS: Record<MeasurementUnit, { english: string; spanish: string }> = {
+  grams: { english: "Grams (g)", spanish: "Gramos (g)" },
+  us_ounces: { english: "US ounces (oz)", spanish: "Onzas EE. UU. (oz)" },
+  imperial_ounces: { english: "Imperial ounces (oz)", spanish: "Onzas imperiales (oz)" },
+  pounds: { english: "Pounds (lb)", spanish: "Libras (lb)" },
+  cups: { english: "Cups", spanish: "Tazas" },
+  tablespoons: { english: "Tablespoons", spanish: "Cucharadas" },
+};
+
+export function getMeasurementUnitLabel(value: unknown, language: string): string {
+  const label = MEASUREMENT_UNIT_LABELS[normalizeMeasurementUnit(value)];
+  return language === "es" ? label.spanish : label.english;
+}

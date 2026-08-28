@@ -4,6 +4,7 @@ import { AppShell } from "@/components/AppShell";
 import { ProtectedRoute } from "@/features/auth/ProtectedRoute";
 import { LoadingView } from "@/components/LoadingView";
 import NotFound from "@/pages/NotFound";
+import { useAuthStore } from "@/features/auth/authStore";
 
 const HomePage = lazy(() => import("@/pages/HomePage"));
 const LandingPage = lazy(() => import("@/pages/LandingPage"));
@@ -25,6 +26,12 @@ const ShoppingListPage = lazy(() => import("@/features/shopping-list/ShoppingLis
 const ImportRecipePage = lazy(() => import("@/features/import-recipes/ImportRecipePage"));
 import { PremiumGate } from "@/components/PremiumGate";
 
+export function RootRoute() {
+  const { user, initialized } = useAuthStore();
+  if (!initialized) return <LoadingView />;
+  return user ? <Navigate to="/app" replace /> : <LandingPage />;
+}
+
 export function AppRouter() {
   return (
     <Suspense fallback={<LoadingView />}>
@@ -34,7 +41,7 @@ export function AppRouter() {
         <Route path="/confirm-email" element={<ConfirmEmailPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
-        <Route path="/" element={<LandingPage />} />
+        <Route path="/" element={<RootRoute />} />
         <Route path="/pricing" element={<PricingPage />} />
         <Route path="/guias/:slug" element={<SeoRecipePage />} />
         <Route element={<ProtectedRoute><AppShell /></ProtectedRoute>}>

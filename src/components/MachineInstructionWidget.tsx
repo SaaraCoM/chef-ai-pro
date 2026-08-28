@@ -16,28 +16,31 @@ import { cn } from "@/lib/utils";
 import type { MachineInstruction } from "@/models/machineInstruction";
 import { DolceGustoWaterBars, getDolceGustoWaterLevelFromText } from "./KitchenStepIndicators";
 import { useTranslation } from "@/i18n/LanguageProvider";
+import type { MeasurementUnit } from "@/models/measurementUnit";
+import { formatMeasurementText } from "@/services/recipeMeasurementService";
 
 interface MachineInstructionWidgetProps {
   instructions: MachineInstruction[];
   compact?: boolean;
+  measurementUnit?: MeasurementUnit;
 }
 
-export function MachineInstructionWidget({ instructions, compact = false }: MachineInstructionWidgetProps) {
+export function MachineInstructionWidget({ instructions, compact = false, measurementUnit = "grams" }: MachineInstructionWidgetProps) {
   if (instructions.length === 0) return null;
 
   return (
     <div className={cn("grid gap-3", compact ? "grid-cols-1" : "lg:grid-cols-2")}>
       {instructions.map((instruction, index) => (
         instruction.type === "thermomix"
-          ? <ThermomixInstructionCard key={`${instruction.type}-${instruction.appliesToStep}-${index}`} instruction={instruction} compact={compact} />
-          : <CoffeeInstructionCard key={`${instruction.type}-${instruction.appliesToStep}-${index}`} instruction={instruction} compact={compact} />
+          ? <ThermomixInstructionCard key={`${instruction.type}-${instruction.appliesToStep}-${index}`} instruction={instruction} compact={compact} measurementUnit={measurementUnit} />
+          : <CoffeeInstructionCard key={`${instruction.type}-${instruction.appliesToStep}-${index}`} instruction={instruction} compact={compact} measurementUnit={measurementUnit} />
       ))}
     </div>
   );
 }
 
-function CoffeeInstructionCard({ instruction, compact }: { instruction: Extract<MachineInstruction, { type: "cafetera_universal" }>; compact: boolean }) {
-  const { text } = useTranslation();
+function CoffeeInstructionCard({ instruction, compact, measurementUnit }: { instruction: Extract<MachineInstruction, { type: "cafetera_universal" }>; compact: boolean; measurementUnit: MeasurementUnit }) {
+  const { text, language } = useTranslation();
   const data = instruction.data;
   const waterLevel = getDolceGustoWaterLevelFromText([
     data.tipoExtraccion,
@@ -60,9 +63,9 @@ function CoffeeInstructionCard({ instruction, compact }: { instruction: Extract<
       />
       <div className={cn("grid gap-2", compact ? "grid-cols-2" : "sm:grid-cols-3")}>
         <Metric icon={<Coffee className="h-3.5 w-3.5" />} label={text("Type", "Tipo")} value={data.tipoExtraccion} tone="sky" />
-        <Metric icon={<Scale className="h-3.5 w-3.5" />} label={text("Coffee", "Café")} value={data.cafeGramos} tone="sky" />
+        <Metric icon={<Scale className="h-3.5 w-3.5" />} label={text("Coffee", "Café")} value={formatMachineMeasurement(data.cafeGramos, "g", measurementUnit, language)} tone="sky" />
         <Metric icon={<Gauge className="h-3.5 w-3.5" />} label={text("Grind", "Molienda")} value={data.molienda} tone="sky" />
-        <Metric icon={<Droplets className="h-3.5 w-3.5" />} label={text("Water", "Agua")} value={data.aguaMl} tone="sky" />
+        <Metric icon={<Droplets className="h-3.5 w-3.5" />} label={text("Water", "Agua")} value={formatMachineMeasurement(data.aguaMl, "ml", measurementUnit, language)} tone="sky" />
         <Metric icon={<Sparkles className="h-3.5 w-3.5" />} label="Ratio" value={data.ratio} tone="sky" />
         <Metric icon={<Timer className="h-3.5 w-3.5" />} label={text("Time", "Tiempo")} value={data.tiempoExtraccionSegundos} tone="sky" />
         <Metric icon={<Thermometer className="h-3.5 w-3.5" />} label={text("Temperature", "Temperatura")} value={data.temperaturaC} tone="sky" />
@@ -80,10 +83,10 @@ function CoffeeInstructionCard({ instruction, compact }: { instruction: Extract<
   );
 }
 
-function ThermomixInstructionCard({ instruction, compact }: { instruction: Extract<MachineInstruction, { type: "thermomix" }>; compact: boolean }) {
-  const { text } = useTranslation();
+function ThermomixInstructionCard({ instruction, compact, measurementUnit }: { instruction: Extract<MachineInstruction, { type: "thermomix" }>; compact: boolean; measurementUnit: MeasurementUnit }) {
+  const { text, language } = useTranslation();
   const data = instruction.data;
-  const mode = data.accion?.trim() || data.titulo?.trim() || text("Not specified", "Sin indicar");
+  const mode = formatMeasurementText(data.accion?.trim() || data.titulo?.trim() || text("Not specified", "Sin indicar"), measurementUnit, language);
   return (
     <article className={cn(
       "rounded-2xl border border-[#d9e8de] bg-[#f4faf6] text-[#123f32] shadow-sm",
@@ -220,4 +223,11 @@ function Warnings({ warnings }: { warnings: string[] }) {
 
 function displayStep(value: number): number {
   return value > 0 ? value : 1;
+}
+
+function formatMachineMeasurement(value: string, fallbackUnit: string, measurementUnit: MeasurementUnit, language: string): string {
+  const clean = value.trim();
+  if (!clean) return clean;
+  const explicit = /^\d+(?:[.,]\d+)?$/.test(clean) ? `${clean} ${fallbackUnit}` : clean;
+  return formatMeasurementText(explicit, measurementUnit, language);
 }

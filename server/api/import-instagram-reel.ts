@@ -14,6 +14,7 @@ import {
 import { recipeSchema, type Recipe } from "../../src/models/recipe.js";
 import { normalizeAppLanguage, type AppLanguage } from "../../src/models/language.js";
 import type { ApiRequestLike, ApiResponseLike } from "./httpTypes.js";
+import { InstagramPublicVideoProvider, type InstagramReelMedia } from "../instagramReelMedia.js";
 
 interface StructuredReelRecipe {
   recipe: Recipe;
@@ -21,6 +22,8 @@ interface StructuredReelRecipe {
   incompleteFields: string[];
   errors: string[];
 }
+
+type AnalysisSource = "video" | "caption";
 
 function rawBody(req: ApiRequestLike): Record<string, unknown> {
   if (!req.body) return {};
@@ -73,9 +76,7 @@ async function assertNotDuplicate(userId: string, reference: InstagramReelRefere
 class InstagramRecipeStructurer {
   private readonly gatewayEnv = new AiGatewayEnvironment();
 
-  async structure(metadata: InstagramPublicMetadata, reference: InstagramReelReference, language: AppLanguage): Promise<StructuredReelRecipe> {
-    if (metadata.title.trim().length < 24) return this.manualDraft(metadata, reference);
-
+  async structureCaption(metadata: InstagramPublicMetadata, reference: InstagramReelReference, language: AppLanguage): Promise<StructuredReelRecipe> {
     try {
       this.gatewayEnv.ensureAliases();
       this.gatewayEnv.assertConfigured();
@@ -93,12 +94,53 @@ class InstagramRecipeStructurer {
       });
       return this.normalize(JSON.parse(this.extractJson(text)), metadata, reference);
     } catch (error) {
-      console.error("Instagram recipe structuring unavailable", {
+      console.error("Instagram caption structuring unavailable", {
         error: error instanceof Error ? error.message : error,
         externalId: reference.externalId,
       });
-      return this.manualDraft(metadata, reference, "La IA no pudo estructurar el texto público; revisa la receta manualmente.");
+      throw new InstagramImportError(
+        "instagram_analysis_unavailable",
+        "No se pudo analizar el Reel en este momento. Inténtalo de nuevo.",
+        503,
+        true,
+      );
     }
+  }
+
+  async structureVideo(media: InstagramReelMedia, metadata: InstagramPublicMetadata, reference: InstagramReelReference, language: AppLanguage): Promise<StructuredReelRecipe> {
+    const apiKey = process.env.GEMINI_API_KEY?.trim();
+    if (!apiKey) throw new Error("GEMINI_API_KEY no está configurada para analizar vídeo.");
+    const model = process.env.GEMINI_RECIPE_MODEL || "gemini-2.5-flash";
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 25_000);
+    try {
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({
+          contents: [{
+            role: "user",
+            parts: [
+              { inline_data: { mime_type: media.mimeType, data: media.data } },
+              { text: `Analiza primero el vídeo completo. Transcribe las palabras habladas y lee el texto visible en pantalla. Después extrae solo la receta demostrada, sin inventar datos. Si el vídeo no contiene ingredientes y pasos suficientes, devuelve arrays vacíos. Idioma de salida=${language}. URL=${reference.canonicalUrl}. JSON requerido={"transcript":"","title":"","description":"","servings":1,"ingredients":[{"name":"","quantity":0,"unit":""}],"steps":[{"text":"","timeMinutes":0}],"prepMinutes":0,"cookMinutes":0,"inferredFields":[],"incompleteFields":[]}` },
+            ],
+          }],
+          generationConfig: { responseMimeType: "application/json", temperature: 0.1, maxOutputTokens: 4_096 },
+        }),
+      });
+      if (!response.ok) throw new Error(`Gemini video status ${response.status}`);
+      const body = await response.json() as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
+      const text = body.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("") ?? "";
+      return this.normalize(JSON.parse(this.extractJson(text)), metadata, reference);
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  isUsable(value: StructuredReelRecipe): boolean {
+    return value.recipe.ingredients.some((ingredient) => ingredient.name.trim())
+      && value.recipe.steps.some((step) => (step.instruction || step.text).trim());
   }
 
   private normalize(value: unknown, metadata: InstagramPublicMetadata, reference: InstagramReelReference): StructuredReelRecipe {
@@ -129,27 +171,6 @@ class InstagramRecipeStructurer {
     return { recipe, inferredFields: [...new Set(inferredFields)], incompleteFields: [...new Set(incompleteFields)], errors: [] };
   }
 
-  private manualDraft(metadata: InstagramPublicMetadata, reference: InstagramReelReference, error?: string): StructuredReelRecipe {
-    const recipe = recipeSchema.parse({
-      title: metadata.title.split(/[\n.!?]/)[0]?.slice(0, 120) || "Receta de Instagram",
-      description: metadata.title,
-      summary: { whatItIs: metadata.title, difficulty: "Por revisar", estimatedTimeMinutes: 0 },
-      servings: 1,
-      ingredients: [],
-      steps: [],
-      keyPoints: { criticalTechniques: [], commonMistakes: [], howToKnowItIsDone: [] },
-      source: "imported",
-      sourceUrl: reference.canonicalUrl,
-      importedAt: new Date().toISOString(),
-    });
-    return {
-      recipe,
-      inferredFields: metadata.title ? ["title", "description"] : [],
-      incompleteFields: ["ingredients", "quantities", "steps", "times", "servings"],
-      errors: error ? [error] : [],
-    };
-  }
-
   private extractJson(value: string): string {
     const clean = value.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/i, "").trim();
     const start = clean.indexOf("{");
@@ -163,6 +184,7 @@ class InstagramRecipeStructurer {
 }
 
 const provider = new MetaOEmbedInstagramProvider();
+const videoProvider = new InstagramPublicVideoProvider();
 const structurer = new InstagramRecipeStructurer();
 
 export default async function importInstagramReel(req: ApiRequestLike, res: ApiResponseLike) {
@@ -180,7 +202,35 @@ export default async function importInstagramReel(req: ApiRequestLike, res: ApiR
     const reference = parseInstagramReelUrl(body.url);
     await assertNotDuplicate(userId, reference);
     const publicMetadata = await provider.read(reference);
-    const structured = await structurer.structure(publicMetadata, reference, normalizeAppLanguage(body.language));
+    const language = normalizeAppLanguage(body.language);
+    let structured: StructuredReelRecipe | null = null;
+    let analysisSource: AnalysisSource = "caption";
+    try {
+      const media = await videoProvider.read(reference);
+      if (media) {
+        const videoResult = await structurer.structureVideo(media, publicMetadata, reference, language);
+        if (structurer.isUsable(videoResult)) {
+          structured = videoResult;
+          analysisSource = "video";
+        }
+      }
+    } catch (videoError) {
+      console.warn("Instagram video analysis unavailable; trying caption", {
+        externalId: reference.externalId,
+        error: videoError instanceof Error ? videoError.message : videoError,
+      });
+    }
+    if (!structured && publicMetadata.title.trim()) {
+      const captionResult = await structurer.structureCaption(publicMetadata, reference, language);
+      if (structurer.isUsable(captionResult)) structured = captionResult;
+    }
+    if (!structured) {
+      throw new InstagramImportError(
+        "instagram_reel_invalid",
+        "Este Reel no es válido: no se ha podido extraer una receta ni del vídeo ni de la descripción.",
+        422,
+      );
+    }
     const incompleteFields = [...new Set(structured.incompleteFields)];
     const importedAt = new Date().toISOString();
     const importMetadata = {
@@ -190,7 +240,7 @@ export default async function importInstagramReel(req: ApiRequestLike, res: ApiR
       externalId: reference.externalId,
       author: publicMetadata.author,
       authorUrl: publicMetadata.authorUrl,
-      provider: publicMetadata.provider,
+      provider: analysisSource === "video" ? "meta_oembed+gemini_video" : "meta_oembed_caption",
       status: incompleteFields.length > 0 ? "manual_review_required" as const : "ready" as const,
       inferredFields: structured.inferredFields,
       incompleteFields,

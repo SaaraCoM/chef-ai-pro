@@ -10,7 +10,7 @@ export const instagramReelImportService = {
     if (!accessToken) throw new AppError("Tu sesión ha caducado.", "auth/session-missing");
 
     const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), 18_000);
+    const timeout = window.setTimeout(() => controller.abort(), 58_000);
     try {
       const response = await fetch("/api/import-instagram-reel", {
         method: "POST",
@@ -31,4 +31,3 @@ export const instagramReelImportService = {
     }
   },
 };
-

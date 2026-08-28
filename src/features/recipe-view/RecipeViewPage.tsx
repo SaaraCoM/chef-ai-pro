@@ -31,6 +31,8 @@ import {
 } from "@/components/KitchenStepIndicators";
 import { MachineInstructionWidget } from "@/components/MachineInstructionWidget";
 import { useTranslation } from "@/i18n/LanguageProvider";
+import { MeasurementUnitSelector } from "@/components/MeasurementUnitSelector";
+import { formatIngredientMeasurement, formatMeasurementText, inferMeasurementUnit } from "@/services/recipeMeasurementService";
 
 export default function RecipeViewPage() {
   const { id } = useParams();
@@ -39,9 +41,10 @@ export default function RecipeViewPage() {
   const recipe = useRecipeStore((s) => s.current);
   const setRecipe = useRecipeStore((s) => s.setRecipe);
   const patch = useRecipeStore((s) => s.patch);
+  const setMeasurementUnit = useRecipeStore((s) => s.setMeasurementUnit);
   const user = useAuthStore((s) => s.user);
   const profile = useAuthStore((s) => s.profile);
-  const { text } = useTranslation();
+  const { text, language } = useTranslation();
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const usage = useUsageLimits();
@@ -221,6 +224,7 @@ export default function RecipeViewPage() {
     }
   };
   const machineInstructions = recipe.machineInstructions ?? [];
+  const displayMeasurementUnit = recipe.displayMeasurementUnit ?? inferMeasurementUnit(recipe.ingredients);
 
   return (
     <div className="space-y-6">
@@ -238,8 +242,8 @@ export default function RecipeViewPage() {
           description: typeof recipe.summary === "string" ? recipe.summary : recipe.summary?.whatItIs,
           image: recipe.imageUrl ? [recipe.imageUrl] : undefined,
           recipeYield: text(`${recipe.servings} servings`, `${recipe.servings} raciones`),
-          recipeIngredient: recipe.ingredients.map((i) => `${i.quantity ?? ""} ${i.unit ?? ""} ${i.name}`.trim()),
-          recipeInstructions: recipe.steps.map((s, i) => ({ "@type": "HowToStep", position: i + 1, name: s.title, text: s.instruction || s.text })),
+          recipeIngredient: recipe.ingredients.map((i) => `${formatIngredientMeasurement(i, displayMeasurementUnit, language)} ${i.name}`.trim()),
+          recipeInstructions: recipe.steps.map((s, i) => ({ "@type": "HowToStep", position: i + 1, name: s.title, text: formatMeasurementText(s.instruction || s.text, displayMeasurementUnit, language) })),
         }}
       />
       <header className="flex flex-col gap-5 border-b border-border/80 pb-6 sm:flex-row sm:items-end sm:justify-between">
@@ -401,6 +405,13 @@ export default function RecipeViewPage() {
       <div className="grid gap-6 lg:grid-cols-2">
         <SectionCard title={text("Ingredients", "Ingredientes")} icon={<Utensils className="h-5 w-5" />}>
           <div className="mb-4"><ServingAdjuster /></div>
+          <div className="mb-5 rounded-2xl border border-border/70 bg-background/60 p-4">
+            <MeasurementUnitSelector
+              idPrefix="recipe-display-measurement"
+              value={displayMeasurementUnit}
+              onChange={setMeasurementUnit}
+            />
+          </div>
           <IngredientEditor />
         </SectionCard>
         <SectionCard title={text("Tools", "Utensilios")}>
@@ -411,7 +422,7 @@ export default function RecipeViewPage() {
       <SectionCard title={text("Preparation", "Preparación")}>
         {machineInstructions.length > 0 ? (
           <div className="mb-5">
-            <MachineInstructionWidget instructions={machineInstructions} />
+            <MachineInstructionWidget instructions={machineInstructions} measurementUnit={displayMeasurementUnit} />
           </div>
         ) : null}
         <ol className="space-y-4">
@@ -430,7 +441,7 @@ export default function RecipeViewPage() {
                   {usesThermomix ? <ThermomixStepBadge compact /> : null}
                   {usesDolceGusto ? <span className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-bold text-sky-800">{text("Universal coffee maker", "Cafetera universal")}</span> : null}
                 </div>
-                <p className="leading-7">{s.instruction || s.text}</p>
+                <p className="leading-7">{formatMeasurementText(s.instruction || s.text, displayMeasurementUnit, language)}</p>
                 {s.visualCue && <p className="mt-1 text-sm text-muted-foreground">{text("Visual cue", "Señal visual")}: {s.visualCue}</p>}
                 {s.visualReference && <p className="mt-1 text-sm text-muted-foreground">{text("Visual reference", "Referencia visual")}: {s.visualReference}</p>}
                 {s.beginnerTip && <p className="mt-2 text-sm text-primary">{text("Beginner tip", "Tip nivel cero")}: {s.beginnerTip}</p>}

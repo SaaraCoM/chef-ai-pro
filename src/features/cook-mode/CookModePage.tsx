@@ -70,6 +70,8 @@ import { MachineInstructionWidget } from "@/components/MachineInstructionWidget"
 import { useTranslation } from "@/i18n/LanguageProvider";
 import { fridgeInventoryService } from "@/services/fridgeInventoryService";
 import { buildFridgeAvailability } from "@/models/fridgeInventory";
+import { getMeasurementUnitLabel } from "@/models/measurementUnit";
+import { formatIngredientMeasurement, formatMeasurementText, inferMeasurementUnit } from "@/services/recipeMeasurementService";
 
 type CheckMap = Record<number, string[]>;
 type NoteMap = Record<number, string>;
@@ -111,14 +113,26 @@ export default function CookModePage() {
   const [notice, setNotice] = useState("");
   const [generatingStepImages, setGeneratingStepImages] = useState<StepImageStatusMap>({});
   const narrator = useRobotNarrator();
-  const { text } = useTranslation();
+  const { text, language } = useTranslation();
 
-  const steps = recipe?.steps ?? [];
+  const displayMeasurementUnit = recipe?.displayMeasurementUnit ?? inferMeasurementUnit(recipe?.ingredients ?? []);
+  const presentedRecipe = useMemo(() => recipe ? {
+    ...recipe,
+    displayMeasurementUnit,
+    steps: recipe.steps.map((candidate) => ({
+      ...candidate,
+      text: formatMeasurementText(candidate.text, displayMeasurementUnit, language),
+      instruction: formatMeasurementText(candidate.instruction, displayMeasurementUnit, language),
+      stepIngredients: candidate.stepIngredients.map((item) => formatMeasurementText(item, displayMeasurementUnit, language)),
+    })),
+  } : null, [displayMeasurementUnit, language, recipe]);
+
+  const steps = presentedRecipe?.steps ?? [];
   const total = steps.length + 1;
   const isIntro = idx === 0;
   const stepIdx = idx - 1;
   const step = !isIntro ? steps[stepIdx] ?? null : null;
-  const stepIngredients = recipe && step ? getStepIngredients(recipe, step) : [];
+  const stepIngredients = presentedRecipe && step ? getStepIngredients(presentedRecipe, step, language) : [];
   const selectedBowlItems = step ? bowlItems[stepIdx] ?? [] : [];
   const checkedItems = step ? checkItems[stepIdx] ?? [] : [];
   const missingCount = Math.max(0, stepIngredients.length - selectedBowlItems.length);
@@ -132,11 +146,11 @@ export default function CookModePage() {
       : text("Guided learning", "Aprendizaje guiado");
 
   const narrationText = useMemo(() => {
-    if (!recipe || !step) return "";
+    if (!presentedRecipe || !step) return "";
     const visualCue = step.visualCue ? `${professionalMode ? "Punto de control" : "Pista de éxito"}: ${step.visualCue}.` : "";
     const timer = step.timerSeconds > 0 ? `Temporizador recomendado: ${formatStepDuration(step.timerSeconds)}.` : "";
-    return `Reto ${stepIdx + 1} de ${recipe.steps.length}. ${buildStepTitle(step.text, stepIdx)}. ${step.text}. ${visualCue} ${timer}`;
-  }, [professionalMode, recipe, step, stepIdx]);
+    return `Reto ${stepIdx + 1} de ${presentedRecipe.steps.length}. ${buildStepTitle(step.text, stepIdx)}. ${step.text}. ${visualCue} ${timer}`;
+  }, [professionalMode, presentedRecipe, step, stepIdx]);
 
   useEffect(() => {
     if (!voiceEnabled || !narrationText) return;
@@ -306,6 +320,9 @@ export default function CookModePage() {
               <span className="inline-flex h-9 items-center rounded-full border border-[#ffd6c4] bg-[#fff1e9] px-4 text-sm font-bold text-[#d94a1f]">
                 {modeLabel}
               </span>
+              <span className="inline-flex h-9 items-center rounded-full border border-[#ffd6c4] bg-white px-4 text-sm font-bold text-[#d94a1f]">
+                {text(`${recipe.servings} servings`, `${recipe.servings} raciones`)} · {getMeasurementUnitLabel(displayMeasurementUnit, language)}
+              </span>
               <span className="inline-flex h-9 items-center rounded-full border border-[#d9e8de] bg-[#eef5f0] px-4 text-sm font-bold text-[#0f4b3a]">
                 {levelLabel}
               </span>
@@ -354,7 +371,7 @@ export default function CookModePage() {
           </div>
         </div>
 
-        <MissionRail recipe={recipe} currentIndex={stepIdx} completed={completed} />
+        <MissionRail recipe={presentedRecipe} currentIndex={stepIdx} completed={completed} />
 
         <div className="mt-7 w-full">
           <AnimatePresence mode="wait">
@@ -366,10 +383,10 @@ export default function CookModePage() {
               transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
             >
               {isIntro ? (
-                <IntroSlide recipe={recipe} professionalMode={professionalMode} onStart={goNext} />
+                <IntroSlide recipe={presentedRecipe} professionalMode={professionalMode} onStart={goNext} />
               ) : step ? (
                 <StepGameSlide
-                  recipe={recipe}
+                  recipe={presentedRecipe}
                   step={step}
                   stepIndex={stepIdx}
                   stepIngredients={stepIngredients}
@@ -666,7 +683,7 @@ function StepGameSlide(props: {
                 onGenerate={onGenerateReferenceImage}
               />
             ) : null}
-            {stepInstructions.length > 0 ? <MachineInstructionWidget instructions={stepInstructions} compact /> : null}
+            {stepInstructions.length > 0 ? <MachineInstructionWidget instructions={stepInstructions} measurementUnit={recipe.displayMeasurementUnit} compact /> : null}
             {stepInstructions.length === 0 && usesThermomix ? <ThermomixStepPanel step={step} compact /> : null}
             {stepInstructions.length === 0 && usesDolceGusto ? (
               <DolceGustoWaterGraph level={getDolceGustoWaterLevel(step)} step={step} compact />
@@ -973,7 +990,7 @@ function formatClock(seconds: number): string {
   return `${minutes}:${remainingSeconds}`;
 }
 function HelpPanel({ recipe, step }: { recipe: Recipe; step: RecipeStep }) {
-  const { text } = useTranslation();
+  const { text, language } = useTranslation();
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -993,7 +1010,7 @@ function HelpPanel({ recipe, step }: { recipe: Recipe; step: RecipeStep }) {
         stepText: step.text,
         question: question.trim(),
         contextTools: getStepTools(recipe, step),
-        contextIngredients: getStepIngredients(recipe, step)
+        contextIngredients: getStepIngredients(recipe, step, language)
       });
       setAnswer(response);
       setQuestion("");
@@ -1112,7 +1129,7 @@ function HelpBlock({ title, items }: { title: string; items: string[] }) {
   );
 }
 
-function getStepIngredients(recipe: Recipe, step: RecipeStep): string[] {
+function getStepIngredients(recipe: Recipe, step: RecipeStep, language: string): string[] {
   const text = normalizeText(step.text);
   const stepIngsNormalized = step.stepIngredients.map(normalizeText);
   
@@ -1121,7 +1138,7 @@ function getStepIngredients(recipe: Recipe, step: RecipeStep): string[] {
        const ingName = normalizeText(ingredient.name);
        return text.includes(ingName) || stepIngsNormalized.some(s => s.includes(ingName) || ingName.includes(s));
     })
-    .map((ingredient) => cleanLabel(`${ingredient.quantity ? `${ingredient.quantity} ${ingredient.unit}`.trim() : ""} ${ingredient.name}`));
+    .map((ingredient) => cleanLabel(`${formatIngredientMeasurement(ingredient, recipe.displayMeasurementUnit ?? inferMeasurementUnit(recipe.ingredients), language)} ${ingredient.name}`));
     
   const allMatched = [...matchedFromRecipe];
   

@@ -8,12 +8,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useTranslation } from "@/i18n/LanguageProvider";
+import { formatIngredientMeasurement, inferMeasurementUnit } from "@/services/recipeMeasurementService";
 
 export function IngredientEditor() {
   const recipe = useRecipeStore((s) => s.current);
   const remove = useRecipeStore((s) => s.removeIngredient);
   const substitute = useRecipeStore((s) => s.substituteIngredient);
-  const { text } = useTranslation();
+  const { text, language } = useTranslation();
   if (!recipe) return null;
 
   if (!recipe.ingredients.length)
@@ -30,7 +31,7 @@ export function IngredientEditor() {
             <div className="flex items-baseline gap-2">
               <span className="font-medium">{ing.name}</span>
               <span className="text-sm text-muted-foreground">
-                {ing.quantity} {ing.unit}
+                {formatIngredientMeasurement(ing, recipe.displayMeasurementUnit ?? inferMeasurementUnit(recipe.ingredients), language)}
               </span>
             </div>
             {ing.substitutions?.length ? (

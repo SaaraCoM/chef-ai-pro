@@ -89,6 +89,7 @@ export const recipeSchema = z.object({
   beginnerGuide: beginnerGuideSchema.optional(),
   fridgeContext: fridgeGenerationContextSchema.optional(),
   variations: z.array(z.string()).default([]),
+  notes: z.string().max(2_000).optional(),
   imageUrl: z.string().optional(),
   description: z.string().optional(),
   tags: z.array(z.string()).default([]).optional(),

@@ -33,4 +33,11 @@ describe("recipeStore servings and measurement display", () => {
     expect(useRecipeStore.getState().current?.displayMeasurementUnit).toBe("cups");
     expect(JSON.parse(sessionStorage.getItem(GENERATED_RECIPE_SESSION_KEY) ?? "{}").displayMeasurementUnit).toBe("cups");
   });
+
+  it("keeps personal notes when the recipe is stored in the session", () => {
+    useRecipeStore.getState().setRecipe({ ...recipe, notes: "Use less salt next time." });
+    expect(useRecipeStore.getState().current?.notes).toBe("Use less salt next time.");
+    expect(JSON.parse(sessionStorage.getItem(GENERATED_RECIPE_SESSION_KEY) ?? "{}").notes)
+      .toBe("Use less salt next time.");
+  });
 });

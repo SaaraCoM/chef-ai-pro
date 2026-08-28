@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router-dom";
-import { BookOpen, ChefHat, Euro, Save, Loader2, Lightbulb, AlertTriangle, CheckCircle2, Sparkles, Utensils, ImageIcon, ShoppingBasket } from "lucide-react";
+import { BookOpen, ChefHat, Euro, Save, Loader2, Lightbulb, AlertTriangle, CheckCircle2, Sparkles, Utensils, ImageIcon, ShoppingBasket, StickyNote } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/PageHeader";
@@ -16,6 +16,7 @@ import { RecipeDetails } from "./RecipeDetails";
 import { ServingAdjuster } from "./ServingAdjuster";
 import { IngredientEditor } from "./IngredientEditor";
 import { ToolEditor } from "./ToolEditor";
+import { RecipeNotesEditor } from "./RecipeNotesEditor";
 import { NutritionAnalysis } from "./NutritionAnalysis";
 import { PdfExportButton } from "@/features/pdf-export/PdfExportButton";
 import { PremiumModal } from "@/features/freemium/PremiumModal";
@@ -47,6 +48,7 @@ export default function RecipeViewPage() {
   const { text, language } = useTranslation();
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [savingNotes, setSavingNotes] = useState(false);
   const usage = useUsageLimits();
   const invalidateUsage = useInvalidateUsage();
   const [premiumOpen, setPremiumOpen] = useState(false);
@@ -221,6 +223,31 @@ export default function RecipeViewPage() {
       }
     } finally {
       setGenImg(false);
+    }
+  };
+
+  const handleSaveNotes = async (notes: string) => {
+    if (!user) {
+      toast.error(text("Sign in to save notes", "Inicia sesi\u00f3n para guardar notas"));
+      return;
+    }
+    if (!recipe.id && !usage.canSave) {
+      setPremiumOpen(true);
+      return;
+    }
+
+    setSavingNotes(true);
+    try {
+      const updated = { ...recipe, notes };
+      const savedId = await recipeRepository.save(user.uid, updated);
+      setRecipe({ ...updated, id: savedId });
+      if (!recipe.id) invalidateUsage();
+      invalidateSavedRecipes();
+      toast.success(text("Note saved", "Nota guardada"));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : text("Could not save the note", "No se pudo guardar la nota"));
+    } finally {
+      setSavingNotes(false);
     }
   };
   const machineInstructions = recipe.machineInstructions ?? [];
@@ -453,6 +480,14 @@ export default function RecipeViewPage() {
             );
           })}
         </ol>
+      </SectionCard>
+
+      <SectionCard title={text("My notes", "Mis notas")} icon={<StickyNote className="h-5 w-5" />}>
+        <RecipeNotesEditor
+          initialNotes={recipe.notes ?? ""}
+          saving={savingNotes}
+          onSave={handleSaveNotes}
+        />
       </SectionCard>
 
       {(recipe.keyPoints.criticalTechniques.length || recipe.keyPoints.commonMistakes.length || recipe.keyPoints.howToKnowItIsDone.length) ? (

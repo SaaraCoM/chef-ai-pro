@@ -19,6 +19,13 @@ describe("recipeMeasurementService", () => {
       .toBe("Mezcla 24 cdas de leche.");
   });
 
+  it("scales instruction quantities from the base servings before converting units", () => {
+    expect(formatMeasurementText("\u0041\u00f1ade 250 ml de caldo y 100 g de pollo.", "grams", "es", 2))
+      .toBe("\u0041\u00f1ade 500 ml de caldo y 200 g de pollo.");
+    expect(formatMeasurementText("\u0041\u00f1ade 250 ml de caldo.", "cups", "es", 2))
+      .toBe("\u0041\u00f1ade 2,08 tazas de caldo.");
+  });
+
   it("infers a stable default for an existing recipe", () => {
     expect(inferMeasurementUnit([{ name: "Caldo", quantity: 2, unit: "tazas", substitutions: [], budgetSubstitutions: [] }])).toBe("cups");
     expect(inferMeasurementUnit([{ name: "Harina", quantity: 200, unit: "g", substitutions: [], budgetSubstitutions: [] }])).toBe("grams");

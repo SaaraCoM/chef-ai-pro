@@ -71,10 +71,11 @@ export function formatIngredientMeasurement(ingredient: Ingredient, preference: 
   return formatMeasurement(ingredient.quantity, ingredient.unit, preference, language);
 }
 
-export function formatMeasurementText(value: string, preference: MeasurementUnit, language: string): string {
+export function formatMeasurementText(value: string, preference: MeasurementUnit, language: string, quantityScale = 1): string {
+  const safeScale = Number.isFinite(quantityScale) && quantityScale > 0 ? quantityScale : 1;
   return value.replace(MEASUREMENT_PATTERN, (match, rawQuantity: string, rawUnit: string) => {
     const quantity = parseQuantity(rawQuantity);
-    return Number.isFinite(quantity) ? formatMeasurement(quantity, rawUnit, preference, language) : match;
+    return Number.isFinite(quantity) ? formatMeasurement(quantity * safeScale, rawUnit, preference, language) : match;
   });
 }
 

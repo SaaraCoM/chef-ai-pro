@@ -225,6 +225,7 @@ export default function RecipeViewPage() {
   };
   const machineInstructions = recipe.machineInstructions ?? [];
   const displayMeasurementUnit = recipe.displayMeasurementUnit ?? inferMeasurementUnit(recipe.ingredients);
+  const servingScale = recipe.servings / (recipe.baseServings ?? recipe.servings);
 
   return (
     <div className="space-y-6">
@@ -243,7 +244,7 @@ export default function RecipeViewPage() {
           image: recipe.imageUrl ? [recipe.imageUrl] : undefined,
           recipeYield: text(`${recipe.servings} servings`, `${recipe.servings} raciones`),
           recipeIngredient: recipe.ingredients.map((i) => `${formatIngredientMeasurement(i, displayMeasurementUnit, language)} ${i.name}`.trim()),
-          recipeInstructions: recipe.steps.map((s, i) => ({ "@type": "HowToStep", position: i + 1, name: s.title, text: formatMeasurementText(s.instruction || s.text, displayMeasurementUnit, language) })),
+          recipeInstructions: recipe.steps.map((s, i) => ({ "@type": "HowToStep", position: i + 1, name: s.title, text: formatMeasurementText(s.instruction || s.text, displayMeasurementUnit, language, servingScale) })),
         }}
       />
       <header className="flex flex-col gap-5 border-b border-border/80 pb-6 sm:flex-row sm:items-end sm:justify-between">
@@ -441,7 +442,7 @@ export default function RecipeViewPage() {
                   {usesThermomix ? <ThermomixStepBadge compact /> : null}
                   {usesDolceGusto ? <span className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-bold text-sky-800">{text("Universal coffee maker", "Cafetera universal")}</span> : null}
                 </div>
-                <p className="leading-7">{formatMeasurementText(s.instruction || s.text, displayMeasurementUnit, language)}</p>
+                <p className="leading-7">{formatMeasurementText(s.instruction || s.text, displayMeasurementUnit, language, servingScale)}</p>
                 {s.visualCue && <p className="mt-1 text-sm text-muted-foreground">{text("Visual cue", "Señal visual")}: {s.visualCue}</p>}
                 {s.visualReference && <p className="mt-1 text-sm text-muted-foreground">{text("Visual reference", "Referencia visual")}: {s.visualReference}</p>}
                 {s.beginnerTip && <p className="mt-2 text-sm text-primary">{text("Beginner tip", "Tip nivel cero")}: {s.beginnerTip}</p>}

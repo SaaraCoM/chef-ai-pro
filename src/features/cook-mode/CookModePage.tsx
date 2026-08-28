@@ -116,16 +116,17 @@ export default function CookModePage() {
   const { text, language } = useTranslation();
 
   const displayMeasurementUnit = recipe?.displayMeasurementUnit ?? inferMeasurementUnit(recipe?.ingredients ?? []);
+  const servingScale = recipe ? recipe.servings / (recipe.baseServings ?? recipe.servings) : 1;
   const presentedRecipe = useMemo(() => recipe ? {
     ...recipe,
     displayMeasurementUnit,
     steps: recipe.steps.map((candidate) => ({
       ...candidate,
-      text: formatMeasurementText(candidate.text, displayMeasurementUnit, language),
-      instruction: formatMeasurementText(candidate.instruction, displayMeasurementUnit, language),
-      stepIngredients: candidate.stepIngredients.map((item) => formatMeasurementText(item, displayMeasurementUnit, language)),
+      text: formatMeasurementText(candidate.text, displayMeasurementUnit, language, servingScale),
+      instruction: formatMeasurementText(candidate.instruction, displayMeasurementUnit, language, servingScale),
+      stepIngredients: candidate.stepIngredients.map((item) => formatMeasurementText(item, displayMeasurementUnit, language, servingScale)),
     })),
-  } : null, [displayMeasurementUnit, language, recipe]);
+  } : null, [displayMeasurementUnit, language, recipe, servingScale]);
 
   const steps = presentedRecipe?.steps ?? [];
   const total = steps.length + 1;

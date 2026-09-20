@@ -72,6 +72,7 @@ import { fridgeInventoryService } from "@/services/fridgeInventoryService";
 import { buildFridgeAvailability } from "@/models/fridgeInventory";
 import { getMeasurementUnitLabel } from "@/models/measurementUnit";
 import { formatIngredientMeasurement, formatMeasurementText, inferMeasurementUnit } from "@/services/recipeMeasurementService";
+import { StepVisualDisplay } from "./StepVisualDisplay";
 
 type CheckMap = Record<number, string[]>;
 type NoteMap = Record<number, string>;
@@ -400,6 +401,8 @@ export default function CookModePage() {
                   handsFree={handsFree}
                   professionalMode={professionalMode}
                   premiumMode={isPremium}
+                  hasFunctionalDiversity={Boolean(profile?.preferences?.functionalDiversity)}
+                  language={language}
                   generatingReferenceImage={Boolean(generatingStepImages[stepIdx])}
                   onToggleBowlItem={toggleBowlItem}
                   onAddAllToBowl={addAllToBowl}
@@ -609,6 +612,8 @@ function StepGameSlide(props: {
   handsFree: boolean;
   professionalMode: boolean;
   premiumMode: boolean;
+  hasFunctionalDiversity: boolean;
+  language: string;
   generatingReferenceImage: boolean;
   onToggleBowlItem: (item: string) => void;
   onAddAllToBowl: () => void;
@@ -634,6 +639,8 @@ function StepGameSlide(props: {
     handsFree,
     professionalMode,
     premiumMode,
+    hasFunctionalDiversity,
+    language,
     generatingReferenceImage,
     onToggleBowlItem,
     onAddAllToBowl,
@@ -675,6 +682,12 @@ function StepGameSlide(props: {
               {usesDolceGusto ? <span className="inline-flex h-8 items-center rounded-full border border-sky-200 bg-sky-50 px-3 text-xs font-black text-sky-800">Cafetera universal</span> : null}
             </div>
             <p className={cn("max-w-[54ch] leading-7 text-[#746b63]", handsFree ? "text-xl" : "text-base")}>{step.text}</p>
+            <StepVisualDisplay
+              stepText={step.text}
+              ingredients={stepIngredients}
+              language={language}
+              hasFunctionalDiversity={hasFunctionalDiversity}
+            />
             {premiumMode ? (
               <StepReferenceImage
                 recipeTitle={recipe.title}

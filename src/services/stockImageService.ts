@@ -62,3 +62,4 @@ export class StockImageService implements IStepVisualProvider {
 }
 
 export const stockImageService = new StockImageService();
+

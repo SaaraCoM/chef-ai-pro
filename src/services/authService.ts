@@ -74,9 +74,11 @@ export const authService = {
         if (loginResult.data.session) {
           sessionToken = loginResult.data.session.access_token;
         if (loginResult.data.user) {
+        if (loginResult.data?.user) {
           user = toAppUser(loginResult.data.user as SbUser);
         }
       } catch {
+      } catch (_loginError) {
         // En caso de que la sesión ya esté activa mediante listener
         // La sesión puede haberse emitido por el listener reactivo
       }

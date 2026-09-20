@@ -108,3 +108,4 @@ export const StepVisualDisplay: React.FC<StepVisualDisplayProps> = ({
     </div>
   );
 };
+

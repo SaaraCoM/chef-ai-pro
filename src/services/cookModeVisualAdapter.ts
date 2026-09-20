@@ -29,3 +29,4 @@ export class CookModeVisualAdapter {
 }
 
 export const cookModeVisualAdapter = new CookModeVisualAdapter();
+

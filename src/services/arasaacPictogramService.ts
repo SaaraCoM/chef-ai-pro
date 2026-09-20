@@ -105,3 +105,4 @@ export class ArasaacPictogramService implements IStepVisualProvider {
 }
 
 export const arasaacPictogramService = new ArasaacPictogramService();
+

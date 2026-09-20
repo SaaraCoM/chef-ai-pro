@@ -61,9 +61,28 @@ export const authService = {
       },
     });
     if (error) throwAuthError(error);
+
+    let user = toAppUser(data.user as SbUser);
+    let sessionToken = data.session?.access_token ?? null;
+
+    // Si la sesión no vino directamente en signUp, intentamos inicio de sesión transparente
+    if (!sessionToken && user) {
+      try {
+        const loginResult = await supabase.auth.signInWithPassword({ email, password });
+        if (loginResult.data.session) {
+          sessionToken = loginResult.data.session.access_token;
+          user = toAppUser(loginResult.data.user as SbUser);
+        }
+      } catch {
+        // En caso de que la sesión ya esté activa mediante listener
+      }
+    }
+
     return {
       user: toAppUser(data.user as SbUser),
       needsEmailConfirmation: !data.session?.access_token,
+      user,
+      needsEmailConfirmation: false,
     };
   },
 

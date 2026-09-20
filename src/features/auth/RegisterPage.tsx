@@ -257,12 +257,15 @@ export default function RegisterPage() {
       analyticsService.capture("signup_completed", {
         language: data.preferredLanguage,
         user_state: result.needsEmailConfirmation ? "pending_confirmation" : "registered",
+        user_state: "registered",
       });
 
       if (result.needsEmailConfirmation || !result.user) {
         sessionStorage.setItem("notcooked-pending-email", data.email);
         navigate("/confirm-email", { replace: true, state: { email: data.email } });
         return "pending_confirmation" as const;
+      if (!result.user) {
+        throw new Error("No se pudo iniciar sesión automáticamente tras el registro.");
       }
 
       const user = result.user;
@@ -292,6 +295,7 @@ export default function RegisterPage() {
       return "ready" as const;
     },
     onSuccess: (status) => {
+    onSuccess: () => {
       submitLockedRef.current = false;
       if (status === "pending_confirmation") return;
       toast.success("Account created. Your kitchen is now personalized.");

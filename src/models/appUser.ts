@@ -21,6 +21,7 @@ export interface UserPreferences {
   hasCompletedOnboarding?: boolean;
   appTutorialCompleted?: boolean;
   premiumTutorialCompleted?: boolean;
+  functionalDiversity?: boolean;
 }
 
 export const emptyPreferences = (): UserPreferences => ({
@@ -31,6 +32,7 @@ export const emptyPreferences = (): UserPreferences => ({
   cookingLevel: "nivel_cero",
   weeklyBudgetEuros: 25,
   studentMode: true,
+  functionalDiversity: false,
 });
 
 export function preferencesForCookingLevel(level: UserPreferences["cookingLevel"]): UserPreferences {

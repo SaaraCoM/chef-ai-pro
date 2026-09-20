@@ -64,17 +64,21 @@ export const authService = {
 
     let user = toAppUser(data.user as SbUser);
     let sessionToken = data.session?.access_token ?? null;
+    const sessionToken = data.session?.access_token ?? null;
 
     // Si la sesión no vino directamente en signUp, intentamos inicio de sesión transparente
+    // Si la sesión no vino directamente en signUp, realizamos inicio de sesión transparente con NotCooked Supabase
     if (!sessionToken && user) {
       try {
         const loginResult = await supabase.auth.signInWithPassword({ email, password });
         if (loginResult.data.session) {
           sessionToken = loginResult.data.session.access_token;
+        if (loginResult.data.user) {
           user = toAppUser(loginResult.data.user as SbUser);
         }
       } catch {
         // En caso de que la sesión ya esté activa mediante listener
+        // La sesión puede haberse emitido por el listener reactivo
       }
     }
 

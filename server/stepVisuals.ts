@@ -1,12 +1,36 @@
 import { z } from "zod";
 
-export const visualRequestSchema = z.object({
+const imageCommandSchema = z.object({
+  query: z.string().trim().min(1).max(80).regex(/^[\p{L}\p{N}\s-]+$/u),
+  type: z.enum(["pictogram", "photo"]),
+}).strict();
+
+export function parseImageCommand(command: string) {
+  const match = command.match(/^\[API_IMAGE:\s*(\{[^\r\n]*\})\]$/u);
+  if (!match || command.length > 200) throw new Error("INVALID_IMAGE_COMMAND");
+  return imageCommandSchema.parse(JSON.parse(match[1]));
+}
+
+const stepRequestSchema = z.object({
   mode: z.enum(["pictograms", "photos"]),
   language: z.enum(["es", "en", "de", "fr", "it", "pt"]),
   stepText: z.string().trim().min(1).max(3000),
   ingredients: z.array(z.string().trim().max(180)).max(25),
 });
-export type VisualRequest = z.infer<typeof visualRequestSchema>;
+export const visualRequestSchema = z.union([
+  stepRequestSchema,
+  z.object({ command: z.string().max(200) }).transform((input, ctx) => {
+    try {
+      const { query, type } = parseImageCommand(input.command);
+      return { mode: type === "pictogram" ? "pictograms" as const : "photos" as const,
+        language: "es" as const, stepText: query, ingredients: [query], query };
+    } catch {
+      ctx.addIssue({ code: "custom", message: "INVALID_IMAGE_COMMAND" });
+      return z.NEVER;
+    }
+  }),
+]);
+export type VisualRequest = z.infer<typeof stepRequestSchema> & { query?: string };
 export interface StepVisual {
   id: string; url: string; altText: string; type: "pictogram" | "photo"; orderIndex: number;
   attribution?: { author: string; sourceUrl: string; licenseUrl?: string };
@@ -95,8 +119,8 @@ const photoSchema = z.object({ photos: z.array(z.object({
 const pexelsLocales = { en: "en-US", es: "es-ES", de: "de-DE", fr: "fr-FR", it: "it-IT", pt: "pt-PT" };
 export async function resolveStepVisuals(input: VisualRequest): Promise<StepVisual[]> {
   if (input.mode === "pictograms") {
-    if (process.env.ARASAAC_ENABLED !== "true") throw new VisualProviderError("ARASAAC_NOT_ENABLED", 503);
-    const terms = extractStepConcepts(input);
+    if (process.env.ARASAAC_ENABLED === "false") throw new VisualProviderError("ARASAAC_NOT_ENABLED", 503);
+    const terms = input.query ? [input.query] : extractStepConcepts(input);
     const items = await Promise.allSettled(terms.map((term) => pictogram(term, input.language)));
     const failed = items.find((result) => result.status === "rejected");
     if (items.length && items.every((result) => result.status === "rejected") && failed?.status === "rejected") throw failed.reason;
@@ -107,7 +131,8 @@ export async function resolveStepVisuals(input: VisualRequest): Promise<StepVisu
   }
   const key = process.env.PEXELS_API_KEY;
   if (!key) throw new VisualProviderError("PEXELS_NOT_CONFIGURED", 503);
-  const query = input.stepText.replace(/[^\p{L}\p{N}\s-]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 160);
+  const query = (input.query ?? [...extractStepConcepts(input), ...input.ingredients].filter((term, index, all) => all.indexOf(term) === index).join(" "))
+    .replace(/[^\p{L}\p{N}\s-]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 160) || input.stepText.slice(0, 160);
   return cached(`pexels:${input.language}:${query}`, async () => {
     const url = new URL("https://api.pexels.com/v1/search");
     url.search = new URLSearchParams({ query, per_page: "1", orientation: "landscape", locale: pexelsLocales[input.language] }).toString();
@@ -115,7 +140,7 @@ export async function resolveStepVisuals(input: VisualRequest): Promise<StepVisu
     const photo = photoSchema.parse(payload).photos[0];
     if (!photo) return [];
     if (new URL(photo.src.landscape).hostname !== "images.pexels.com" || new URL(photo.url).hostname !== "www.pexels.com") throw new VisualProviderError("INVALID_IMAGE_HOST");
-    return [{ id: `pexels-${photo.id}`, url: photo.src.landscape, altText: photo.alt || query, type: "photo", orderIndex: 0,
+    return [{ id: `pexels-${photo.id}`, url: photo.src.landscape, altText: query, type: "photo", orderIndex: 0,
       attribution: { author: photo.photographer, sourceUrl: photo.url } }];
   });
 }

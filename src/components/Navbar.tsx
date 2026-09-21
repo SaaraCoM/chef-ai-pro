@@ -23,7 +23,6 @@ const items: Array<{ to: string; labelKey: TranslationKey; icon: typeof ChefHat 
 
 export function Navbar({ isSidebar }: { isSidebar?: boolean }) {
   const user = useAuthStore((s) => s.user);
-  const isPremium = useAuthStore((s) => s.isPremium);
   const navigate = useNavigate();
   const { t, text } = useTranslation();
 
@@ -67,15 +66,7 @@ export function Navbar({ isSidebar }: { isSidebar?: boolean }) {
         <div className="mt-auto space-y-2 border-t border-border/80 pt-5">
           {user ? (
             <>
-              {isPremium ? (
-                <div className="flex items-center gap-2 rounded-xl bg-secondary px-3 py-2 text-sm font-bold text-foreground">
-                  <Crown className="h-4 w-4" /> {text("Premium active", "Premium activo")}
-                </div>
-              ) : (
-                <Button variant="outline" asChild className="motion-press w-full justify-start rounded-xl border-primary/35 text-foreground hover:bg-secondary">
-                  <Link to="/pricing"><Crown className="mr-2 h-4 w-4" /> {text("Go Premium", "Ser Premium")}</Link>
-                </Button>
-              )}
+              <p className="px-3 py-2 text-sm text-muted-foreground">10 recetas al día para todos</p>
               
               <Button variant="ghost" asChild className="motion-press w-full justify-start rounded-xl text-muted-foreground hover:bg-secondary/70 hover:text-foreground">
                 <Link to="/profile"><User className="mr-2 h-4 w-4" /> {t("nav.profile")}</Link>

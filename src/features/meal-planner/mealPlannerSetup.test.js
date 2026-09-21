@@ -2,6 +2,7 @@
 import { buildPlanFromRecipes, defaultPlannerSetup } from "./mealPlannerSetupModel";
 
 
+
 describe("buildPlanFromRecipes", () => {
   it("builds seven days using only selected meal slots", () => {
     const setup = { ...defaultPlannerSetup(), meals: ["lunch", "dinner"] };

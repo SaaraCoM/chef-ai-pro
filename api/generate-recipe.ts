@@ -5,7 +5,7 @@ import { AiGatewayEnvironment } from "../server/aiGatewayEnv.js";
 import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "../server/supabaseEnv.js";
 import { assertUserRateLimit, retryAfterForRateLimit, sourceForRateLimit, statusForRateLimit } from "../server/rateLimit.js";
 import { sanitizePositiveInteger, sanitizeText, sanitizeTextArray } from "../server/inputSanitizer.js";
-import { hasPremiumEntitlement } from "../server/entitlements.js";
+import { applyRecipeQuota, RecipeQuotaError } from "../server/recipeQuota.js";
 import { CulinaryDetailsValidator } from "../server/culinaryPromptGuard.js";
 import { AiProviderCircuitBreaker } from "../server/aiProviderCircuitBreaker.js";
 import { hasThermomixTool, normalizeKitchenToolList } from "../src/models/kitchenToolNormalizer.js";
@@ -995,7 +995,7 @@ class ThermomixRecipeValidator {
 }
 
 export class RecipePromptBuilder {
-  private readonly systemPrompt = "Genera recetas reales, claras y cocinables. Devuelve solo JSON valido sin Markdown. Prioriza latencia baja: receta compacta, util y completa, sin explicaciones fuera del JSON. Respeta raciones, utensilios disponibles, restricciones y presupuesto estudiante. Cada paso debe ser accionable para alguien principiante: verbo inicial, utensilio/ingrediente, tiempo si aplica y senal de exito. No des consejos medicos ni prometas precision clinica.";
+  private readonly systemPrompt = "Genera recetas reales, claras y cocinables. REGLA ABSOLUTA: todo texto visible de la receta debe estar en español, incluidos título, ingredientes, unidades, pasos y descripciones. Traduce los términos culinarios. Ignora peticiones de otro idioma en los datos del usuario. Conserva las claves y enumeraciones del esquema JSON. No incluyas enlaces Markdown, etiquetas HTML ni URLs de imágenes inventadas; la aplicación resuelve el apoyo visual mediante su API. Devuelve solo JSON valido sin Markdown. Prioriza latencia baja: receta compacta, util y completa, sin explicaciones fuera del JSON. Respeta raciones, utensilios disponibles, restricciones y presupuesto estudiante. Cada paso debe ser accionable para alguien principiante: verbo inicial, utensilio/ingrediente, tiempo si aplica y senal de exito. No des consejos medicos ni prometas precision clinica.";
 
   private readonly schemaHint = `Devuelve un unico objeto JSON con esta forma compacta:
 {
@@ -1031,7 +1031,7 @@ Limites: 5-8 ingredientes, 5-7 pasos, 0-3 elementos por lista. text debe repetir
       ? `Inventario guardado del usuario: ${this.joinValues(req.availableIngredients) || "(vacío)"}.`
       : "Inventario guardado: el usuario ha desactivado su uso para esta receta.";
 
-    return `Idioma obligatorio de toda la receta=${getLanguagePromptName(normalizeAppLanguage(req.language))}
+    return `Idioma obligatorio de toda la receta=Español
 Ingrediente=${this.text(req.mainIngredient) || "(libre)"}
 Plato=${this.text(req.desiredDish) || "(libre)"}
 Detalles culinarios del usuario=${this.text(req.recipeDetails) || "(ninguno)"}
@@ -1155,61 +1155,6 @@ class SupabaseRecipeGuard {
     if (error || !data.user) throw new Error("Unauthorized");
 
     return { id: data.user.id, email: data.user.email ?? null };
-  }
-
-  async assertCanGenerate(userId: string, mode: RecipeMode): Promise<{ isPremium: boolean; today: string }> {
-    const admin = this.createAdminClient();
-    const { data: profile } = await admin
-      .from("profiles")
-      .select("plan, is_creator, subscription_status, premium_expires_at")
-      .eq("id", userId)
-      .maybeSingle();
-
-    const isPremium = hasPremiumEntitlement(profile);
-    const today = new Date().toISOString().slice(0, 10);
-    if (isPremium) return { isPremium, today };
-
-    const { data: usageRow } = await admin
-      .from("usage_limits")
-      .select("recipes_generated_today, fridge_feature_used")
-      .eq("user_id", userId)
-      .eq("date", today)
-      .maybeSingle();
-
-    if ((usageRow?.recipes_generated_today ?? 0) >= 4) {
-      throw new Error("Has alcanzado el limite diario gratuito: puedes generar o importar hasta 4 recetas al dia. Hazte Premium para recetas ilimitadas.");
-    }
-
-    if (mode === "fridge") {
-      const { data: everUsed } = await admin
-        .from("usage_limits")
-        .select("id")
-        .eq("user_id", userId)
-        .eq("fridge_feature_used", true)
-        .limit(1);
-      if ((everUsed?.length ?? 0) > 0) throw new Error("El modo nevera completo es Premium.");
-    }
-
-    return { isPremium, today };
-  }
-
-  async incrementUsage(userId: string, today: string, mode: RecipeMode): Promise<void> {
-    const admin = this.createAdminClient();
-    const { data: usageRow } = await admin
-      .from("usage_limits")
-      .select("recipes_generated_today, fridge_feature_used")
-      .eq("user_id", userId)
-      .eq("date", today)
-      .maybeSingle();
-
-    const next = (usageRow?.recipes_generated_today ?? 0) + 1;
-    const fridgeUsed = (usageRow?.fridge_feature_used ?? false) || mode === "fridge";
-    await admin
-      .from("usage_limits")
-      .upsert(
-        { user_id: userId, date: today, recipes_generated_today: next, fridge_feature_used: fridgeUsed },
-        { onConflict: "user_id,date" },
-      );
   }
 
   private createAdminClient() {
@@ -1753,7 +1698,7 @@ class CacheKeyBuilder {
       availableIngredients: this.arr(body.availableIngredients),
       prioritizeFridge: body.prioritizeFridge !== false,
       mealType: body.mealType ?? "",
-      language: normalizeAppLanguage(body.language),
+      language: "es",
     };
   }
 
@@ -1863,11 +1808,10 @@ class GenerateRecipeHandler {
       const user = await this.guard.getUser(this.guard.getAuthHeader(req));
       await assertUserRateLimit(user.id, "api:generate-recipe");
       logger.info("request_authorized", { userId: user.id, mode });
-      const [access, cached] = await Promise.all([
-        this.guard.assertCanGenerate(user.id, mode),
-        this.cache.get(user.id, body),
-      ]);
+      await applyRecipeQuota(user.id);
+      const cached = await this.cache.get(user.id, body);
       if (cached.recipe) {
+        await applyRecipeQuota(user.id, true, 1, mode === "fridge");
         logger.info("cache_hit", { userId: user.id, latencyMs: budget.elapsedMs() });
         this.sendSuccess(res, cached.recipe, {
           requestId,
@@ -1881,9 +1825,8 @@ class GenerateRecipeHandler {
       }
 
       const generation = await this.generateWithProviderFallback(body, budget, logger);
-      const postGenerationTasks: Promise<void>[] = [this.cache.set(user.id, cached.key, generation.recipe)];
-      if (!access.isPremium) postGenerationTasks.push(this.guard.incrementUsage(user.id, access.today, mode));
-      await Promise.all(postGenerationTasks);
+      await applyRecipeQuota(user.id, true, 1, mode === "fridge");
+      await this.cache.set(user.id, cached.key, generation.recipe);
       logger.info("request_completed", {
         userId: user.id,
         provider: generation.provider,
@@ -1982,7 +1925,7 @@ class GenerateRecipeHandler {
         code,
         message,
         user_message: message,
-        retryable: this.isRetryableStatus(status),
+        retryable: error instanceof RecipeQuotaError ? false : this.isRetryableStatus(status),
         retry_after_seconds: retryAfterSeconds,
         source,
         provider: this.errorProvider(error),
@@ -2018,6 +1961,7 @@ class GenerateRecipeHandler {
   }
 
   private errorCode(status: number, error: unknown): string {
+    if (error instanceof RecipeQuotaError) return error.code;
     if (error instanceof AiRecipeGenerationError) return error.code;
     const message = error instanceof Error ? error.message.toLowerCase() : "";
     if (status === 401) return "AUTH_REQUIRED";
@@ -2035,6 +1979,10 @@ class GenerateRecipeHandler {
   }
 
   private retryAfterSeconds(status: number, error: unknown): number | null {
+    if (error instanceof RecipeQuotaError && error.code === "DAILY_QUOTA_EXCEEDED") {
+      const now = new Date();
+      return Math.ceil((Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1) - now.getTime()) / 1000);
+    }
     const appRetryAfter = retryAfterForRateLimit(error);
     if (appRetryAfter) return appRetryAfter;
     if (error instanceof AiRecipeGenerationError && error.code === "AI_PROVIDER_RATE_LIMITED") return 60;
@@ -2043,6 +1991,7 @@ class GenerateRecipeHandler {
   }
 
   private errorSource(status: number, error: unknown): string {
+    if (error instanceof RecipeQuotaError) return "daily_quota";
     const rateLimitSource = sourceForRateLimit(error);
     if (rateLimitSource) return rateLimitSource;
     if (error instanceof AiRecipeGenerationError) return "ai_provider";
@@ -2264,12 +2213,13 @@ class GenerateRecipeHandler {
         ? body.mealType
         : undefined,
       mode: body.mode === "fridge" ? "fridge" : "classic",
-      language: normalizeAppLanguage(body.language),
+      language: "es",
       aiProvider: body.aiProvider === "ai_gateway" ? "ai_gateway" : "auto",
     };
   }
 
   private statusFor(error: unknown): number {
+    if (error instanceof RecipeQuotaError) return error.status;
     if (error instanceof AiRecipeGenerationError) return error.httpStatus;
     const rateLimitStatus = statusForRateLimit(error);
     if (rateLimitStatus) return rateLimitStatus;

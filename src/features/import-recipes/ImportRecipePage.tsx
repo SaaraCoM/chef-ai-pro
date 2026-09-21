@@ -22,7 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuthStore } from "@/features/auth/authStore";
-import { PremiumModal } from "@/features/freemium/PremiumModal";
+import { DailyQuotaDialog } from "@/features/freemium/DailyQuotaDialog";
 import { UsageStatusCard } from "@/features/freemium/UsageStatusCard";
 import { useInvalidateUsage, useUsageLimits } from "@/features/freemium/useUsageLimits";
 import { importRecipeService } from "@/services/importRecipeService";
@@ -215,6 +215,10 @@ export default function ImportRecipePage() {
       return;
     }
 
+    if (usage.error) {
+      toast.error("No se pudo comprobar el consumo de hoy. Reinténtalo.");
+      return;
+    }
     if (!usage.canGenerate) {
       setPremiumOpen(true);
       return;
@@ -226,16 +230,16 @@ export default function ImportRecipePage() {
         text: text.trim() || undefined,
         imageDataUrl: imageDataUrl || undefined,
         documentDataUrl: documentDataUrl || undefined,
-        language: profile?.preferences.preferredLanguage ?? "en",
+        language: "es",
       });
       setDraft(recipe);
       analyticsService.capture("recipe_imported", {
-        language: profile?.preferences.preferredLanguage ?? "en",
+        language: "es",
         import_source: isSharedImport ? "web_share_target" : documentDataUrl ? "pdf" : imageDataUrl ? "image" : url ? "url" : "text",
         user_state: usage.isPremium ? "premium" : "free",
       });
       analyticsService.capture("recipe_translated", {
-        language: profile?.preferences.preferredLanguage ?? "en",
+        language: "es",
         import_source: isSharedImport ? "web_share_target" : "manual_import",
       });
       invalidateUsage();
@@ -267,7 +271,7 @@ export default function ImportRecipePage() {
       await loadImported();
       if (isSharedImport) {
         analyticsService.capture("share_import_completed", {
-          language: profile?.preferences.preferredLanguage ?? "en",
+          language: "es",
           import_source: "web_share_target",
         });
       }
@@ -523,12 +527,7 @@ export default function ImportRecipePage() {
         )}
       </section>
 
-      <PremiumModal
-        open={premiumOpen}
-        onOpenChange={setPremiumOpen}
-        title={localText("Free limit reached", "Límite gratuito alcanzado")}
-        description={localText(`Free users can generate or import ${usage.recipesLimit} recipes per day. Go Premium for unlimited access.`, `Como usuario gratuito puedes generar o importar ${usage.recipesLimit} recetas al día en total. Hazte Premium para usar ambos modos sin límite.`)}
-      />
+      <DailyQuotaDialog open={premiumOpen} onOpenChange={setPremiumOpen} />
     </div>
   );
 }

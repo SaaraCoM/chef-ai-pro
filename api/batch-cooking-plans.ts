@@ -1,6 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
 import { guardCors } from "../server/cors.js";
-import { hasPremiumEntitlement } from "../server/entitlements.js";
 import { assertUserRateLimit, statusForRateLimit } from "../server/rateLimit.js";
 import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "../server/supabaseEnv.js";
 import { sanitizeText, sanitizeUuid } from "../server/inputSanitizer.js";
@@ -32,15 +31,6 @@ async function authorize(req: any): Promise<string> {
   const { data, error } = await client.auth.getUser();
   if (error || !data.user) throw new BatchPlanApiError("unauthorized", "Unauthorized", 401);
 
-  const admin = createClient(getSupabaseUrl(), getSupabaseServiceRoleKey());
-  const { data: profile } = await admin
-    .from("profiles")
-    .select("plan, is_creator, subscription_status, premium_expires_at")
-    .eq("id", data.user.id)
-    .maybeSingle();
-  if (!hasPremiumEntitlement(profile)) {
-    throw new BatchPlanApiError("premium_required", "La cocina semanal es una función Premium.", 403);
-  }
   return data.user.id;
 }
 

@@ -18,21 +18,6 @@ function getGeminiApiKey(): string {
     ?? "";
 }
 
-function hasPremiumEntitlement(profile: {
-  plan?: string | null;
-  is_creator?: boolean | null;
-  subscription_status?: string | null;
-  premium_expires_at?: string | null;
-} | null | undefined): boolean {
-  if (!profile) return false;
-  if (profile.is_creator === true) return true;
-  const expiresAt = profile.premium_expires_at ? new Date(profile.premium_expires_at).getTime() : null;
-  const hasNotExpired = expiresAt === null || (Number.isFinite(expiresAt) && expiresAt > Date.now());
-  return profile.plan === "premium"
-    && (profile.subscription_status === "active" || profile.subscription_status === "trialing")
-    && hasNotExpired;
-}
-
 /**
  * Generates an illustrative image for a recipe using Google's Gemini image
  * model directly with the project's GEMINI_API_KEY. Returns a data URL.
@@ -61,24 +46,13 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Server-side Premium check (recipe image generation is premium-only).
+    // Authenticated access with the shared per-user request throttle.
     const admin = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
     const limited = await rateLimitResponse(admin, u.user.id, "edge:generate-recipe-image", headers);
     if (limited) return limited;
-    const { data: profileRow } = await admin
-      .from("profiles")
-      .select("plan, is_creator, subscription_status, premium_expires_at")
-      .eq("id", u.user.id)
-      .maybeSingle();
-    if (!hasPremiumEntitlement(profileRow)) {
-      return new Response(JSON.stringify({ error: "La generación de imágenes es Premium." }), {
-        status: 403, headers: { ...headers, "Content-Type": "application/json" },
-      });
-    }
-
     const body = await readJsonObjectBody(req);
     const prompt = sanitizeText(body?.prompt, 1200);
     if (!prompt) {

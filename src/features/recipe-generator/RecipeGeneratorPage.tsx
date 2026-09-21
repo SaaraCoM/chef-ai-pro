@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   CheckCircle2,
@@ -30,7 +30,7 @@ import { analyticsService } from "@/services/analyticsService";
 import { useTranslation } from "@/i18n/LanguageProvider";
 import { localizeDomainLabel } from "@/i18n/domainLabels";
 import { UsageStatusCard } from "@/features/freemium/UsageStatusCard";
-import { PremiumModal } from "@/features/freemium/PremiumModal";
+import { DailyQuotaDialog } from "@/features/freemium/DailyQuotaDialog";
 import { useInvalidateUsage, useUsageLimits } from "@/features/freemium/useUsageLimits";
 import { useAuthStore } from "@/features/auth/authStore";
 import { COMMON_TOOLS, DIETARY_PRESETS } from "@/core/constants";
@@ -67,7 +67,7 @@ export default function RecipeGeneratorPage() {
   const { language, text } = useTranslation();
 
   const form = useForm<RecipeGeneratorForm>({
-    resolver: zodResolver(recipeGeneratorSchema),
+    resolver: zodResolver(recipeGeneratorSchema) as Resolver<RecipeGeneratorForm>,
     defaultValues: {
       mainIngredient: "",
       desiredDish: "",
@@ -212,6 +212,11 @@ export default function RecipeGeneratorPage() {
       return;
     }
 
+    if (usage.error) {
+      toast.error("No se pudo comprobar el consumo de hoy. Reinténtalo.");
+      submittingRef.current = false;
+      return;
+    }
     if (!usage.canGenerate) {
       submittingRef.current = false;
       setPremiumOpen(true);
@@ -227,14 +232,14 @@ export default function RecipeGeneratorPage() {
         ...data,
         availableIngredients,
         prioritizeFridge,
-        language: profile?.preferences.preferredLanguage ?? "en",
+        language: "es",
       });
       analyticsService.capture("recipe_generated", {
-        language: profile?.preferences.preferredLanguage ?? "en",
+        language: "es",
         recipe_type: data.mode,
         user_state: usage.isPremium ? "premium" : "free",
       });
-      if (user && !usage.isPremium) invalidateUsage();
+      if (user) invalidateUsage();
       setRecipe(recipe);
       toast.success(recipe.imageUrl ? text("Recipe and image generated", "Receta e imagen generadas") : text("Recipe generated", "Receta generada"));
       navigate("/recipe");
@@ -592,12 +597,7 @@ export default function RecipeGeneratorPage() {
         </div>
       </form>
 
-      <PremiumModal
-        open={premiumOpen}
-        onOpenChange={setPremiumOpen}
-        title={text("You reached the free daily limit", "Has alcanzado el límite diario gratuito")}
-        description={text(`Free users can generate ${usage.recipesLimit} recipes per day. Go Premium for unlimited recipes.`, `Como usuario gratuito puedes generar ${usage.recipesLimit} recetas al día. Hazte Premium para generar sin límites.`)}
-      />
+      <DailyQuotaDialog open={premiumOpen} onOpenChange={setPremiumOpen} />
     </div>
   );
 }

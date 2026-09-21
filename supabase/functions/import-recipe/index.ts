@@ -1,4 +1,5 @@
-﻿import { corsHeadersFor } from "../_shared/cors.ts";
+import { recipeQuota, RecipeQuotaError } from "../_shared/recipeQuota.ts";
+import { corsHeadersFor } from "../_shared/cors.ts";
 import { rateLimitResponse } from "../_shared/rateLimit.ts";
 import { sanitizeHttpUrl, sanitizeText } from "../_shared/inputSanitizer.ts";
 import { RequestBodyError, readJsonObjectBody } from "../_shared/requestBody.ts";
@@ -585,62 +586,6 @@ function parseImageDataUrl(value: unknown): { mimeType: string; data: string } |
   return { mimeType: match[1].toLowerCase(), data };
 }
 
-async function assertCanUseDailyRecipeAction(admin: SupabaseAdminClient, userId: string): Promise<{ isPremium: boolean; today: string }> {
-  const { data: profile } = await admin
-    .from("profiles")
-    .select("plan, is_creator, subscription_status, premium_expires_at")
-    .eq("id", userId)
-    .maybeSingle();
-
-  const profileRow = profile as { is_creator?: boolean; plan?: string; subscription_status?: string; premium_expires_at?: string | null } | null;
-  const expiresAt = profileRow?.premium_expires_at ? new Date(profileRow.premium_expires_at).getTime() : null;
-  const hasNotExpired = expiresAt === null || (Number.isFinite(expiresAt) && expiresAt > Date.now());
-  const isPremium = profileRow?.is_creator === true
-    || (
-      profileRow?.plan === "premium"
-      && (profileRow?.subscription_status === "active" || profileRow?.subscription_status === "trialing")
-      && hasNotExpired
-    );
-  const today = new Date().toISOString().slice(0, 10);
-  if (isPremium) return { isPremium, today };
-
-  const { data: usageRow } = await admin
-    .from("usage_limits")
-    .select("recipes_generated_today")
-    .eq("user_id", userId)
-    .eq("date", today)
-    .maybeSingle();
-
-  const usage = usageRow as { recipes_generated_today?: number } | null;
-  if ((usage?.recipes_generated_today ?? 0) >= FREE_DAILY_RECIPE_ACTION_LIMIT) {
-    throw new Error("Has alcanzado el limite diario gratuito: puedes generar o importar hasta 4 recetas al dia. Hazte Premium para recetas ilimitadas.");
-  }
-
-  return { isPremium, today };
-}
-
-async function incrementDailyRecipeAction(admin: SupabaseAdminClient, userId: string, today: string): Promise<void> {
-  const { data: usageRow } = await admin
-    .from("usage_limits")
-    .select("recipes_generated_today, fridge_feature_used")
-    .eq("user_id", userId)
-    .eq("date", today)
-    .maybeSingle();
-
-  const { error } = await admin
-    .from("usage_limits")
-    .upsert(
-      {
-        user_id: userId,
-        date: today,
-        recipes_generated_today: ((usageRow as { recipes_generated_today?: number } | null)?.recipes_generated_today ?? 0) + 1,
-        fridge_feature_used: (usageRow as { fridge_feature_used?: boolean } | null)?.fridge_feature_used ?? false,
-      },
-      { onConflict: "user_id,date" },
-    );
-  if (error) console.error("import-recipe: usage upsert failed", { message: error.message });
-}
-
 Deno.serve(async (req) => {
   const headers = corsHeadersFor(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers });
@@ -674,14 +619,14 @@ Deno.serve(async (req) => {
     );
     const limited = await rateLimitResponse(admin, u.user.id, "edge:import-recipe", headers);
     if (limited) return limited;
-    const quota = await assertCanUseDailyRecipeAction(admin, u.user.id);
+    await recipeQuota(admin, u.user.id);
 
     const body = await readJsonObjectBody(req);
     const rawUrl = typeof body?.url === "string" ? body.url : "";
     const sourceUrl = sanitizeHttpUrl(rawUrl);
     let sourceText = sanitizeText(body?.text, 22000);
     const image = parseImageDataUrl(body?.imageDataUrl);
-    const language = normalizeLanguage(body?.language);
+    const language = "es";
 
     if (rawUrl && !sourceUrl) {
       return new Response(JSON.stringify({ error: "URL no permitida. Usa una URL publica http/https valida." }), {
@@ -811,15 +756,16 @@ Reglas para estudiantes principiantes:
     }
 
     const recipe = toRecipe(parsed);
-    if (!quota.isPremium) {
-      await incrementDailyRecipeAction(admin, u.user.id, quota.today);
-    }
+    await recipeQuota(admin, u.user.id, true);
 
     return new Response(JSON.stringify({ recipe }), {
       status: 200,
       headers: { ...headers, "Content-Type": "application/json" },
     });
   } catch (error) {
+    if (error instanceof RecipeQuotaError) {
+      return new Response(JSON.stringify({ error: error.message, code: error.code }), { status: error.status, headers: { ...headers, "Content-Type": "application/json" } });
+    }
     if (error instanceof RequestBodyError) {
       return new Response(JSON.stringify({ error: error.message, details: error.details }), {
         status: error.status,

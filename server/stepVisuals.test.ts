@@ -1,11 +1,29 @@
 // @vitest-environment node
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { extractStepConcepts, resolveStepVisuals, type VisualRequest } from "./stepVisuals";
+import { extractStepConcepts, parseImageCommand, visualRequestSchema, resolveStepVisuals, type VisualRequest } from "./stepVisuals";
 const input: VisualRequest = { mode: "pictograms", language: "es", stepText: "Corta tomate y mezcla con arroz.", ingredients: ["2 tomate", "100 g arroz"] };
 beforeEach(() => { vi.stubEnv("ARASAAC_ENABLED", "true"); vi.stubEnv("PEXELS_API_KEY", "server-test-key"); });
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 it("keeps actions and ingredients in instruction order", () => {
   expect(extractStepConcepts(input)).toEqual(["cortar", "tomate", "mezclar", "arroz"]);
+});
+it("parses API_IMAGE as data and searches Spanish ingredient terms directly", async () => {
+  const command = '[API_IMAGE: {"query":"cebolla", "type":"pictogram"}]';
+  expect(parseImageCommand(command)).toEqual({ query: "cebolla", type: "pictogram" });
+  const fetcher = vi.fn(async (_url: string) => new Response(JSON.stringify([{ _id: 42, keywords: [{ keyword: "cebolla" }] }])));
+  vi.stubGlobal("fetch", fetcher);
+  const result = await resolveStepVisuals(visualRequestSchema.parse({ command }));
+  expect(fetcher.mock.calls[0][0]).toContain("/es/bestsearch/cebolla");
+  expect(result[0]).toMatchObject({ altText: "cebolla", url: "https://static.arasaac.org/pictograms/42/42_500.png" });
+});
+it.each([
+  '![](https://example.com/a.png)', '<img src="a">',
+  '[API_IMAGE: {"query":"https://evil.test", "type":"photo"}]',
+  '[API_IMAGE: {"query":"arroz", "type":"video"}]',
+  '[API_IMAGE: {"query":"arroz", "type":"photo", "url":"https://evil.test"}]',
+  '[API_IMAGE: invalid]',
+])("rejects invalid visual command %s", (command) => {
+  expect(visualRequestSchema.safeParse({ command }).success).toBe(false);
 });
 it("chooses culinary cutting over paper cutting, and retains missing labels", async () => {
   const fetcher = vi.fn(async (url: string) => new Response(JSON.stringify(url.endsWith("cortar") ? [

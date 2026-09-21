@@ -1,6 +1,7 @@
 ﻿import { createClient } from "npm:@supabase/supabase-js@2";
 
 import { corsHeadersFor } from "../_shared/cors.ts";
+import { COOK_ASSISTANT_SYSTEM_PROMPT } from "../_shared/cookAssistantPolicy.ts";
 import { rateLimitResponse } from "../_shared/rateLimit.ts";
 import { sanitizeText, sanitizeTextArray } from "../_shared/inputSanitizer.ts";
 import { RequestBodyError, readJsonObjectBody } from "../_shared/requestBody.ts";
@@ -146,6 +147,7 @@ class GeminiProvider {
     const prompt = this.promptBuilder.build(request);
 
     const payload = {
+      systemInstruction: { parts: [{ text: COOK_ASSISTANT_SYSTEM_PROMPT }] },
       contents: [{ role: "user", parts: [{ text: prompt }] }],
       generationConfig: {
         temperature: 0.7,
@@ -159,7 +161,8 @@ class GeminiProvider {
         const response = await fetch(url, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
+          body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(15000),
         });
 
         if (!response.ok) {

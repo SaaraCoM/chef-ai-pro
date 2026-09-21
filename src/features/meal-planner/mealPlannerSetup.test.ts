@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { buildPlanFromRecipes, defaultPlannerSetup } from "./mealPlannerSetupModel";
 import type { Recipe } from "@/models/recipe";
+import type { PlannerSetupDraft } from "./mealPlannerSetupModel";
 
 describe("buildPlanFromRecipes", () => {
   it("builds seven days using only selected meal slots", () => {
-    const setup = { ...defaultPlannerSetup(), meals: ["lunch", "dinner"] };
+    const setup: PlannerSetupDraft = { ...defaultPlannerSetup(), meals: ["lunch", "dinner"] };
     const recipes = [
       { id: "one", title: "Recipe one" },
       { id: "two", title: "Recipe two" },

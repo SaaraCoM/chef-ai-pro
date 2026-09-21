@@ -18,13 +18,12 @@ const RecipeGeneratorPage = lazy(() => import("@/features/recipe-generator/Recip
 const RecipeViewPage = lazy(() => import("@/features/recipe-view/RecipeViewPage"));
 const CookModePage = lazy(() => import("@/features/cook-mode/CookModePage"));
 const SavedRecipesPage = lazy(() => import("@/features/saved-recipes/SavedRecipesPage"));
-const PricingPage = lazy(() => import("@/features/pricing/PricingPage"));
+const PricingPage = lazy(() => import("@/features/pricing/UniversalAccessPage"));
 const FridgePage = lazy(() => import("@/features/fridge/FridgePage"));
 const ProfilePage = lazy(() => import("@/features/profile/ProfilePage"));
 const MealPlannerPage = lazy(() => import("@/features/meal-planner/MealPlannerPage"));
 const ShoppingListPage = lazy(() => import("@/features/shopping-list/ShoppingListPage"));
 const ImportRecipePage = lazy(() => import("@/features/import-recipes/ImportRecipePage"));
-import { PremiumGate } from "@/components/PremiumGate";
 
 export function RootRoute() {
   const { user, initialized } = useAuthStore();
@@ -60,12 +59,7 @@ export function AppRouter() {
           <Route
             path="/planner"
             element={
-              <PremiumGate
-                title="Meal planner Premium"
-                description="Plan your week with your saved recipes. Available to Premium users."
-              >
-                <MealPlannerPage />
-              </PremiumGate>
+              <MealPlannerPage />
             }
           />
         </Route>

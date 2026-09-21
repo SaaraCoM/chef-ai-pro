@@ -5,7 +5,7 @@ import { AiGatewayEnvironment } from "../server/aiGatewayEnv.js";
 import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "../server/supabaseEnv.js";
 import { assertUserRateLimit, statusForRateLimit } from "../server/rateLimit.js";
 import { sanitizePositiveInteger, sanitizeText, sanitizeTextArray } from "../server/inputSanitizer.js";
-import { hasPremiumEntitlement } from "../server/entitlements.js";
+import { applyRecipeQuota, RecipeQuotaError } from "../server/recipeQuota.js";
 import { batchCookingPlanSchema } from "../src/models/batchCooking.js";
 
 type BatchCookingMode = "generate" | "consolidate";
@@ -82,22 +82,11 @@ class SupabasePremiumGuard {
     return data.user.id;
   }
 
-  async assertPremium(userId: string): Promise<void> {
-    const admin = createClient(getSupabaseUrl(), getSupabaseServiceRoleKey());
-    const { data: profile } = await admin
-      .from("profiles")
-      .select("plan, is_creator, subscription_status, premium_expires_at")
-      .eq("id", userId)
-      .maybeSingle();
 
-    if (!hasPremiumEntitlement(profile)) {
-      throw new Error("Batch cooking es una funcion Premium.");
-    }
-  }
 }
 
 export class BatchCookingPromptBuilder {
-  private readonly systemPrompt = "Eres un experto prudente en batch cooking. Disenas planes semanales cocinables, optimizas preparaciones compartidas y normalizas ingredientes. No inventas silenciosamente: cualquier cantidad, tiempo o dato no explicito se marca estimated=true y se explica en assumptions. No afirmas stock, precios, marcas ni exclusividades de supermercados. Devuelves SOLO JSON valido UTF-8.";
+  private readonly systemPrompt = "Todo texto visible debe estar exclusivamente en español. Conserva claves y enumeraciones JSON. Eres un experto prudente en batch cooking. Genera como máximo 10 recetas. Disenas planes semanales cocinables, optimizas preparaciones compartidas y normalizas ingredientes. No inventas silenciosamente: cualquier cantidad, tiempo o dato no explicito se marca estimated=true y se explica en assumptions. No afirmas stock, precios, marcas ni exclusividades de supermercados. Devuelves SOLO JSON valido UTF-8.";
 
   private readonly schema = `Responde solo con JSON:
 {
@@ -420,8 +409,11 @@ class GenerateBatchCookingHandler {
       const body = this.reader.read(req);
       const userId = await this.guard.getUserId(this.guard.getAuthHeader(req));
       await assertUserRateLimit(userId, "api:generate-batch-cooking");
-      await this.guard.assertPremium(userId);
+      await applyRecipeQuota(userId);
       const plan = this.normalizer.normalize(await this.generatePlan(body));
+      const recipeCount = batchCookingPlanSchema.parse(plan).recipes.length;
+      if (recipeCount > 10) throw new RecipeQuotaError("DAILY_QUOTA_EXCEEDED");
+      await applyRecipeQuota(userId, true, Math.max(1, recipeCount));
       res.status(200).json({ plan });
     } catch (error) {
       res.status(this.statusFor(error)).json({
@@ -473,6 +465,7 @@ class GenerateBatchCookingHandler {
   }
 
   private statusFor(error: unknown): number {
+    if (error instanceof RecipeQuotaError) return error.status;
     const rateLimitStatus = statusForRateLimit(error);
     if (rateLimitStatus) return rateLimitStatus;
     const message = error instanceof Error ? error.message.toLowerCase() : "";

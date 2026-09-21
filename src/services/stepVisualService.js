@@ -11,6 +11,16 @@ const responseSchema = z.object({ visuals: z.array(z.object({
 
 export async function requestStepVisuals(mode, stepText,
   ingredients, language, signal) {
+  return requestVisuals({ mode, stepText, ingredients, language: normalizeAppLanguage(language) }, signal);
+}
+
+export async function requestImageCommand(query, type, signal) {
+  const cleanQuery = query.normalize("NFC").replace(/[^\p{L}\p{N}\s-]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+  if (!cleanQuery) return [];
+  return requestVisuals({ command: `[API_IMAGE: ${JSON.stringify({ query: cleanQuery, type })}]` }, signal);
+}
+
+async function requestVisuals(body, signal) {
   const { data } = await supabase.auth.getSession();
   const token = _optionalChain([data, 'access', _ => _.session, 'optionalAccess', _2 => _2.access_token]);
   if (!token) throw new Error("UNAUTHORIZED");
@@ -18,7 +28,7 @@ export async function requestStepVisuals(mode, stepText,
   const response = await fetch("/api/context?operation=step-visuals", {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ mode, stepText, ingredients, language: normalizeAppLanguage(language) }),
+    body: JSON.stringify(body),
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   });
   if (!response.ok) throw new Error(`VISUALS_HTTP_${response.status}`);

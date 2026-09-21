@@ -59,7 +59,7 @@ const freeSteps: TutorialStep[] = [
   {
     title: "Importar receta",
     description: "Pega una URL, texto o foto y conviértela en pasos claros para cocinar.",
-    detail: "Importar y generar comparten el mismo límite gratuito: 4 recetas al día en total.",
+    detail: "Importar y generar comparten el mismo límite diario: 10 recetas al día en total.",
     route: "/import?tutorial=import",
     action: "Abrir importador",
     icon: Upload,
@@ -80,7 +80,7 @@ const premiumSteps: TutorialStep[] = [
   {
     title: "Qué hay en mi nevera",
     description: "Genera ideas usando lo que ya tienes en casa.",
-    detail: "Premium desbloquea el modo nevera completo para aprovechar ingredientes sin límite gratuito.",
+    detail: "El modo nevera está disponible para todos y comparte el límite de 10 recetas al día.",
     route: "/fridge",
     action: "Abrir nevera",
     icon: Refrigerator,
@@ -100,9 +100,9 @@ const premiumSteps: TutorialStep[] = [
 const englishStepCopy: Record<string, Pick<TutorialStep, "title" | "description" | "detail" | "action">> = {
   "Generar receta": { title: "Generate recipe", description: "Enter a dish or ingredients and NotCooked creates a guided recipe.", detail: "You will practice with chicken and rice from the cache without using AI credits.", action: "Practice with chicken and rice" },
   "Modo cocinar": { title: "Cook mode", description: "Follow a recipe step by step with progress, timers, and a finish button.", detail: "We will load the tutorial recipe and open cook mode directly.", action: "Open cooking tutorial" },
-  "Importar receta": { title: "Import recipe", description: "Paste a URL, text, or photo and turn it into clear cooking steps.", detail: "Importing and generating share the same free limit: 4 recipes per day in total.", action: "Open importer" },
+  "Importar receta": { title: "Import recipe", description: "Paste a URL, text, or photo and turn it into clear cooking steps.", detail: "Importing and generating share the same daily limit: 10 recipes per day in total.", action: "Open importer" },
   "Lista de compra": { title: "Shopping list", description: "Group ingredients and check them off while shopping.", detail: "The shopping list is free and uses your saved, imported, or generated recipes.", action: "View shopping list" },
-  "Qué hay en mi nevera": { title: "What's in my fridge", description: "Generate ideas from ingredients you already have.", detail: "Premium unlocks the full fridge mode with no free limit.", action: "Open fridge" },
+  "Qué hay en mi nevera": { title: "What's in my fridge", description: "Generate ideas from ingredients you already have.", detail: "Fridge mode is available to everyone within the daily limit of 10 recipes.", action: "Open fridge" },
   "Plan semanal": { title: "Weekly plan", description: "Organize saved recipes by day and meal.", detail: "Use it to plan several days without repeating decisions.", action: "Open planner" },
 };
 
@@ -126,16 +126,15 @@ export function InteractiveTutorial() {
   const [saving, setSaving] = useState(false);
 
   const premiumTutorialCompleted = profile?.preferences?.premiumTutorialCompleted === true;
-  const sourceSteps = mode === "premium" ? premiumSteps : freeSteps;
+  const sourceSteps = [...freeSteps, ...premiumSteps];
   const steps = language === "es" ? sourceSteps : sourceSteps.map((step) => ({ ...step, ...englishStepCopy[step.title] }));
   const activeStep = steps[Math.min(activeIndex, steps.length - 1)];
 
   const pendingMode = useMemo<TutorialMode | null>(() => {
     if (!user || !profile) return null;
-    if (isPremium && !premiumTutorialCompleted) return "premium";
     if (!hasCompletedOnboarding) return "free";
     return null;
-  }, [hasCompletedOnboarding, isPremium, premiumTutorialCompleted, profile, user]);
+  }, [hasCompletedOnboarding, profile, user]);
 
   useEffect(() => {
     if (!user || !pendingMode) return;
@@ -210,7 +209,7 @@ export function InteractiveTutorial() {
             <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
               {mode === "premium"
                 ? text("Explore the main features before cooking. You can open any mode whenever you like.", "Recorre las funciones principales antes de cocinar. Puedes abrir cualquier modo cuando quieras.")
-                : text("As a free user, you can generate or import up to 4 recipes per day in total. You will also learn step-by-step cooking and how to use your shopping list.", "Como usuario gratuito puedes generar o importar hasta 4 recetas al día en total. También aprenderás a cocinar paso a paso una receta de ejemplo y a usar tu lista de compra.")}
+                : text("As a free user, you can generate or import up to 10 recipes per day in total. You will also learn step-by-step cooking and how to use your shopping list.", "Como usuario gratuito puedes generar o importar hasta 10 recetas al día en total. También aprenderás a cocinar paso a paso una receta de ejemplo y a usar tu lista de compra.")}
             </p>
           </div>
           <Button

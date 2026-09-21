@@ -133,7 +133,7 @@ export default function RecipeViewPage() {
         dietaryRestrictions: [],
         availableIngredients: recipe.ingredients.map((i) => i.name),
         mode: "classic",
-        language: profile?.preferences.preferredLanguage ?? "en",
+        language: "es",
       })
       .then(async (full) => {
         const merged = { ...full, id: recipe.id, title: recipe.title, imageUrl: recipe.imageUrl ?? full.imageUrl };
@@ -280,7 +280,7 @@ export default function RecipeViewPage() {
           <h1 className="min-w-0 break-words text-4xl leading-[1.02] sm:text-6xl">{recipe.title}</h1>
         </div>
         <div className="flex w-full flex-wrap justify-center gap-2 sm:w-auto sm:justify-end sm:shrink-0">
-          <PdfExportButton recipe={recipe} advanced={usage.isPremium} />
+          <PdfExportButton recipe={recipe} advanced={true} />
           <Button variant="outline" onClick={handleShoppingList}>
             <ShoppingBasket className="mr-2 h-4 w-4" />
             {text("Generate shopping list", "Generar lista de la compra")}

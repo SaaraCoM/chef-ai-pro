@@ -19,7 +19,8 @@ function VisualImage({ item, missing }: { item: VisualElement; missing: string }
     className={item.type === "pictogram" ? "mx-auto h-24 w-24 object-contain" : "aspect-[16/10] w-full rounded-xl object-cover"} />
     : <span className="flex min-h-24 items-center justify-center px-2 text-sm text-stone-600">{missing}</span>;
 }
-export function StepVisualDisplay({ stepText, ingredients, language, mode, onModeChange, profileReady }: Props) {
+export function StepVisualDisplay({ stepText, ingredients, mode, onModeChange, profileReady }: Props) {
+  const language = "es";
   const userId = useAuthStore((state) => state.user?.uid);
   const copy = cookingVisualCopy(normalizeAppLanguage(language));
   const { data = [], isPending, isError, refetch, isFetching } = useQuery({

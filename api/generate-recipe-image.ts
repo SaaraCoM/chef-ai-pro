@@ -5,7 +5,6 @@ import { AiGatewayEnvironment } from "../server/aiGatewayEnv.js";
 import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "../server/supabaseEnv.js";
 import { assertUserRateLimit, retryAfterForRateLimit, sourceForRateLimit, statusForRateLimit } from "../server/rateLimit.js";
 import { sanitizeText } from "../server/inputSanitizer.js";
-import { hasPremiumEntitlement } from "../server/entitlements.js";
 
 interface ImageRequestBody {
   prompt?: string;
@@ -41,7 +40,7 @@ class SupabaseImageGuard {
     return typeof header === "string" ? header : "";
   }
 
-  async assertPremiumUser(authHeader: string): Promise<string> {
+  async assertAuthenticatedUser(authHeader: string): Promise<string> {
     if (!authHeader) throw new Error("Unauthorized");
 
     const userClient = createClient(
@@ -55,16 +54,6 @@ class SupabaseImageGuard {
     const serviceRoleKey = getSupabaseServiceRoleKey();
     if (!serviceRoleKey) throw new Error("Falta SUPABASE_SERVICE_ROLE_KEY en Vercel.");
 
-    const admin = createClient(getSupabaseUrl(), serviceRoleKey);
-    const { data: profile } = await admin
-      .from("profiles")
-      .select("plan, is_creator, subscription_status, premium_expires_at")
-      .eq("id", data.user.id)
-      .maybeSingle();
-
-    if (!hasPremiumEntitlement(profile)) {
-      throw new Error("La generacion de imagenes es Premium.");
-    }
     return data.user.id;
   }
 }
@@ -188,7 +177,7 @@ class GenerateRecipeImageHandler {
 
     try {
       const prompt = this.validator.validate(this.reader.read(req));
-      const userId = await this.guard.assertPremiumUser(this.guard.getAuthHeader(req));
+      const userId = await this.guard.assertAuthenticatedUser(this.guard.getAuthHeader(req));
       await assertUserRateLimit(userId, "api:generate-recipe-image");
       const imageUrl = await this.generateImage(prompt);
       res.status(200).json({ imageUrl });

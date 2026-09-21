@@ -5,16 +5,16 @@ import { AiGatewayEnvironment } from "../server/aiGatewayEnv.js";
 import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "../server/supabaseEnv.js";
 import { assertUserRateLimit, statusForRateLimit } from "../server/rateLimit.js";
 import { sanitizeHttpUrl, sanitizeText } from "../server/inputSanitizer.js";
-import { hasPremiumEntitlement } from "../server/entitlements.js";
+import { applyRecipeQuota, RecipeQuotaError } from "../server/recipeQuota.js";
 import { getLanguagePromptName, normalizeAppLanguage, type AppLanguage } from "../src/models/language.js";
 import { InstagramImportError, MetaOEmbedInstagramProvider, parseInstagramReelUrl } from "../server/instagramReel.js";
 import analyzeFridge from "../server/api/analyze-fridge.js";
 import importInstagramReel from "../server/api/import-instagram-reel.js";
 import { resolveConsolidatedApiOperation } from "../server/api/hobbyRouter.js";
 
-const FREE_DAILY_RECIPE_ACTION_LIMIT = 4;
 
-const SYSTEM_PROMPT = "Convierte recetas externas en JSON valido para NotCooked. No inventes datos si faltan: usa valores razonables y marca cantidades ambiguas con quantity=0 y unit=\"\". Actua tambien como chef docente de nivel cero para estudiantes que viven solos y como agente nutricional prudente: estima calorias, macros, fibra, azucar y sodio a partir de ingredientes, cantidades, raciones y metodo de coccion. Devuelve solo JSON.";
+
+const SYSTEM_PROMPT = "Convierte recetas externas en JSON valido para NotCooked. Todo texto visible debe estar exclusivamente en español, aunque la fuente está en otro idioma. Mantén las claves JSON. No inventes datos si faltan: usa valores razonables y marca cantidades ambiguas con quantity=0 y unit=\"\". Actua tambien como chef docente de nivel cero para estudiantes que viven solos y como agente nutricional prudente: estima calorias, macros, fibra, azucar y sodio a partir de ingredientes, cantidades, raciones y metodo de coccion. Devuelve solo JSON.";
 
 const SCHEMA = `{
   "title": "",
@@ -778,54 +778,6 @@ async function requireUser(req: any): Promise<string> {
   return data.user.id;
 }
 
-async function assertCanUseDailyRecipeAction(userId: string): Promise<{ isPremium: boolean; today: string }> {
-  const admin = createClient(getSupabaseUrl(), getSupabaseServiceRoleKey());
-  const { data: profile } = await admin
-    .from("profiles")
-    .select("plan, is_creator, subscription_status, premium_expires_at")
-    .eq("id", userId)
-    .maybeSingle();
-
-  const isPremium = hasPremiumEntitlement(profile);
-  const today = new Date().toISOString().slice(0, 10);
-  if (isPremium) return { isPremium, today };
-
-  const { data: usageRow } = await admin
-    .from("usage_limits")
-    .select("recipes_generated_today")
-    .eq("user_id", userId)
-    .eq("date", today)
-    .maybeSingle();
-
-  if ((usageRow?.recipes_generated_today ?? 0) >= FREE_DAILY_RECIPE_ACTION_LIMIT) {
-    throw new Error("Has alcanzado el limite diario gratuito: puedes generar o importar hasta 4 recetas al dia. Hazte Premium para recetas ilimitadas.");
-  }
-
-  return { isPremium, today };
-}
-
-async function incrementDailyRecipeAction(userId: string, today: string): Promise<void> {
-  const admin = createClient(getSupabaseUrl(), getSupabaseServiceRoleKey());
-  const { data: usageRow } = await admin
-    .from("usage_limits")
-    .select("recipes_generated_today, fridge_feature_used")
-    .eq("user_id", userId)
-    .eq("date", today)
-    .maybeSingle();
-
-  await admin
-    .from("usage_limits")
-    .upsert(
-      {
-        user_id: userId,
-        date: today,
-        recipes_generated_today: (usageRow?.recipes_generated_today ?? 0) + 1,
-        fridge_feature_used: usageRow?.fridge_feature_used ?? false,
-      },
-      { onConflict: "user_id,date" },
-    );
-}
-
 function readBody(req: any): Record<string, unknown> {
   if (!req.body) return {};
   if (typeof req.body === "string") {
@@ -861,7 +813,7 @@ export default async function handler(req: any, res: any) {
     }
     const userId = await requireUser(req);
     await assertUserRateLimit(userId, "api:import-recipe");
-    const quota = await assertCanUseDailyRecipeAction(userId);
+    await applyRecipeQuota(userId);
 
     const body = readBody(req);
     const rawUrl = typeof body.url === "string" ? body.url : "";
@@ -870,7 +822,7 @@ export default async function handler(req: any, res: any) {
     const image = parseImageDataUrl(body.imageDataUrl);
     const document = parsePdfDataUrl(body.documentDataUrl);
     const media = document ?? image;
-    const language = normalizeAppLanguage(body.language);
+    const language: AppLanguage = "es";
     const youtubeVideoUrl = youtubeIdFromUrl(sourceUrl) ? sourceUrl : "";
 
     if (rawUrl && !sourceUrl) {
@@ -921,11 +873,13 @@ export default async function handler(req: any, res: any) {
     }
 
     const recipe = await parseWithProviderFallback(sourceUrl, sourceText, language, media, youtubeVideoUrl);
-    if (!quota.isPremium) {
-      await incrementDailyRecipeAction(userId, quota.today);
-    }
+    await applyRecipeQuota(userId, true);
     res.status(200).json({ recipe });
   } catch (error) {
+    if (error instanceof RecipeQuotaError) {
+      res.status(error.status).json({ error: error.message, code: error.code });
+      return;
+    }
     if (error instanceof InstagramImportError) {
       res.status(error.httpStatus).json({ error: error.message, code: error.code });
       return;

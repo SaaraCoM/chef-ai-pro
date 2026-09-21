@@ -73,6 +73,7 @@ import { buildFridgeAvailability } from "@/models/fridgeInventory";
 import { getMeasurementUnitLabel } from "@/models/measurementUnit";
 import { formatIngredientMeasurement, formatMeasurementText, inferMeasurementUnit } from "@/services/recipeMeasurementService";
 import { StepVisualDisplay } from "./StepVisualDisplay";
+import { AssistantAnswer } from "./AssistantAnswer";
 import { resolveVisualMode, type VisualMode } from "@/models/visualSupport";
 
 type CheckMap = Record<number, string[]>;
@@ -101,7 +102,7 @@ export default function CookModePage() {
   const profile = useAuthStore((s) => s.profile);
   const [visualOverride, setVisualOverride] = useState<VisualMode | null>(null);
   const visualMode = visualOverride ?? resolveVisualMode(profile?.preferences);
-  const isPremium = useAuthStore((s) => s.isPremium);
+  const canGenerateImages = !!useAuthStore((s) => s.user);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [idx, setIdx] = useState(0);
@@ -272,7 +273,7 @@ export default function CookModePage() {
   };
 
   const generateStepReferenceImage = async (targetIndex: number) => {
-    if (!recipe || !isPremium) return;
+    if (!recipe || !canGenerateImages) return;
     const targetStep = recipe.steps[targetIndex];
     if (!targetStep || generatingStepImages[targetIndex]) return;
     if (!user) {
@@ -403,7 +404,7 @@ export default function CookModePage() {
                   notice={notice}
                   handsFree={handsFree}
                   professionalMode={professionalMode}
-                  premiumMode={isPremium}
+                  premiumMode={canGenerateImages}
                   visualMode={visualMode}
                   onVisualModeChange={setVisualOverride}
                   profileReady={!user || profile?.id === user.uid}
@@ -1040,7 +1041,7 @@ function HelpPanel({ recipe, step }: { recipe: Recipe; step: RecipeStep }) {
       setAnswer(response);
       setQuestion("");
     } catch (error) {
-      setAnswer(text("There was a problem connecting to the assistant. Try again later.", "Hubo un problema conectando con el asistente. Inténtalo de nuevo más tarde."));
+      setAnswer("Hubo un problema conectando con el asistente. Inténtalo de nuevo más tarde.");
     } finally {
       setIsLoading(false);
     }
@@ -1072,7 +1073,7 @@ function HelpPanel({ recipe, step }: { recipe: Recipe; step: RecipeStep }) {
         {answer && (
           <div className="mt-3 rounded-xl bg-white p-3 leading-6 text-gray-700 whitespace-pre-wrap border border-gray-100 shadow-sm flex items-start gap-3">
             <ChefHat className="w-5 h-5 text-primary shrink-0 mt-0.5" />
-            <p>{answer}</p>
+            <AssistantAnswer answer={answer} />
           </div>
         )}
       </form>

@@ -5,7 +5,7 @@ import type { Recipe } from "@/models/recipe";
 import { mealPlanService, type MealPlanData } from "@/services/mealPlanService";
 import { recipeRepository } from "@/repositories/recipeRepository";
 
-type LooseQuery = {
+type LooseQuery = PromiseLike<{ data: unknown; error: Error | null }> & {
   select: (columns?: string) => LooseQuery;
   eq: (column: string, value: unknown) => LooseQuery;
   order: (column: string, options?: { ascending?: boolean }) => LooseQuery;

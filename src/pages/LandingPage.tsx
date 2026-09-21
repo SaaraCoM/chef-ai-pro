@@ -137,7 +137,7 @@ export default function LandingPage() {
                   </Link>
                 </Button>
                 <Button asChild size="lg" variant="outline" className="h-12 px-6 font-bold">
-                  <Link to="/pricing">{localize("View Premium")}</Link>
+                  <Link to="/pricing">10 recetas al día</Link>
                 </Button>
               </div>
             </div>

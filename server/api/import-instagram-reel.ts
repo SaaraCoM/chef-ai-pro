@@ -1,3 +1,4 @@
+import { applyRecipeQuota, RecipeQuotaError } from "../recipeQuota.js";
 import { createGateway, gateway, generateText } from "ai";
 import { createClient } from "@supabase/supabase-js";
 import { guardCors } from "../cors.js";
@@ -198,11 +199,12 @@ export default async function importInstagramReel(req: ApiRequestLike, res: ApiR
     if (!getSupabaseServiceRoleKey()) throw new InstagramImportError("server_unconfigured", "Faltan variables de Supabase.", 500);
     const userId = await requireUser(req);
     await assertUserRateLimit(userId, "api:import-instagram-reel");
+    await applyRecipeQuota(userId);
     const body = rawBody(req);
     const reference = parseInstagramReelUrl(body.url);
     await assertNotDuplicate(userId, reference);
     const publicMetadata = await provider.read(reference);
-    const language = normalizeAppLanguage(body.language);
+    const language: AppLanguage = "es";
     let structured: StructuredReelRecipe | null = null;
     let analysisSource: AnalysisSource = "caption";
     try {
@@ -247,11 +249,16 @@ export default async function importInstagramReel(req: ApiRequestLike, res: ApiR
       errors: structured.errors,
       importedAt,
     };
+    await applyRecipeQuota(userId, true);
     res.status(200).json({
       recipe: { ...structured.recipe, importMetadata, importedAt, sourceUrl: reference.canonicalUrl },
       importMetadata,
     });
   } catch (error) {
+    if (error instanceof RecipeQuotaError) {
+      res.status(error.status).json({ error: { code: error.code, message: error.message, retryable: false } });
+      return;
+    }
     const rateLimitStatus = statusForRateLimit(error);
     if (rateLimitStatus) {
       res.status(rateLimitStatus).json({ error: { code: "rate_limited", message: error instanceof Error ? error.message : "Demasiadas peticiones.", retryable: true } });

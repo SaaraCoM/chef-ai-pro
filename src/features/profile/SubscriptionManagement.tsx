@@ -49,7 +49,7 @@ export function SubscriptionManagement({ hasStripeSubscription, isPremium }: Sub
     return () => { active = false; };
   }, [hasStripeSubscription]);
 
-  if (!isPremium) return null;
+  if (!hasStripeSubscription) return null;
 
   const endDate = status?.currentPeriodEnd
     ? new Intl.DateTimeFormat(language, { dateStyle: "long" }).format(new Date(status.currentPeriodEnd))
@@ -73,7 +73,7 @@ export function SubscriptionManagement({ hasStripeSubscription, isPremium }: Sub
     <SectionCard title={text("Subscription", "Suscripcion")} icon={<CreditCard className="h-5 w-5" />}>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
-          <p className="font-medium">{text("Premium plan", "Plan Premium")}</p>
+          <p className="font-medium">{text("Previous subscription", "Suscripción anterior")}</p>
           {loading ? (
             <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
               <Loader2 className="h-4 w-4 animate-spin" />

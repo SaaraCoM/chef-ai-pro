@@ -94,7 +94,8 @@ type ParsedRecipeRequest = z.infer<typeof recipeRequestSchema>;
 
 // Keep programmatic callers and older clients source-compatible; the schema and server
 // still normalize a missing preference to grams.
-export type RecipeRequest = Omit<ParsedRecipeRequest, "measurementUnit"> & {
+export type RecipeRequest = Omit<ParsedRecipeRequest, "measurementUnit" | "supermarket"> & {
+  supermarket?: string;
   measurementUnit?: MeasurementUnit;
   language?: AppLanguage;
 };

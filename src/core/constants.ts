@@ -3,7 +3,7 @@ export const APP_TAGLINE = "Easy cooking for everyone.";
 
 /** Freemium limits applied to users on the "free" plan. */
 export const FREE_LIMITS = {
-  dailyRecipes: 4,
+  dailyRecipes: 10,
   savedRecipes: 5,
 } as const;
 

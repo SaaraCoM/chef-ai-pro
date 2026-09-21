@@ -18,6 +18,8 @@ import { FREE_LIMITS } from "@/core/constants";
 
 
 
+
+
 export function useUsageLimits() {
   const user = useAuthStore((s) => s.user);
   const isPremium = useAuthStore((s) => s.isPremium);
@@ -25,21 +27,22 @@ export function useUsageLimits() {
   const todayQ = useQuery({
     queryKey: ["usage", "today", _optionalChain([user, 'optionalAccess', _ => _.uid])],
     queryFn: () => usageService.getToday(user.uid),
-    enabled: !!user && !isPremium,
+    enabled: !!user,
     staleTime: 30000,
+    refetchInterval: 30000,
   });
 
   const savedQ = useQuery({
     queryKey: ["usage", "saved-count", _optionalChain([user, 'optionalAccess', _2 => _2.uid])],
     queryFn: () => usageService.countSavedRecipes(user.uid),
-    enabled: !!user && !isPremium,
+    enabled: !!user,
     staleTime: 30000,
   });
 
   const fridgeQ = useQuery({
     queryKey: ["usage", "fridge-ever", _optionalChain([user, 'optionalAccess', _3 => _3.uid])],
     queryFn: () => usageService.hasEverUsedFridge(user.uid),
-    enabled: !!user && !isPremium,
+    enabled: !!user,
     staleTime: 30000,
   });
 
@@ -57,11 +60,13 @@ export function useUsageLimits() {
     savedCount,
     savedLimit,
     savedRemaining: Math.max(0, savedLimit - savedCount),
-    canGenerate: isPremium || recipesToday < recipesLimit,
-    canSave: isPremium || savedCount < savedLimit,
-    canUseFridge: isPremium || !fridgeEverUsed,
+    canGenerate: !!user && todayQ.isSuccess && recipesToday < recipesLimit,
+    canSave: !!user,
+    canUseFridge: !!user,
     fridgeEverUsed,
-    loading: !isPremium && (todayQ.isLoading || savedQ.isLoading || fridgeQ.isLoading),
+    loading: todayQ.isLoading || savedQ.isLoading || fridgeQ.isLoading,
+    error: todayQ.isError,
+    retry: () => { void todayQ.refetch(); },
   };
 }
 

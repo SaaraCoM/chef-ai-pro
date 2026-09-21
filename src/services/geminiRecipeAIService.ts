@@ -392,7 +392,7 @@ class GeminiRecipeAIService {
       return "Hay demasiadas solicitudes en este momento. Espera unos segundos y vuelve a intentarlo.";
     }
     if (text.includes("daily_quota_exceeded")) {
-      return "Has alcanzado el limite diario gratuito. Hazte Premium para generar sin limites.";
+      return "Has alcanzado el límite diario de 10 recetas. Vuelve mañana para seguir cocinando.";
     }
     if (text.includes("ai_invalid_output")) {
       return "La IA devolvio una receta incompleta o con formato invalido. Prueba de nuevo con una peticion mas concreta.";

@@ -29,7 +29,7 @@ import { MeasurementUnitSelector } from "@/components/MeasurementUnitSelector";
 import { PremiumButton } from "@/components/PremiumButton";
 import { SectionCard } from "@/components/SectionCard";
 import { Seo } from "@/components/Seo";
-import { PremiumModal } from "@/features/freemium/PremiumModal";
+import { DailyQuotaDialog } from "@/features/freemium/DailyQuotaDialog";
 import { UsageStatusCard } from "@/features/freemium/UsageStatusCard";
 import { useInvalidateUsage, useUsageLimits } from "@/features/freemium/useUsageLimits";
 import { useAuthStore } from "@/features/auth/authStore";
@@ -248,6 +248,11 @@ export default function FridgePage() {
       submittingRef.current = false;
       return;
     }
+    if (usage.error) {
+      toast.error("No se pudo comprobar el consumo de hoy. Reinténtalo.");
+      submittingRef.current = false;
+      return;
+    }
     if (!usage.canUseFridge || !usage.canGenerate) {
       setPremiumOpen(true);
       submittingRef.current = false;
@@ -271,9 +276,9 @@ export default function FridgePage() {
         prioritizeFridge: true,
         mealType,
         mode: "fridge",
-        language: profile?.preferences.preferredLanguage ?? "en",
+        language: "es",
       });
-      if (user && !usage.isPremium) invalidateUsage();
+      if (user) invalidateUsage();
       setRecipe(recipe);
       toast.success(text("Recipe ready with what you have.", "Receta lista con lo que tienes."));
       navigate("/recipe");
@@ -545,12 +550,7 @@ export default function FridgePage() {
         </div>
       ) : null}
 
-      <PremiumModal
-        open={premiumOpen}
-        onOpenChange={setPremiumOpen}
-        title={text("You reached the free limit", "Has alcanzado el límite gratuito")}
-        description={text("Go Premium to keep creating recipes from your fridge.", "Hazte Premium para seguir creando recetas desde tu nevera.")}
-      />
+      <DailyQuotaDialog open={premiumOpen} onOpenChange={setPremiumOpen} />
     </div>
   );
 }

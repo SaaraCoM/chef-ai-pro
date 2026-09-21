@@ -1,4 +1,5 @@
 import { X, Replace } from "lucide-react";
+import { IngredientPictogram } from "./IngredientPictogram";
 import { Button } from "@/components/ui/button";
 import { useRecipeStore } from "./recipeStore";
 import {
@@ -28,12 +29,13 @@ export function IngredientEditor() {
           className="flex items-center justify-between gap-3 rounded-2xl border border-border/60 bg-card/60 px-4 py-3"
         >
           <div className="min-w-0 flex-1">
-            <div className="flex items-baseline gap-2">
+            <div className="flex flex-wrap items-baseline gap-2">
               <span className="font-medium">{ing.name}</span>
               <span className="text-sm text-muted-foreground">
                 {formatIngredientMeasurement(ing, recipe.displayMeasurementUnit ?? inferMeasurementUnit(recipe.ingredients), language)}
               </span>
             </div>
+            <IngredientPictogram name={ing.name} />
             {ing.substitutions?.length ? (
               <p className="mt-0.5 truncate text-xs text-muted-foreground">
                 {text("Substitutions", "Sustituciones")}: {ing.substitutions.join(", ")}

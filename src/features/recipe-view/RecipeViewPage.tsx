@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router-dom";
-import { BookOpen, ChefHat, Euro, Save, Loader2, Lightbulb, AlertTriangle, CheckCircle2, Sparkles, Utensils, ImageIcon, ShoppingBasket, StickyNote } from "lucide-react";
+import { BookOpen, ChefHat, Euro, Save, Loader2, Lightbulb, AlertTriangle, CheckCircle2, Sparkles, Utensils, ImageIcon, ShoppingBasket, StickyNote, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/PageHeader";
@@ -22,6 +22,7 @@ import { PdfExportButton } from "@/features/pdf-export/PdfExportButton";
 import { PremiumModal } from "@/features/freemium/PremiumModal";
 import { useUsageLimits, useInvalidateUsage } from "@/features/freemium/useUsageLimits";
 import { recipeImageService } from "@/services/recipeImageService";
+import { recipeImageStorageService } from "@/services/recipeImageStorageService";
 import { Seo } from "@/components/Seo";
 import { geminiRecipeAIService } from "@/services/geminiRecipeAIService";
 import { shoppingListService } from "@/services/shoppingListService";
@@ -56,6 +57,8 @@ export default function RecipeViewPage() {
   const [genFull, setGenFull] = useState(false);
   const [imageLoadFailed, setImageLoadFailed] = useState(false);
   const [genFullAttempted, setGenFullAttempted] = useState<string | null>(null);
+  const coverInputRef = useRef<HTMLInputElement | null>(null);
+  const [savingCover, setSavingCover] = useState(false);
   const hasBeginnerGuide = Boolean(
     recipe?.beginnerGuide
     && (
@@ -89,7 +92,7 @@ export default function RecipeViewPage() {
 
   useEffect(() => {
     setImageLoadFailed(false);
-  }, [recipe?.imageUrl]);
+  }, [recipe?.coverImageUrl, recipe?.imageUrl]);
 
   useEffect(() => {
     if (recipe) return;
@@ -226,6 +229,39 @@ export default function RecipeViewPage() {
     }
   };
 
+  const handleCoverUpload = async (file: File | undefined) => {
+    if (!file || !recipe || !user) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error(text("Choose an image file.", "Elige un archivo de imagen."));
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      toast.error(text("The cover image must be under 8 MB.", "La imagen de portada debe pesar menos de 8 MB."));
+      return;
+    }
+
+    setSavingCover(true);
+    try {
+      const imageUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("IMAGE_READ_FAILED"));
+        reader.onerror = () => reject(new Error("IMAGE_READ_FAILED"));
+        reader.readAsDataURL(file);
+      });
+      const coverImageUrl = await recipeImageStorageService.persist(imageUrl);
+      const updated = { ...recipe, coverImageUrl, imageUrl: recipe.imageUrl ?? coverImageUrl };
+      const id = await recipeRepository.save(user.uid, updated);
+      setRecipe({ ...updated, id });
+      invalidateSavedRecipes();
+      toast.success(text("Cover image saved", "Imagen de portada guardada"));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : text("Could not save the cover image", "No se pudo guardar la imagen de portada"));
+    } finally {
+      setSavingCover(false);
+      if (coverInputRef.current) coverInputRef.current.value = "";
+    }
+  };
+
   const handleSaveNotes = async (notes: string) => {
     if (!user) {
       toast.error(text("Sign in to save notes", "Inicia sesi\u00f3n para guardar notas"));
@@ -260,7 +296,7 @@ export default function RecipeViewPage() {
         title={`${recipe.title} — NotCooked`}
         description={(typeof recipe.summary === "string" ? recipe.summary : recipe.summary?.whatItIs) || text(`${recipe.title} recipe with ingredients, steps and key techniques.`, `Receta de ${recipe.title} con ingredientes, pasos y técnicas clave.`)}
         path={recipe.id ? `/recipe/${recipe.id}` : "/recipe"}
-        image={recipe.imageUrl}
+        image={recipe.coverImageUrl ?? recipe.imageUrl}
         type="article"
         noIndex
         jsonLd={{
@@ -268,7 +304,7 @@ export default function RecipeViewPage() {
           "@type": "Recipe",
           name: recipe.title,
           description: typeof recipe.summary === "string" ? recipe.summary : recipe.summary?.whatItIs,
-          image: recipe.imageUrl ? [recipe.imageUrl] : undefined,
+          image: (recipe.coverImageUrl ?? recipe.imageUrl) ? [recipe.coverImageUrl ?? recipe.imageUrl] : undefined,
           recipeYield: text(`${recipe.servings} servings`, `${recipe.servings} raciones`),
           recipeIngredient: recipe.ingredients.map((i) => `${formatIngredientMeasurement(i, displayMeasurementUnit, language)} ${i.name}`.trim()),
           recipeInstructions: recipe.steps.map((s, i) => ({ "@type": "HowToStep", position: i + 1, name: s.title, text: formatMeasurementText(s.instruction || s.text, displayMeasurementUnit, language, servingScale) })),
@@ -294,9 +330,16 @@ export default function RecipeViewPage() {
 
       {/* Hero image of the plated dish */}
       <div className="relative overflow-hidden rounded-2xl border border-border bg-card shadow-soft">
-        {recipe.imageUrl && !imageLoadFailed ? (
+        <input
+          ref={coverInputRef}
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          className="hidden"
+          onChange={(event) => void handleCoverUpload(event.target.files?.[0])}
+        />
+        {(recipe.coverImageUrl ?? recipe.imageUrl) && !imageLoadFailed ? (
           <img
-            src={recipe.imageUrl}
+            src={recipe.coverImageUrl ?? recipe.imageUrl}
             alt={recipe.title}
             className="h-48 w-full object-cover sm:h-80 animate-fade-in"
             onError={() => setImageLoadFailed(true)}
@@ -322,6 +365,12 @@ export default function RecipeViewPage() {
             </div>
           </div>
         )}
+        <div className="absolute bottom-4 right-4">
+          <Button type="button" variant="secondary" onClick={() => coverInputRef.current?.click()} disabled={savingCover}>
+            {savingCover ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
+            {text("Set cover", "Usar como portada")}
+          </Button>
+        </div>
       </div>
 
       <SectionCard><RecipeDetails /></SectionCard>

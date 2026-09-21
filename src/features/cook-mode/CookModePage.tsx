@@ -73,6 +73,7 @@ import { buildFridgeAvailability } from "@/models/fridgeInventory";
 import { getMeasurementUnitLabel } from "@/models/measurementUnit";
 import { formatIngredientMeasurement, formatMeasurementText, inferMeasurementUnit } from "@/services/recipeMeasurementService";
 import { StepVisualDisplay } from "./StepVisualDisplay";
+import { resolveVisualMode, type VisualMode } from "@/models/visualSupport";
 
 type CheckMap = Record<number, string[]>;
 type NoteMap = Record<number, string>;
@@ -98,6 +99,8 @@ export default function CookModePage() {
   const patchRecipe = useRecipeStore((s) => s.patch);
   const user = useAuthStore((s) => s.user);
   const profile = useAuthStore((s) => s.profile);
+  const [visualOverride, setVisualOverride] = useState<VisualMode | null>(null);
+  const visualMode = visualOverride ?? resolveVisualMode(profile?.preferences);
   const isPremium = useAuthStore((s) => s.isPremium);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -401,7 +404,9 @@ export default function CookModePage() {
                   handsFree={handsFree}
                   professionalMode={professionalMode}
                   premiumMode={isPremium}
-                  hasFunctionalDiversity={Boolean(profile?.preferences?.functionalDiversity)}
+                  visualMode={visualMode}
+                  onVisualModeChange={setVisualOverride}
+                  profileReady={!user || profile?.id === user.uid}
                   language={language}
                   generatingReferenceImage={Boolean(generatingStepImages[stepIdx])}
                   onToggleBowlItem={toggleBowlItem}
@@ -612,7 +617,9 @@ function StepGameSlide(props: {
   handsFree: boolean;
   professionalMode: boolean;
   premiumMode: boolean;
-  hasFunctionalDiversity: boolean;
+  visualMode: VisualMode;
+  onVisualModeChange: (mode: VisualMode) => void;
+  profileReady: boolean;
   language: string;
   generatingReferenceImage: boolean;
   onToggleBowlItem: (item: string) => void;
@@ -639,7 +646,9 @@ function StepGameSlide(props: {
     handsFree,
     professionalMode,
     premiumMode,
-    hasFunctionalDiversity,
+    visualMode,
+    onVisualModeChange,
+    profileReady,
     language,
     generatingReferenceImage,
     onToggleBowlItem,
@@ -686,9 +695,11 @@ function StepGameSlide(props: {
               stepText={step.text}
               ingredients={stepIngredients}
               language={language}
-              hasFunctionalDiversity={hasFunctionalDiversity}
+              mode={visualMode}
+              onModeChange={onVisualModeChange}
+              profileReady={profileReady}
             />
-            {premiumMode ? (
+            {premiumMode && visualMode === "photos" ? (
               <StepReferenceImage
                 recipeTitle={recipe.title}
                 step={step}

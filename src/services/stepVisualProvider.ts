@@ -4,7 +4,7 @@ export interface IStepVisualProvider {
   resolveVisuals(
     stepText: string,
     ingredients: string[],
-    language: string
+    language: string,
+    signal?: AbortSignal,
   ): Promise<VisualElement[]>;
 }
-

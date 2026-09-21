@@ -56,37 +56,17 @@ export const authService = {
       email,
       password,
       options: {
-        emailRedirectTo: `${window.location.origin}/confirm-email`,
         data: { display_name: displayName, preferences, registration_survey: registrationSurvey },
       },
     });
     if (error) throwAuthError(error);
 
-    let user = toAppUser(data.user as SbUser);
-    let sessionToken = data.session?.access_token ?? null;
-    const sessionToken = data.session?.access_token ?? null;
-
-    // Si la sesión no vino directamente en signUp, intentamos inicio de sesión transparente
-    // Si la sesión no vino directamente en signUp, realizamos inicio de sesión transparente con NotCooked Supabase
-    if (!sessionToken && user) {
-      try {
-        const loginResult = await supabase.auth.signInWithPassword({ email, password });
-        if (loginResult.data.session) {
-          sessionToken = loginResult.data.session.access_token;
-        if (loginResult.data.user) {
-        if (loginResult.data?.user) {
-          user = toAppUser(loginResult.data.user as SbUser);
-        }
-      } catch {
-      } catch (_loginError) {
-        // En caso de que la sesión ya esté activa mediante listener
-        // La sesión puede haberse emitido por el listener reactivo
-      }
+    if (!data.session?.access_token || !data.user) {
+      throwAuthError({ code: "signup_session_missing", message: "Registration did not return a session." });
     }
+    const user = toAppUser(data.user as SbUser);
 
     return {
-      user: toAppUser(data.user as SbUser),
-      needsEmailConfirmation: !data.session?.access_token,
       user,
       needsEmailConfirmation: false,
     };

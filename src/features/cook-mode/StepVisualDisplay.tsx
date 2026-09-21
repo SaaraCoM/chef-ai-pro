@@ -1,111 +1,60 @@
-import React, { useEffect, useState } from "react";
-import { cookModeVisualAdapter } from "@/services/cookModeVisualAdapter";
-import { VisualElement } from "@/models/visualElement";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
+import { cookModeVisualAdapter } from "@/services/cookModeVisualAdapter";
+import { useAuthStore } from "@/features/auth/authStore";
+import { cookingVisualCopy } from "@/i18n/cookingVisuals";
+import { normalizeAppLanguage } from "@/models/language";
+import type { VisualElement } from "@/models/visualElement";
+import type { VisualMode } from "@/models/visualSupport";
 
-interface StepVisualDisplayProps {
-  stepText: string;
-  ingredients: string[];
-  language: string;
-  hasFunctionalDiversity: boolean;
+interface Props {
+  stepText: string; ingredients: string[]; language: string;
+  mode: VisualMode; onModeChange: (mode: VisualMode) => void; profileReady: boolean;
 }
-
-export const StepVisualDisplay: React.FC<StepVisualDisplayProps> = ({
-  stepText,
-  ingredients,
-  language,
-  hasFunctionalDiversity,
-}) => {
-  const [visuals, setVisuals] = useState<VisualElement[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-
-  useEffect(() => {
-    let isCancelled = false;
-    setLoading(true);
-
-    cookModeVisualAdapter
-      .getVisualsForStep(stepText, ingredients, language, hasFunctionalDiversity)
-      .then((items) => {
-        if (!isCancelled) {
-          setVisuals(items);
-          setLoading(false);
-        }
-      })
-      .catch(() => {
-        if (!isCancelled) {
-          setVisuals([]);
-          setLoading(false);
-        }
-      });
-
-    return () => {
-      isCancelled = true;
-    };
-  }, [stepText, ingredients, language, hasFunctionalDiversity]);
-
-  if (loading) {
-    return (
-      <div className="flex h-28 w-full items-center justify-center rounded-2xl bg-muted/20 border border-border/40 my-3">
-        <Loader2 className="h-6 w-6 animate-spin text-primary" />
-        <span className="sr-only">Cargando apoyos visuales...</span>
-      </div>
-    );
-  }
-
-  if (visuals.length === 0) {
-    return null;
-  }
-
-  if (hasFunctionalDiversity) {
-    return (
-      <div
-        className="my-4 rounded-2xl border-2 border-primary/30 bg-card p-4 shadow-sm"
-        aria-label="Secuencia de pictogramas adaptada para este paso"
-        role="region"
-      >
-        <div className="mb-3 flex items-center justify-between">
-          <span className="text-xs font-bold uppercase tracking-wider text-primary">
-            Paso adaptado (Pictogramas ARASAAC)
-          </span>
-          <span className="text-[11px] text-muted-foreground font-medium">
-            Accesibilidad cognitiva
-          </span>
-        </div>
-        <div className="flex flex-wrap items-center justify-center gap-3">
-          {visuals.map((item, index) => (
-            <div
-              key={item.id}
-              className="flex flex-col items-center rounded-xl border border-border/80 bg-background p-3 text-center shadow-sm hover:border-primary/50 transition-colors"
-              style={{ minWidth: "110px", minHeight: "120px" }}
-            >
-              <span className="mb-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-xs font-black text-primary">
-                {index + 1}
-              </span>
-              <img
-                src={item.url}
-                alt={item.altText}
-                className="h-16 w-16 object-contain"
-                loading="lazy"
-              />
-              <span className="mt-2 text-xs font-semibold text-foreground capitalize">
-                {item.altText.replace("Pictograma ARASAAC: ", "")}
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="my-4 overflow-hidden rounded-2xl border border-border/60 shadow-sm">
-      <img
-        src={visuals[0].url}
-        alt={visuals[0].altText}
-        className="h-48 w-full object-cover sm:h-56"
-        loading="lazy"
-      />
+function VisualImage({ item, missing }: { item: VisualElement; missing: string }) {
+  const [failed, setFailed] = useState(false);
+  return item.url && !failed ? <img src={item.url} alt={item.type === "pictogram" ? "" : item.altText}
+    onError={() => setFailed(true)} loading="lazy" decoding="async" width={500} height={320}
+    className={item.type === "pictogram" ? "mx-auto h-24 w-24 object-contain" : "aspect-[16/10] w-full rounded-xl object-cover"} />
+    : <span className="flex min-h-24 items-center justify-center px-2 text-sm text-stone-600">{missing}</span>;
+}
+export function StepVisualDisplay({ stepText, ingredients, language, mode, onModeChange, profileReady }: Props) {
+  const userId = useAuthStore((state) => state.user?.uid);
+  const copy = cookingVisualCopy(normalizeAppLanguage(language));
+  const { data = [], isPending, isError, refetch, isFetching } = useQuery({
+    queryKey: ["step-visuals", userId, stepText, ingredients, language, mode],
+    enabled: !!userId && profileReady && mode !== "text",
+    queryFn: ({ signal }) => cookModeVisualAdapter.getVisualsForStep(stepText, ingredients, language, mode === "pictograms", signal),
+    staleTime: 60 * 60 * 1000, gcTime: 60 * 60 * 1000, retry: false, refetchOnWindowFocus: false,
+  });
+  return <section className="my-5 min-w-0 rounded-2xl border border-stone-200 bg-[#fffcf7] p-4" aria-label={copy.title}>
+    <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label={copy.title}>
+      {(["photos", "pictograms", "text"] as const).map((option) => <button key={option} type="button"
+        aria-pressed={mode === option} onClick={() => onModeChange(option)}
+        className={`min-h-12 rounded-xl border px-4 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${mode === option ? "border-[#a63a1c] bg-[#a63a1c] text-white" : "border-stone-300 bg-white text-stone-800"}`}>
+        {copy[option]}
+      </button>)}
     </div>
-  );
-};
-
+    {mode !== "text" && <>
+      {!profileReady ? <p role="status">{copy.profileLoading}</p> : !userId ? <p role="status">{copy.error}</p> : isPending ? <p role="status" className="flex min-h-24 items-center justify-center gap-2 text-sm">
+        <Loader2 aria-hidden className="h-5 w-5 animate-spin motion-reduce:animate-none" />{copy.loading}
+      </p> : isError ? <div role="status" className="text-sm text-stone-700">
+        <p>{copy.error}</p>
+        <button type="button" onClick={() => void refetch()} disabled={isFetching} className="mt-2 min-h-12 rounded-lg border border-stone-400 px-4 font-semibold disabled:opacity-50">{copy.retry}</button>
+      </div> : !data.length ? <p role="status" className="text-sm text-stone-700">{copy.empty}</p> : mode === "pictograms" ? <>
+        <ol className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label={copy.symbols}>
+          {data.map((item, index) => <li key={item.id} className="min-w-0 rounded-xl border border-stone-200 bg-white p-2 text-center">
+            <span className="mb-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-stone-100 text-sm" aria-hidden>{index + 1}</span>
+            <VisualImage key={item.url} item={item} missing={copy.missing} />
+            <span className="mt-2 block break-words text-sm font-semibold text-stone-900">{item.altText}</span>
+          </li>)}
+        </ol>
+        {data.some((item) => item.url) && <p className="mt-3 text-xs leading-5 text-stone-600">Sergio Palao · <a href="https://arasaac.org" target="_blank" rel="noreferrer" className="underline">ARASAAC</a> · Gobierno de Aragón · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noreferrer" className="underline">CC BY-NC-SA</a></p>}
+      </> : <figure>
+        <VisualImage key={data[0].url} item={data[0]} missing={copy.missing} />
+        <figcaption className="mt-2 text-xs leading-5 text-stone-600">{copy.reference}{data[0].attribution && <> · {copy.credit} <a href={data[0].attribution.sourceUrl} target="_blank" rel="noreferrer" className="underline">{data[0].attribution.author} / Pexels</a></>}</figcaption>
+      </figure>}
+    </>}
+  </section>;
+}

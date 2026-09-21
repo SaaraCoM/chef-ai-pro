@@ -1,3 +1,4 @@
+import { publicCopy } from "@/i18n/publicCopy";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
@@ -25,6 +26,7 @@ import { analyticsService } from "@/services/analyticsService";
 import { normalizeAppLanguage, SUPPORTED_LANGUAGES } from "@/models/language";
 import { useTranslation } from "@/i18n/LanguageProvider";
 import { localizeDomainLabel } from "@/i18n/domainLabels";
+import { VisualPreferences } from "@/components/VisualPreferences";
 
 const schema = z.object({
   displayName: z.string().min(2, "Use at least 2 characters"),
@@ -32,6 +34,8 @@ const schema = z.object({
   password: z.string().min(6, "Use at least 6 characters"),
   cookingLevel: z.enum(["nivel_cero", "principiante", "intermedio"]),
   studentMode: z.boolean(),
+  functionalDiversity: z.boolean(),
+  visualSupport: z.enum(["auto", "pictograms", "photos", "text"]),
   weeklyBudgetEuros: z.number().min(5).max(250),
   dietPresets: z.array(z.string()),
   intolerances: z.array(z.string()),
@@ -173,7 +177,8 @@ export default function RegisterPage() {
   const location = useLocation();
   const fromLocation = (location.state as { from?: { pathname: string; search?: string } } | null)?.from;
   const from = fromLocation ? `${fromLocation.pathname}${fromLocation.search ?? ""}` : "/app";
-  const { language, setLanguage, t } = useTranslation();
+  const { language, setLanguage, t, text } = useTranslation();
+  const localize = (value: string) => publicCopy(value, language);
 
   const form = useForm<Form>({
     resolver: zodResolver(schema),
@@ -181,13 +186,20 @@ export default function RegisterPage() {
       displayName: "",
       email: "",
       password: "",
-      preferredLanguage: "en",
       ...preferencesForCookingLevel("nivel_cero"),
       ...defaultRegistrationSurvey(),
+      preferredLanguage: language,
+      functionalDiversity: false,
+      visualSupport: "auto",
     },
   });
 
   const selectedLevel = form.watch("cookingLevel");
+  const functionalDiversity = form.watch("functionalDiversity");
+  const visualSupport = form.watch("visualSupport");
+  useEffect(() => {
+    if (!form.getFieldState("preferredLanguage").isDirty) form.setValue("preferredLanguage", language);
+  }, [form, language]);
   const selectedDiet = form.watch("dietPresets");
   const selectedIntolerances = form.watch("intolerances");
   const selectedTools = form.watch("tools");
@@ -238,6 +250,8 @@ export default function RegisterPage() {
     weeklyBudgetEuros: data.weeklyBudgetEuros,
     studentMode: data.studentMode,
     preferredLanguage: data.preferredLanguage,
+    functionalDiversity: data.functionalDiversity,
+    visualSupport: data.visualSupport,
   });
 
   const surveyFrom = (data: Form): RegistrationSurvey =>
@@ -256,14 +270,9 @@ export default function RegisterPage() {
       const result = await authRepository.register(data.email, data.password, data.displayName, preferences, survey);
       analyticsService.capture("signup_completed", {
         language: data.preferredLanguage,
-        user_state: result.needsEmailConfirmation ? "pending_confirmation" : "registered",
         user_state: "registered",
       });
 
-      if (result.needsEmailConfirmation || !result.user) {
-        sessionStorage.setItem("notcooked-pending-email", data.email);
-        navigate("/confirm-email", { replace: true, state: { email: data.email } });
-        return "pending_confirmation" as const;
       if (!result.user) {
         throw new Error("No se pudo iniciar sesión automáticamente tras el registro.");
       }
@@ -294,15 +303,17 @@ export default function RegisterPage() {
       if (!profile) await useAuthStore.getState().refreshProfile();
       return "ready" as const;
     },
-    onSuccess: (status) => {
     onSuccess: () => {
       submitLockedRef.current = false;
-      if (status === "pending_confirmation") return;
-      toast.success("Account created. Your kitchen is now personalized.");
+      toast.success(text("Account created. Your kitchen is now personalized.", "Cuenta creada. Tu cocina ya está personalizada."));
       navigate(from, { replace: true });
     },
     onError: (e) => {
       submitLockedRef.current = false;
+      if ((e as { code?: string }).code === "signup_session_missing") {
+        toast.error(text("Your account could not start a session. Contact support before trying to register again.", "Tu cuenta no ha podido iniciar sesión. Contacta con soporte antes de volver a registrarte."));
+        return;
+      }
       toast.error(friendlyAuthError((e as { code?: string; message?: string })?.code ?? (e as Error)?.message));
     },
   });
@@ -316,7 +327,7 @@ export default function RegisterPage() {
 
   return (
     <main className="workbench grid min-h-screen px-4 py-8 lg:grid-cols-[minmax(0,1fr)_540px] lg:p-8">
-      <Seo title="Create your NotCooked account" description="Choose your language and cooking preferences to personalize recipes and guided cooking." path="/register" noIndex />
+      <Seo title={localize("Create your NotCooked account")} description={localize("Choose your language and cooking preferences to personalize recipes and guided cooking.")} path="/register" noIndex />
 
       <section className="hidden min-h-[calc(100vh-4rem)] flex-col justify-between border-y border-border/80 bg-card/82 p-8 shadow-soft backdrop-blur lg:flex lg:border">
         <Link to="/" className="flex items-center gap-3 font-extrabold">
@@ -342,8 +353,8 @@ export default function RegisterPage() {
           </div>
           <div className="border-y border-accent/20 bg-accent/10 py-4 sm:border sm:p-4">
             <ChefHat className="mb-3 h-5 w-5 text-accent" />
-            <p className="font-bold">Adaptive cooking mode</p>
-            <p className="mt-1 text-sm text-muted-foreground">More guidance to start, more precision when you already cook.</p>
+            <p className="font-bold">{localize("Adaptive cooking mode")}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{localize("More guidance to start, more precision when you already cook.")}</p>
           </div>
         </div>
       </section>
@@ -352,15 +363,15 @@ export default function RegisterPage() {
         <div className="w-full max-w-md">
           <div className="mb-7 flex flex-col items-center gap-3 text-center lg:hidden">
             <AppLogo className="h-14 w-14" />
-            <h2 className="text-3xl">Create account</h2>
-            <p className="text-muted-foreground">Personalize your kitchen in four short steps</p>
+            <h2 className="text-3xl">{localize("Create account")}</h2>
+            <p className="text-muted-foreground">{localize("Personalize your kitchen in four short steps")}</p>
           </div>
 
           <form onSubmit={form.handleSubmit(onSubmit)} className="surface-panel space-y-5 rounded-2xl p-6 sm:p-8">
             <div className="hidden text-center lg:block">
               <AppLogo className="mx-auto mb-4 h-14 w-14" />
-              <h2 className="text-3xl">Create account</h2>
-              <p className="mt-2 text-muted-foreground">Personalize your experience</p>
+              <h2 className="text-3xl">{localize("Create account")}</h2>
+              <p className="mt-2 text-muted-foreground">{localize("Personalize your experience")}</p>
             </div>
 
             <div className="grid grid-cols-4 gap-2">
@@ -374,14 +385,14 @@ export default function RegisterPage() {
               ))}
             </div>
             <p className="text-center text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Step {step + 1} of {STEPS.length}: {STEPS[step]}
+              {text("Step", "Paso")} {step + 1} {text("of", "de")} {STEPS.length}: {localize(STEPS[step])}
             </p>
 
             {step === 0 && (
               <div className="space-y-4">
                 <div>
-                  <p className="font-bold">Which profile feels most like you?</p>
-                  <p className="mt-1 text-sm text-muted-foreground">This shapes your recipes and guided cooking experience.</p>
+                  <p className="font-bold">{localize("Which profile feels most like you?")}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{localize("This shapes your recipes and guided cooking experience.")}</p>
                 </div>
                 <div className="space-y-3">
                   {PROFILE_PRESETS.map((preset) => (
@@ -399,8 +410,8 @@ export default function RegisterPage() {
                           {selectedLevel === preset.id ? <CheckCircle2 className="h-3.5 w-3.5" /> : null}
                         </span>
                         <span>
-                          <span className="block font-bold">{preset.title}</span>
-                          <span className="mt-1 block text-sm text-muted-foreground">{preset.description}</span>
+                          <span className="block font-bold">{localize(preset.title)}</span>
+                          <span className="mt-1 block text-sm text-muted-foreground">{localize(preset.description)}</span>
                         </span>
                       </span>
                     </button>
@@ -408,7 +419,7 @@ export default function RegisterPage() {
                 </div>
                 {selectedOption && (
                   <div className="rounded-xl border border-border bg-secondary/60 p-3 text-sm text-muted-foreground">
-                    Active profile: <span className="font-semibold text-foreground">{selectedOption.title}</span>. {selectedOption.description}
+                    {text("Active profile", "Perfil activo")}: <span className="font-semibold text-foreground">{localize(selectedOption.title)}</span>. {localize(selectedOption.description)}
                   </div>
                 )}
               </div>
@@ -416,11 +427,13 @@ export default function RegisterPage() {
 
             {step === 1 && (
               <div className="space-y-5">
+                <VisualPreferences value={{ functionalDiversity, visualSupport }} onChange={(next) => {
+                  form.setValue("functionalDiversity", next.functionalDiversity === true, { shouldDirty: true });
+                  form.setValue("visualSupport", next.visualSupport ?? "auto", { shouldDirty: true });
+                }} />
                 <div className="space-y-2">
                   <Label htmlFor="weeklyBudget" className="flex items-center gap-2">
-                    <WalletCards className="h-4 w-4 text-primary" />
-                    Approximate weekly budget
-                  </Label>
+                    <WalletCards className="h-4 w-4 text-primary" />{localize("Approximate weekly budget")}</Label>
                   <Input
                     id="weeklyBudget"
                     type="number"
@@ -429,12 +442,12 @@ export default function RegisterPage() {
                     {...form.register("weeklyBudgetEuros", { valueAsNumber: true })}
                   />
                   {form.formState.errors.weeklyBudgetEuros && (
-                    <p className="text-sm text-destructive">Enter a budget between 5 and 250 euros.</p>
+                    <p className="text-sm text-destructive">{localize("Enter a budget between 5 and 250 euros.")}</p>
                   )}
                 </div>
 
                 <div>
-                  <p className="mb-2 text-sm font-semibold">Dietary preferences</p>
+                  <p className="mb-2 text-sm font-semibold">{localize("Dietary preferences")}</p>
                   <div className="flex flex-wrap gap-2">
                     {DIETARY_PRESETS.slice(0, 10).map((diet) => (
                       <Chip
@@ -449,7 +462,7 @@ export default function RegisterPage() {
                 </div>
 
                 <div>
-                  <p className="mb-2 text-sm font-semibold">Intolerances or allergies</p>
+                  <p className="mb-2 text-sm font-semibold">{localize("Intolerances or allergies")}</p>
                   <div className="flex flex-wrap gap-2">
                     {INTOLERANCE_OPTIONS.slice(0, 8).map((item) => (
                       <Chip
@@ -465,9 +478,7 @@ export default function RegisterPage() {
 
                 <div>
                   <p className="mb-2 flex items-center gap-2 text-sm font-semibold">
-                    <Utensils className="h-4 w-4 text-primary" />
-                    Available kitchen tools
-                  </p>
+                    <Utensils className="h-4 w-4 text-primary" />{localize("Available kitchen tools")}</p>
                   <div className="flex flex-wrap gap-2">
                     {COMMON_TOOLS.map((tool) => (
                       <Chip
@@ -486,21 +497,19 @@ export default function RegisterPage() {
             {step === 2 && (
               <div className="space-y-5">
                 <div>
-                  <p className="font-bold">Quick setup survey</p>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    These answers help NotCooked understand how you plan and cook.
-                  </p>
+                  <p className="font-bold">{localize("Quick setup survey")}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{localize("These answers help NotCooked understand how you plan and cook.")}</p>
                 </div>
 
                 <div>
-                  <p className="mb-2 text-sm font-semibold">Main goal</p>
+                  <p className="mb-2 text-sm font-semibold">{localize("Main goal")}</p>
                   <div className="grid gap-2 sm:grid-cols-2">
                     {MAIN_GOAL_OPTIONS.map((option) => (
                       <SurveyChoice
                         key={option.id}
                         active={selectedMainGoal === option.id}
-                        title={option.label}
-                        description={option.description}
+                        title={localize(option.label)}
+                        description={localize(option.description)}
                         onClick={() => form.setValue("mainGoal", option.id, { shouldDirty: true })}
                       />
                     ))}
@@ -509,13 +518,13 @@ export default function RegisterPage() {
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
-                    <p className="mb-2 text-sm font-semibold">Cooking frequency</p>
+                    <p className="mb-2 text-sm font-semibold">{localize("Cooking frequency")}</p>
                     <div className="space-y-2">
                       {COOKING_FREQUENCY_OPTIONS.map((option) => (
                         <SurveyChoice
                           key={option.id}
                           active={selectedCookingFrequency === option.id}
-                          title={option.label}
+                          title={localize(option.label)}
                           onClick={() => form.setValue("cookingFrequency", option.id, { shouldDirty: true })}
                         />
                       ))}
@@ -523,13 +532,13 @@ export default function RegisterPage() {
                   </div>
 
                   <div>
-                    <p className="mb-2 text-sm font-semibold">How you usually plan</p>
+                    <p className="mb-2 text-sm font-semibold">{localize("How you usually plan")}</p>
                     <div className="space-y-2">
                       {PLANNING_STYLE_OPTIONS.map((option) => (
                         <SurveyChoice
                           key={option.id}
                           active={selectedPlanningStyle === option.id}
-                          title={option.label}
+                          title={localize(option.label)}
                           onClick={() => form.setValue("planningStyle", option.id, { shouldDirty: true })}
                         />
                       ))}
@@ -540,9 +549,7 @@ export default function RegisterPage() {
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-2">
                     <Label htmlFor="householdSize" className="flex items-center gap-2">
-                      <Users className="h-4 w-4 text-primary" />
-                      People you cook for
-                    </Label>
+                      <Users className="h-4 w-4 text-primary" />{localize("People you cook for")}</Label>
                     <Input
                       id="householdSize"
                       type="number"
@@ -551,21 +558,19 @@ export default function RegisterPage() {
                       {...form.register("householdSize", { valueAsNumber: true })}
                     />
                     {form.formState.errors.householdSize && (
-                      <p className="text-sm text-destructive">Enter a number between 1 and 8.</p>
+                      <p className="text-sm text-destructive">{localize("Enter a number between 1 and 8.")}</p>
                     )}
                   </div>
 
                   <div>
                     <p className="mb-2 flex items-center gap-2 text-sm font-semibold">
-                      <Clock3 className="h-4 w-4 text-primary" />
-                      Usual maximum cooking time
-                    </p>
+                      <Clock3 className="h-4 w-4 text-primary" />{localize("Usual maximum cooking time")}</p>
                     <div className="grid gap-2">
                       {COOKING_TIME_OPTIONS.map((option) => (
                         <SurveyChoice
                           key={option.id}
                           active={selectedMaxCookingTime === option.id}
-                          title={option.label}
+                          title={localize(option.label)}
                           onClick={() => form.setValue("maxCookingTime", option.id, { shouldDirty: true })}
                         />
                       ))}
@@ -597,24 +602,24 @@ export default function RegisterPage() {
                   </select>
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="displayName">Name</Label>
+                  <Label htmlFor="displayName">{localize("Name")}</Label>
                   <Input id="displayName" {...form.register("displayName")} />
                   {form.formState.errors.displayName && showAccountErrors ? (
-                    <p className="text-sm text-destructive">{form.formState.errors.displayName.message}</p>
+                    <p className="text-sm text-destructive">{localize(form.formState.errors.displayName.message)}</p>
                   ) : null}
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="email">Email</Label>
                   <Input id="email" type="email" autoComplete="email" {...form.register("email")} />
                   {form.formState.errors.email && showAccountErrors ? (
-                    <p className="text-sm text-destructive">{form.formState.errors.email.message}</p>
+                    <p className="text-sm text-destructive">{localize(form.formState.errors.email.message)}</p>
                   ) : null}
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="password">Password</Label>
+                  <Label htmlFor="password">{localize("Password")}</Label>
                   <Input id="password" type="password" autoComplete="new-password" {...form.register("password")} />
                   {form.formState.errors.password && showAccountErrors ? (
-                    <p className="text-sm text-destructive">{form.formState.errors.password.message}</p>
+                    <p className="text-sm text-destructive">{localize(form.formState.errors.password.message)}</p>
                   ) : null}
                 </div>
               </div>
@@ -622,14 +627,10 @@ export default function RegisterPage() {
 
             <div className="flex gap-3">
               {step > 0 && (
-                <Button type="button" variant="outline" onClick={goBack} disabled={loading} className="h-11 flex-1">
-                  Back
-                </Button>
+                <Button type="button" variant="outline" onClick={goBack} disabled={loading} className="h-11 flex-1">{localize("Back")}</Button>
               )}
               {step < LAST_STEP_INDEX ? (
-                <Button type="button" onClick={goNext} className="h-11 flex-1 bg-primary font-bold text-primary-foreground shadow-elegant hover:bg-primary/90">
-                  Continue
-                </Button>
+                <Button type="button" onClick={goNext} className="h-11 flex-1 bg-primary font-bold text-primary-foreground shadow-elegant hover:bg-primary/90">{localize("Continue")}</Button>
               ) : (
                 <Button
                   type="submit"
@@ -638,13 +639,12 @@ export default function RegisterPage() {
                   className="h-11 flex-1 bg-primary font-bold text-primary-foreground shadow-elegant hover:bg-primary/90"
                 >
                   {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                  Create account
+                  {localize("Create account")}
                 </Button>
               )}
             </div>
 
-            <p className="text-center text-sm text-muted-foreground">
-              Already have an account? <Link to="/login" state={{ from: { pathname: from } }} className="font-semibold text-primary hover:underline">Sign in</Link>
+            <p className="text-center text-sm text-muted-foreground">{localize("Already have an account?")}<Link to="/login" state={{ from: { pathname: from } }} className="font-semibold text-primary hover:underline">{localize("Sign in")}</Link>
             </p>
           </form>
         </div>

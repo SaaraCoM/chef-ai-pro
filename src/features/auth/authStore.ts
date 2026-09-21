@@ -30,7 +30,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   hasCompletedOnboarding: false,
   init: () => {
     authRepository.subscribe(async (u) => {
-      set({ user: u, initialized: true });
+      const changedUser = get().user?.uid !== u?.uid;
+      set({ user: u, initialized: true, ...(changedUser ? { profile: null, isPremium: false, hasCompletedOnboarding: false } : {}) });
       if (!u) {
         set({ profile: null, isPremium: false, hasCompletedOnboarding: false });
         return;
@@ -39,6 +40,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       setTimeout(async () => {
         try {
           const profile = await profileService.get(u.uid);
+          if (get().user?.uid !== u.uid) return;
           set({ profile, isPremium: isPremium(profile), hasCompletedOnboarding: hasCompletedOnboarding(profile) });
         } catch (e) {
           console.error("Failed to load profile", e);

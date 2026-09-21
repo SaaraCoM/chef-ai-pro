@@ -22,6 +22,7 @@ export interface UserPreferences {
   appTutorialCompleted?: boolean;
   premiumTutorialCompleted?: boolean;
   functionalDiversity?: boolean;
+  visualSupport?: "auto" | "pictograms" | "photos" | "text";
 }
 
 export const emptyPreferences = (): UserPreferences => ({

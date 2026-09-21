@@ -6,6 +6,7 @@ export class VisualElement {
   public readonly altText: string;
   public readonly type: VisualElementType;
   public readonly orderIndex: number;
+  public readonly attribution?: { author: string; sourceUrl: string; licenseUrl?: string };
 
   constructor(
     id: string,
@@ -21,4 +22,3 @@ export class VisualElement {
     this.orderIndex = orderIndex;
   }
 }
-

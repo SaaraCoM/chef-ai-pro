@@ -19,14 +19,14 @@ export class CookModeVisualAdapter {
     stepText: string,
     ingredients: string[],
     language: string,
-    hasFunctionalDiversity: boolean
+    hasFunctionalDiversity: boolean,
+    signal?: AbortSignal,
   ): Promise<VisualElement[]> {
     if (hasFunctionalDiversity) {
-      return await this.arasaacProvider.resolveVisuals(stepText, ingredients, language);
+      return await this.arasaacProvider.resolveVisuals(stepText, ingredients, language, signal);
     }
-    return await this.stockProvider.resolveVisuals(stepText, ingredients, language);
+    return await this.stockProvider.resolveVisuals(stepText, ingredients, language, signal);
   }
 }
 
 export const cookModeVisualAdapter = new CookModeVisualAdapter();
-

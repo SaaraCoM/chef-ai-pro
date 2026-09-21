@@ -1,5 +1,9 @@
 project_id = "bltvnozquxurpzzmgbfr"
 
+[auth.email]
+enable_signup = true
+enable_confirmations = false
+
 [functions.generate-recipe]
 verify_jwt = false
 

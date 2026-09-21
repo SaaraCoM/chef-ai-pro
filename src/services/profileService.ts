@@ -17,7 +17,7 @@ type ProfileRow = {
   preferences: unknown;
 };
 
-function normalizePreferences(raw: unknown): UserPreferences {
+export function normalizePreferences(raw: unknown): UserPreferences {
   const base = emptyPreferences();
   if (!raw || typeof raw !== "object") return base;
   const p = raw as Partial<UserPreferences>;
@@ -32,6 +32,8 @@ function normalizePreferences(raw: unknown): UserPreferences {
     hasCompletedOnboarding: p.hasCompletedOnboarding === true,
     appTutorialCompleted: p.appTutorialCompleted === true,
     premiumTutorialCompleted: p.premiumTutorialCompleted === true,
+    functionalDiversity: p.functionalDiversity === true,
+    visualSupport: ["pictograms", "photos", "text"].includes(p.visualSupport ?? "") ? p.visualSupport : "auto",
   };
 }
 

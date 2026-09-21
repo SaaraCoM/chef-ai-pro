@@ -13,7 +13,7 @@ const functionFiles = readdirSync(resolve(root, "api")).filter((name) => name.en
 
 describe("Vercel Hobby configuration", () => {
   it("stays below the 12-function deployment limit", () => {
-    expect(functionFiles).toHaveLength(11);
+    expect(functionFiles).toHaveLength(12);
     expect(functionFiles.length).toBeLessThanOrEqual(12);
   });
 

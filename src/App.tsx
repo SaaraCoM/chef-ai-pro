@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { LanguageBridge } from "@/components/LanguageBridge";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { SpeedInsights } from "@vercel/speed-insights/react";
 import { BrowserRouter } from "react-router-dom";
@@ -53,6 +54,7 @@ function ConfiguredApp() {
           <Sonner />
           <BrowserRouter>
             <AnalyticsBridge />
+            <LanguageBridge />
             <AppRouter />
           </BrowserRouter>
           <SpeedInsights />

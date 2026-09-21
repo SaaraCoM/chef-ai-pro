@@ -1,0 +1,73 @@
+ function _optionalChain(ops) { let lastAccessLHS = undefined; let value = ops[0]; let i = 1; while (i < ops.length) { const op = ops[i]; const fn = ops[i + 1]; i += 2; if ((op === 'optionalAccess' || op === 'optionalCall') && value == null) { return undefined; } if (op === 'access' || op === 'optionalAccess') { lastAccessLHS = value; value = fn(value); } else if (op === 'call' || op === 'optionalCall') { value = fn((...args) => value.call(lastAccessLHS, ...args)); lastAccessLHS = undefined; } } return value; }import { supabase } from "@/integrations/supabase/client";
+
+const RECIPE_IMAGE_BUCKET = "recipe-images";
+const SIGNED_IMAGE_TTL_SECONDS = 60 * 60 * 24 * 30;
+
+
+
+
+
+
+class RecipeImageStorageService {
+  async persist(imageUrl) {
+    if (!imageUrl.startsWith("data:")) return imageUrl;
+
+    const { data: sessionData } = await supabase.auth.getSession();
+    const userId = _optionalChain([sessionData, 'access', _ => _.session, 'optionalAccess', _2 => _2.user, 'access', _3 => _3.id]);
+    if (!userId) return imageUrl;
+
+    const parsed = this.parseDataUrl(imageUrl);
+    if (!parsed) return imageUrl;
+
+    const path = `${userId}/${crypto.randomUUID()}.${parsed.extension}`;
+    const { error } = await supabase.storage
+      .from(RECIPE_IMAGE_BUCKET)
+      .upload(path, parsed.blob, {
+        cacheControl: "31536000",
+        contentType: parsed.blob.type,
+        upsert: false,
+      });
+
+    if (error) {
+      console.warn("No se pudo subir la imagen de la receta a Storage", error.message);
+      return imageUrl;
+    }
+
+    const { data, error: signedUrlError } = await supabase.storage
+      .from(RECIPE_IMAGE_BUCKET)
+      .createSignedUrl(path, SIGNED_IMAGE_TTL_SECONDS);
+
+    if (signedUrlError) {
+      console.warn("No se pudo firmar la imagen privada de la receta", signedUrlError.message);
+      return imageUrl;
+    }
+
+    return data.signedUrl || imageUrl;
+  }
+
+   parseDataUrl(value) {
+    const match = value.match(/^data:([^;,]+);base64,(.+)$/);
+    if (!match) return null;
+
+    const mimeType = match[1];
+    const base64 = match[2];
+    const binary = window.atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index += 1) {
+      bytes[index] = binary.charCodeAt(index);
+    }
+
+    return {
+      blob: new Blob([bytes], { type: mimeType }),
+      extension: this.extensionForMimeType(mimeType),
+    };
+  }
+
+   extensionForMimeType(mimeType) {
+    if (mimeType === "image/jpeg") return "jpg";
+    if (mimeType === "image/webp") return "webp";
+    return "png";
+  }
+}
+
+export const recipeImageStorageService = new RecipeImageStorageService();

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { VisualPreferences } from "@/components/VisualPreferences";
 import { ChefHat, GraduationCap, Leaf, ShieldAlert, WalletCards } from "lucide-react";
 import { COMMON_TOOLS, DIETARY_PRESETS } from "@/core/constants";
 import { SectionCard } from "@/components/SectionCard";
@@ -41,6 +42,7 @@ export function PreferencesEditor({ value, onChange }: Props) {
   const { language, t, text } = useTranslation();
   return (
     <div className="space-y-6">
+      <VisualPreferences value={value} onChange={(next) => onChange({ ...value, ...next })} />
       <SectionCard title={text("Cooking profile", "Perfil de cocina")} icon={<GraduationCap className="h-5 w-5" />}>
         <p className="mb-4 text-sm text-muted-foreground">
           {text("This changes how NotCooked explains steps, prioritizes budget and adapts cooking mode.", "Esto cambia cómo NotCooked explica los pasos, prioriza el presupuesto y adapta el modo cocina.")}

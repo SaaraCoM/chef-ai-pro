@@ -1,7 +1,6 @@
 import { useEffect } from "react";
 import { useAuthStore } from "@/features/auth/authStore";
 import { analyticsService } from "@/services/analyticsService";
-import { languageService } from "@/services/languageService";
 
 export function AnalyticsBridge() {
   const user = useAuthStore((state) => state.user);
@@ -15,7 +14,6 @@ export function AnalyticsBridge() {
   useEffect(() => {
     if (profile) {
       const preferredLanguage = profile.preferences.preferredLanguage ?? "en";
-      languageService.setLanguage(preferredLanguage);
       analyticsService.identify(profile.id, {
         language: preferredLanguage,
         user_state: profile.plan,
@@ -23,7 +21,6 @@ export function AnalyticsBridge() {
       return;
     }
     if (initialized && !user) {
-      languageService.resetToPublicDefault();
       analyticsService.reset();
     }
   }, [initialized, profile, user]);

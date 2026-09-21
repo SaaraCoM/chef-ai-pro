@@ -91,6 +91,7 @@ export const recipeSchema = z.object({
   variations: z.array(z.string()).default([]),
   notes: z.string().max(2000).optional(),
   imageUrl: z.string().optional(),
+  coverImageUrl: z.string().optional(),
   description: z.string().optional(),
   tags: z.array(z.string()).default([]).optional(),
   source: z.enum(["generated", "batch_cooking", "imported", "manual"]).optional(),

@@ -699,6 +699,7 @@ function StepGameSlide(props: {
               mode={visualMode}
               onModeChange={onVisualModeChange}
               profileReady={profileReady}
+              initialVisuals={step.visuals}
             />
             {premiumMode && visualMode === "photos" ? (
               <StepReferenceImage

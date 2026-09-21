@@ -4,10 +4,12 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import type { Recipe } from "@/models/recipe";
 import { useTranslation } from "@/i18n/LanguageProvider";
+import { useAuthStore } from "@/features/auth/authStore";
 
 export function PdfExportButton({ recipe, advanced = true }: { recipe: Recipe; advanced?: boolean }) {
   const [loading, setLoading] = useState<"download" | "share" | null>(null);
   const { text } = useTranslation();
+  const functionalDiversity = useAuthStore((state) => state.profile?.preferences.functionalDiversity === true);
   const canShare = typeof navigator !== "undefined" && "share" in navigator;
 
   const handle = async (mode: "download" | "share") => {
@@ -15,13 +17,13 @@ export function PdfExportButton({ recipe, advanced = true }: { recipe: Recipe; a
     try {
       const { pdfService } = await import("@/services/pdfService");
       if (mode === "share") {
-        const ok = await pdfService.share(recipe, { advanced });
+        const ok = await pdfService.share(recipe, { advanced, functionalDiversity });
         if (!ok) {
-          await pdfService.download(recipe, { advanced });
+          await pdfService.download(recipe, { advanced, functionalDiversity });
           toast.info(text("Sharing is unavailable: PDF downloaded.", "Compartir no disponible: PDF descargado."));
         }
       } else {
-        await pdfService.download(recipe, { advanced });
+        await pdfService.download(recipe, { advanced, functionalDiversity });
         toast.success(text("PDF downloaded", "PDF descargado"));
       }
     } catch (e) {

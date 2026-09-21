@@ -10,7 +10,7 @@ import type { VisualMode } from "@/models/visualSupport";
 
 interface Props {
   stepText: string; ingredients: string[]; language: string;
-  mode: VisualMode; onModeChange: (mode: VisualMode) => void; profileReady: boolean;
+  mode: VisualMode; onModeChange: (mode: VisualMode) => void; profileReady: boolean; initialVisuals?: VisualElement[];
 }
 function VisualImage({ item, missing }: { item: VisualElement; missing: string }) {
   const [failed, setFailed] = useState(false);
@@ -19,16 +19,19 @@ function VisualImage({ item, missing }: { item: VisualElement; missing: string }
     className={item.type === "pictogram" ? "mx-auto h-24 w-24 object-contain" : "aspect-[16/10] w-full rounded-xl object-cover"} />
     : <span className="flex min-h-24 items-center justify-center px-2 text-sm text-stone-600">{missing}</span>;
 }
-export function StepVisualDisplay({ stepText, ingredients, mode, onModeChange, profileReady }: Props) {
+export function StepVisualDisplay({ stepText, ingredients, mode, onModeChange, profileReady, initialVisuals = [] }: Props) {
   const language = "es";
   const userId = useAuthStore((state) => state.user?.uid);
   const copy = cookingVisualCopy(normalizeAppLanguage(language));
   const { data = [], isPending, isError, refetch, isFetching } = useQuery({
     queryKey: ["step-visuals", userId, stepText, ingredients, language, mode],
-    enabled: !!userId && profileReady && mode !== "text",
+    enabled: !!userId && profileReady && mode !== "text" && initialVisuals.length === 0,
     queryFn: ({ signal }) => cookModeVisualAdapter.getVisualsForStep(stepText, ingredients, language, mode === "pictograms", signal),
     staleTime: 60 * 60 * 1000, gcTime: 60 * 60 * 1000, retry: false, refetchOnWindowFocus: false,
   });
+  const visuals = initialVisuals.length > 0
+    ? initialVisuals.filter((item) => mode === "pictograms" ? item.type === "pictogram" : item.type === "photo")
+    : data;
   return <section className="my-5 min-w-0 rounded-2xl border border-stone-200 bg-[#fffcf7] p-4" aria-label={copy.title}>
     <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label={copy.title}>
       {(["photos", "pictograms", "text"] as const).map((option) => <button key={option} type="button"
@@ -38,23 +41,23 @@ export function StepVisualDisplay({ stepText, ingredients, mode, onModeChange, p
       </button>)}
     </div>
     {mode !== "text" && <>
-      {!profileReady ? <p role="status">{copy.profileLoading}</p> : !userId ? <p role="status">{copy.error}</p> : isPending ? <p role="status" className="flex min-h-24 items-center justify-center gap-2 text-sm">
+      {!profileReady ? <p role="status">{copy.profileLoading}</p> : !userId ? <p role="status">{copy.error}</p> : isPending && initialVisuals.length === 0 ? <p role="status" className="flex min-h-24 items-center justify-center gap-2 text-sm">
         <Loader2 aria-hidden className="h-5 w-5 animate-spin motion-reduce:animate-none" />{copy.loading}
       </p> : isError ? <div role="status" className="text-sm text-stone-700">
         <p>{copy.error}</p>
         <button type="button" onClick={() => void refetch()} disabled={isFetching} className="mt-2 min-h-12 rounded-lg border border-stone-400 px-4 font-semibold disabled:opacity-50">{copy.retry}</button>
-      </div> : !data.length ? <p role="status" className="text-sm text-stone-700">{copy.empty}</p> : mode === "pictograms" ? <>
+      </div> : !visuals.length ? <p role="status" className="text-sm text-stone-700">{copy.empty}</p> : mode === "pictograms" ? <>
         <ol className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label={copy.symbols}>
-          {data.map((item, index) => <li key={item.id} className="min-w-0 rounded-xl border border-stone-200 bg-white p-2 text-center">
+          {visuals.map((item, index) => <li key={item.id} className="min-w-0 rounded-xl border border-stone-200 bg-white p-2 text-center">
             <span className="mb-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-stone-100 text-sm" aria-hidden>{index + 1}</span>
             <VisualImage key={item.url} item={item} missing={copy.missing} />
             <span className="mt-2 block break-words text-sm font-semibold text-stone-900">{item.altText}</span>
           </li>)}
         </ol>
-        {data.some((item) => item.url) && <p className="mt-3 text-xs leading-5 text-stone-600">Sergio Palao · <a href="https://arasaac.org" target="_blank" rel="noreferrer" className="underline">ARASAAC</a> · Gobierno de Aragón · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noreferrer" className="underline">CC BY-NC-SA</a></p>}
+        {visuals.some((item) => item.url) && <p className="mt-3 text-xs leading-5 text-stone-600">Sergio Palao · <a href="https://arasaac.org" target="_blank" rel="noreferrer" className="underline">ARASAAC</a> · Gobierno de Aragón · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noreferrer" className="underline">CC BY-NC-SA</a></p>}
       </> : <figure>
-        <VisualImage key={data[0].url} item={data[0]} missing={copy.missing} />
-        <figcaption className="mt-2 text-xs leading-5 text-stone-600">{copy.reference}{data[0].attribution && <> · {copy.credit} <a href={data[0].attribution.sourceUrl} target="_blank" rel="noreferrer" className="underline">{data[0].attribution.author} / Pexels</a></>}</figcaption>
+        <VisualImage key={visuals[0].url} item={visuals[0]} missing={copy.missing} />
+        <figcaption className="mt-2 text-xs leading-5 text-stone-600">{copy.reference}{visuals[0].attribution && <> · {copy.credit} <a href={visuals[0].attribution.sourceUrl} target="_blank" rel="noreferrer" className="underline">{visuals[0].attribution.author} / Pexels</a></>}</figcaption>
       </figure>}
     </>}
   </section>;

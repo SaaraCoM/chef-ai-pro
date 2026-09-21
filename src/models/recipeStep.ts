@@ -25,6 +25,18 @@ export const recipeStepSchema = z.preprocess((value) => {
   commonMistake: z.string().default(""),
   visualReference: z.string().default(""),
   imageUrl: z.string().optional(),
+  visuals: z.array(z.object({
+    id: z.string(),
+    url: z.string(),
+    altText: z.string(),
+    type: z.enum(["pictogram", "photo"]),
+    orderIndex: z.number().int().nonnegative(),
+    attribution: z.object({
+      author: z.string(),
+      sourceUrl: z.string().url(),
+      licenseUrl: z.string().url().optional(),
+    }).optional(),
+  })).max(4).default([]),
 }));
 
 export type RecipeStep = z.infer<typeof recipeStepSchema>;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isLikelyVideoUrl, parsePdfDataUrl, youtubeIdFromUrl } from "../api/import-recipe";
+import { isLikelyVideoUrl, parseImageDataUrl, parsePdfDataUrl, youtubeIdFromUrl } from "../api/import-recipe";
 
 describe("import recipe media validation", () => {
   it("accepts a small base64 PDF and preserves its MIME type", () => {
@@ -7,6 +7,18 @@ describe("import recipe media validation", () => {
       mimeType: "application/pdf",
       data: "JVBERi0xLjQ=",
     });
+  });
+
+  it("accepts PDF MIME parameters and whitespace in base64", () => {
+    expect(parsePdfDataUrl("data:application/pdf;charset=binary;base64,JVBERi0xLjQ=\n")).toEqual({
+      mimeType: "application/pdf",
+      data: "JVBERi0xLjQ=",
+    });
+  });
+
+  it("accepts supported image data URLs and rejects malformed base64", () => {
+    expect(parseImageDataUrl("data:image/jpeg;base64,/9j/4AAQSkZJRg==")?.mimeType).toBe("image/jpeg");
+    expect(parseImageDataUrl("data:image/png;base64,not-base64")).toBeNull();
   });
 
   it.each([

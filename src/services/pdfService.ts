@@ -4,6 +4,24 @@ import type { Recipe } from "@/models/recipe";
 const MARGIN = 40;
 const LINE = 16;
 
+async function imageDataFromUrl(url: string | undefined): Promise<string | null> {
+  if (!url) return null;
+  if (url.startsWith("data:")) return url;
+  try {
+    const response = await fetch(url, { mode: "cors" });
+    if (!response.ok) return null;
+    const blob = await response.blob();
+    return await new Promise<string | null>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : null);
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return null;
+  }
+}
+
 function addHeading(doc: jsPDF, text: string, y: number, size = 16): number {
   doc.setFont("helvetica", "bold");
   doc.setFontSize(size);
@@ -35,14 +53,16 @@ function writeLines(doc: jsPDF, text: string, y: number, maxWidth: number, lh = 
 }
 
 export const pdfService = {
-  async buildBlob(recipe: Recipe, opts: { advanced?: boolean } = {}): Promise<Blob> {
+  async buildBlob(recipe: Recipe, opts: { advanced?: boolean; functionalDiversity?: boolean } = {}): Promise<Blob> {
     const advanced = opts.advanced !== false;
+    const accessible = opts.functionalDiversity === true;
+    const bodyLine = accessible ? 21 : LINE;
     const doc = new jsPDF({ unit: "pt", format: "a4" });
     const pageWidth = doc.internal.pageSize.getWidth();
     const contentWidth = pageWidth - MARGIN * 2;
 
     // Cover
-    doc.setFillColor(255, 240, 225);
+    doc.setFillColor(accessible ? 255 : 255, accessible ? 255 : 240, accessible ? 255 : 225);
     doc.rect(0, 0, pageWidth, doc.internal.pageSize.getHeight(), "F");
     doc.setFont("helvetica", "bold");
     doc.setFontSize(12);
@@ -50,22 +70,31 @@ export const pdfService = {
     doc.text("NotCooked", MARGIN, 80);
 
     doc.setFontSize(32);
-    doc.setTextColor(30, 25, 20);
+    doc.setTextColor(0, 0, 0);
     const titleLines = doc.splitTextToSize(recipe.title, contentWidth) as string[];
     let y = 160;
     titleLines.forEach((l) => { doc.text(l, MARGIN, y); y += 36; });
 
+    const coverImage = await imageDataFromUrl(recipe.coverImageUrl ?? recipe.imageUrl);
+    if (coverImage) {
+      try {
+        doc.addImage(coverImage, "JPEG", MARGIN, 290, contentWidth, 210, undefined, "FAST");
+      } catch {
+        // A remote image can have an unsupported encoding; text export remains valid.
+      }
+    }
+
     doc.setFont("helvetica", "normal");
-    doc.setFontSize(13);
-    doc.setTextColor(80, 70, 65);
+    doc.setFontSize(accessible ? 16 : 13);
+    doc.setTextColor(0, 0, 0);
     if (recipe.summary.whatItIs) {
       y += 8;
-      y = writeLines(doc, recipe.summary.whatItIs, y, contentWidth, 18);
+      y = writeLines(doc, recipe.summary.whatItIs, y, contentWidth, accessible ? 24 : 18);
     }
 
     y += 30;
     doc.setFontSize(12);
-    doc.setTextColor(120, 100, 90);
+    doc.setTextColor(0, 0, 0);
     doc.text(
       `${recipe.summary.difficulty}  •  ${recipe.summary.estimatedTimeMinutes} min  •  ${recipe.servings} raciones  •  ${recipe.nutritionAnalysis?.perServing.kcal ?? recipe.kcal} kcal`,
       MARGIN,
@@ -79,11 +108,11 @@ export const pdfService = {
     recipe.ingredients.forEach((ing) => {
       const qty = ing.quantity ? `${ing.quantity} ${ing.unit}`.trim() : "";
       const line = `• ${qty ? qty + " — " : ""}${ing.name}`;
-      y = writeLines(doc, line, y, contentWidth);
+      y = writeLines(doc, line, y, contentWidth, bodyLine);
       if (ing.substitutions?.length) {
         doc.setTextColor(120, 100, 90);
-        y = writeLines(doc, `   Sustituciones: ${ing.substitutions.join(", ")}`, y, contentWidth, 14);
-        doc.setTextColor(40, 40, 40);
+        y = writeLines(doc, `   Sustituciones: ${ing.substitutions.join(", ")}`, y, contentWidth, accessible ? 19 : 14);
+        doc.setTextColor(0, 0, 0);
       }
     });
 
@@ -91,23 +120,37 @@ export const pdfService = {
     y = ensureSpace(doc, y, 60);
     y = addHeading(doc, "Utensilios", y, 18);
     recipe.tools.forEach((t) => {
-      y = writeLines(doc, `• ${t.name}${t.alternative ? ` (alt: ${t.alternative})` : ""}`, y, contentWidth);
+      y = writeLines(doc, `• ${t.name}${t.alternative ? ` (alt: ${t.alternative})` : ""}`, y, contentWidth, bodyLine);
     });
 
     y += 10;
     y = ensureSpace(doc, y, 60);
     y = addHeading(doc, "Preparación", y, 18);
-    recipe.steps.forEach((s, i) => {
+    for (const [i, s] of recipe.steps.entries()) {
       y = ensureSpace(doc, y, 40);
       doc.setFont("helvetica", "bold");
       doc.text(`${i + 1}. ${s.title || "Paso"}`, MARGIN, y);
       doc.setFont("helvetica", "normal");
       y += LINE;
-      y = writeLines(doc, s.instruction || s.text, y, contentWidth);
+      y = writeLines(doc, s.instruction || s.text, y, contentWidth, bodyLine);
+      if (accessible && s.visuals?.length) {
+        const visualUrls = s.visuals.filter((visual) => visual.type === "pictogram" && visual.url).slice(0, 4);
+        for (const visual of visualUrls) {
+          const visualImage = await imageDataFromUrl(visual.url);
+          if (!visualImage) continue;
+          y = ensureSpace(doc, y, 72);
+          try {
+            doc.addImage(visualImage, "PNG", MARGIN, y, 56, 56, undefined, "FAST");
+            y += 62;
+          } catch {
+            // Keep the textual step when a pictogram cannot be embedded.
+          }
+        }
+      }
       if (s.visualCue) {
-        doc.setTextColor(120, 100, 90);
-        y = writeLines(doc, `Señal visual: ${s.visualCue}`, y, contentWidth, 14);
-        doc.setTextColor(40, 40, 40);
+        doc.setTextColor(0, 0, 0);
+        y = writeLines(doc, `Señal visual: ${s.visualCue}`, y, contentWidth, accessible ? 19 : 14);
+        doc.setTextColor(0, 0, 0);
       }
       if (s.timerSeconds > 0) {
         doc.setTextColor(200, 80, 30);
@@ -115,7 +158,7 @@ export const pdfService = {
         doc.setTextColor(40, 40, 40);
       }
       y += 6;
-    });
+    }
 
     if (advanced && recipe.keyPoints) {
       y = ensureSpace(doc, y, 80);
@@ -183,7 +226,7 @@ export const pdfService = {
     return doc.output("blob");
   },
 
-  async download(recipe: Recipe, opts: { advanced?: boolean } = {}) {
+  async download(recipe: Recipe, opts: { advanced?: boolean; functionalDiversity?: boolean } = {}) {
     const blob = await this.buildBlob(recipe, opts);
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -196,7 +239,7 @@ export const pdfService = {
     URL.revokeObjectURL(url);
   },
 
-  async share(recipe: Recipe, opts: { advanced?: boolean } = {}): Promise<boolean> {
+  async share(recipe: Recipe, opts: { advanced?: boolean; functionalDiversity?: boolean } = {}): Promise<boolean> {
     const blob = await this.buildBlob(recipe, opts);
     const file = new File([blob], `${recipe.title}.pdf`, { type: "application/pdf" });
     const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };

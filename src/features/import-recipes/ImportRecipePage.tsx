@@ -36,6 +36,8 @@ import { Seo } from "@/components/Seo";
 import { analyticsService } from "@/services/analyticsService";
 import { useTranslation } from "@/i18n/LanguageProvider";
 import { InstagramReelImporter } from "./InstagramReelImporter";
+import { requestStepVisuals } from "@/services/stepVisualService";
+import { recipeImageStorageService } from "@/services/recipeImageStorageService";
 
 const MAX_IMAGE_SIZE_MB = 8;
 const MAX_PDF_SIZE_MB = 3;
@@ -59,6 +61,7 @@ export default function ImportRecipePage() {
   const setRecipe = useRecipeStore((state) => state.setRecipe);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
+  const coverInputRef = useRef<HTMLInputElement | null>(null);
   const sharedImportHandledRef = useRef(false);
   const [url, setUrl] = useState("");
   const [text, setText] = useState("");
@@ -68,6 +71,7 @@ export default function ImportRecipePage() {
   const [documentName, setDocumentName] = useState("");
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [coverLoading, setCoverLoading] = useState(false);
   const [draft, setDraft] = useState<Recipe | null>(null);
   const [imported, setImported] = useState<Recipe[]>([]);
   const [premiumOpen, setPremiumOpen] = useState(false);
@@ -180,6 +184,34 @@ export default function ImportRecipePage() {
     if (cameraInputRef.current) cameraInputRef.current.value = "";
   };
 
+  const handleCover = async (file: File | undefined) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/") || file.size > MAX_IMAGE_SIZE_MB * 1024 * 1024) {
+      toast.error(localText("Choose an image under 8 MB.", "Elige una imagen de menos de 8 MB."));
+      return;
+    }
+    try {
+      const coverImageUrl = await fileToDataUrl(file);
+      setDraft((current) => current ? { ...current, coverImageUrl } : current);
+    } catch {
+      toast.error(localText("Could not read the cover image.", "No se pudo leer la imagen de portada."));
+    }
+  };
+
+  const choosePexelsCover = async () => {
+    if (!draft) return;
+    setCoverLoading(true);
+    try {
+      const visuals = await requestStepVisuals("photos", draft.title, draft.ingredients.slice(0, 8).map((item) => item.name), "es");
+      if (!visuals[0]?.url) throw new Error("No se encontró una imagen de portada.");
+      setDraft({ ...draft, coverImageUrl: visuals[0].url });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : localText("Pexels is unavailable.", "Pexels no está disponible."));
+    } finally {
+      setCoverLoading(false);
+    }
+  };
+
   const parse = async () => {
     if (!url.trim() && !text.trim() && !imageDataUrl && !documentDataUrl) {
       toast.error(localText("Add a recipe URL, text, photo or PDF", "Añade una URL, texto, foto o PDF de la receta"));
@@ -264,8 +296,10 @@ export default function ImportRecipePage() {
     if (!user || !draft) return;
     setSaving(true);
     try {
-      const id = await recipeRepository.save(user.uid, draft);
-      const saved = { ...draft, id };
+      const coverImageUrl = draft.coverImageUrl ? await recipeImageStorageService.persist(draft.coverImageUrl) : draft.coverImageUrl;
+      const prepared = { ...draft, coverImageUrl, imageUrl: coverImageUrl ?? draft.imageUrl };
+      const id = await recipeRepository.save(user.uid, prepared);
+      const saved = { ...prepared, id };
       setDraft(saved);
       setRecipe(saved);
       await loadImported();
@@ -474,6 +508,20 @@ export default function ImportRecipePage() {
                     <li key={index} className="border-b border-border pb-2">{index + 1}. {step.text}</li>
                   ))}
                 </ol>
+              </div>
+            </div>
+            <div className="space-y-3 border-t border-border pt-4">
+              <p className="text-sm font-semibold">{localText("Recipe cover", "Portada de la receta")}</p>
+              {draft.coverImageUrl ? <img src={draft.coverImageUrl} alt={localText("Selected recipe cover", "Portada seleccionada de la receta")} className="h-44 w-full object-cover" /> : null}
+              <input ref={coverInputRef} type="file" accept="image/*" className="hidden" onChange={(event) => void handleCover(event.target.files?.[0])} />
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="outline" onClick={() => coverInputRef.current?.click()}>
+                  <Upload className="mr-2 h-4 w-4" />{localText("Upload cover", "Subir portada")}
+                </Button>
+                <Button type="button" variant="outline" onClick={() => void choosePexelsCover()} disabled={coverLoading}>
+                  {coverLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileImage className="mr-2 h-4 w-4" />}
+                  {localText("Choose from Pexels", "Elegir de Pexels")}
+                </Button>
               </div>
             </div>
             <Button onClick={save} disabled={saving} className="h-11 rounded-2xl bg-primary text-primary-foreground">

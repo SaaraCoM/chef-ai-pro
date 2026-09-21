@@ -561,27 +561,43 @@ Reglas para estudiantes principiantes:
 - beginnerGuide debe incluir tecnicas basicas, avisos de seguridad y 3-5 ideas de menu semanal barato.`;
 }
 
-function parseImageDataUrl(value: unknown): { mimeType: string; data: string } | null {
+function parseBase64DataUrl(value: unknown, allowedMimeTypes: readonly string[], maxBytes: number): { mimeType: string; data: string } | null {
   if (typeof value !== "string") return null;
-  const match = value.match(/^data:(image\/(?:png|jpe?g|webp));base64,([a-z0-9+/=\s]+)$/i);
+  const match = value.match(/^data:([^;,\s]+)(?:;[^,]*)?;base64,([a-z0-9+/=\s]+)$/i);
   if (!match) return null;
+
+  const mimeType = match[1].toLowerCase();
+  if (!allowedMimeTypes.includes(mimeType)) return null;
   const data = match[2].replace(/\s/g, "");
-  if (!data || data.length > 12_000_000) return null;
-  return { mimeType: match[1].toLowerCase(), data };
+  if (!data || data.length % 4 !== 0 || data.length > Math.ceil(maxBytes / 3) * 4) return null;
+
+  try {
+    const bytes = Buffer.from(data, "base64");
+    if (!bytes.length || bytes.length > maxBytes || bytes.toString("base64") !== data) return null;
+    return { mimeType, data };
+  } catch {
+    return null;
+  }
+}
+
+export function parseImageDataUrl(value: unknown): { mimeType: string; data: string } | null {
+  return parseBase64DataUrl(value, ["image/png", "image/jpeg", "image/webp"], 9 * 1024 * 1024);
 }
 
 export function parsePdfDataUrl(value: unknown): { mimeType: "application/pdf"; data: string } | null {
-  if (typeof value !== "string") return null;
-  const match = value.match(/^data:application\/pdf;base64,([a-z0-9+/=\s]+)$/i);
-  if (!match) return null;
-  const data = match[1].replace(/\s/g, "");
-  if (!data || data.length > 4_200_000) return null;
-  const bytes = Buffer.from(data, "base64");
-  if (bytes.length > 3 * 1024 * 1024 || bytes.subarray(0, 5).toString("ascii") !== "%PDF-") return null;
-  return { mimeType: "application/pdf", data };
+  const parsed = parseBase64DataUrl(value, ["application/pdf"], 3 * 1024 * 1024);
+  if (!parsed) return null;
+  const bytes = Buffer.from(parsed.data, "base64");
+  if (bytes.subarray(0, 5).toString("ascii") !== "%PDF-") return null;
+  return { mimeType: "application/pdf", data: parsed.data };
 }
 
-async function parseWithAiGateway(sourceUrl: string, sourceText: string, language: AppLanguage) {
+async function parseWithAiGateway(
+  sourceUrl: string,
+  sourceText: string,
+  language: AppLanguage,
+  media?: { mimeType: string; data: string } | null,
+) {
   const gatewayEnv = new AiGatewayEnvironment();
   gatewayEnv.ensureAliases();
   gatewayEnv.assertConfigured();
@@ -591,10 +607,21 @@ async function parseWithAiGateway(sourceUrl: string, sourceText: string, languag
   const languageModel = apiKey
     ? createGateway({ apiKey }).languageModel(model)
     : gateway.languageModel(model);
+  const prompt = buildImportPrompt(sourceUrl, sourceText, language);
   const { text } = await generateText({
     model: languageModel,
     system: SYSTEM_PROMPT,
-    prompt: buildImportPrompt(sourceUrl, sourceText, language),
+    ...(media
+      ? {
+        messages: [{
+          role: "user" as const,
+          content: [
+            { type: "text" as const, text: prompt },
+            { type: "file" as const, data: Buffer.from(media.data, "base64"), mediaType: media.mimeType },
+          ],
+        }],
+      }
+      : { prompt }),
     temperature: 0.2,
     maxOutputTokens: 6144,
     maxRetries: 0,
@@ -756,11 +783,11 @@ async function parseWithProviderFallback(
     return await parseWithGemini(sourceUrl, sourceText, language, media, youtubeVideoUrl);
   } catch (error) {
     if (!shouldUseAiGatewayFallback(error)) throw error;
-    if ((media || youtubeVideoUrl) && !sourceText.trim()) throw error;
     console.error("Gemini import provider failed; using AI Gateway fallback", {
       error: error instanceof Error ? error.message : error,
     });
-    return parseWithAiGateway(sourceUrl, sourceText, language);
+    if (youtubeVideoUrl) throw error;
+    return parseWithAiGateway(sourceUrl, sourceText, language, media);
   }
 }
 

@@ -7,6 +7,7 @@ class RecipePersistenceSanitizer {
     return {
       ...recipe,
       imageUrl: this.persistableImageUrl(recipe.imageUrl),
+      coverImageUrl: this.persistableImageUrl(recipe.coverImageUrl),
       steps: recipe.steps.map((step) => ({
         ...step,
         imageUrl: this.persistableImageUrl(step.imageUrl),

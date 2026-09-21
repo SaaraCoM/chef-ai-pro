@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { cookModeVisualAdapter } from "@/services/cookModeVisualAdapter";
@@ -11,6 +11,7 @@ import type { VisualMode } from "@/models/visualSupport";
 interface Props {
   stepText: string; ingredients: string[]; language: string;
   mode: VisualMode; onModeChange: (mode: VisualMode) => void; initialVisuals?: VisualElement[];
+  onVisualsResolved?: (visuals: VisualElement[]) => void;
 }
 function VisualImage({ item, missing }: { item: VisualElement; missing: string }) {
   const [failed, setFailed] = useState(false);
@@ -19,7 +20,7 @@ function VisualImage({ item, missing }: { item: VisualElement; missing: string }
     className={item.type === "pictogram" ? "mx-auto h-24 w-24 object-contain" : "aspect-[16/10] w-full rounded-xl object-cover"} />
     : <span className="flex min-h-24 items-center justify-center px-2 text-sm text-stone-600">{missing}</span>;
 }
-export function StepVisualDisplay({ stepText, ingredients, mode, onModeChange, initialVisuals = [] }: Props) {
+export function StepVisualDisplay({ stepText, ingredients, mode, onModeChange, initialVisuals = [], onVisualsResolved }: Props) {
   const language = "es";
   const userId = useAuthStore((state) => state.user?.uid);
   const copy = cookingVisualCopy(normalizeAppLanguage(language));
@@ -32,6 +33,9 @@ export function StepVisualDisplay({ stepText, ingredients, mode, onModeChange, i
   const visuals = initialVisuals.length > 0
     ? initialVisuals.filter((item) => mode === "pictograms" ? item.type === "pictogram" : item.type === "photo")
     : data;
+  useEffect(() => {
+    if (mode === "pictograms" && initialVisuals.length === 0 && data.length > 0) onVisualsResolved?.(data);
+  }, [data, initialVisuals.length, mode, onVisualsResolved]);
   return <section className="my-5 min-w-0 rounded-2xl border border-stone-200 bg-[#fffcf7] p-4" aria-label={copy.title}>
     <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label={copy.title}>
       {(["photos", "pictograms", "text"] as const).map((option) => <button key={option} type="button"

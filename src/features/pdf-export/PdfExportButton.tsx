@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import type { Recipe } from "@/models/recipe";
 import { useTranslation } from "@/i18n/LanguageProvider";
 import { useAuthStore } from "@/features/auth/authStore";
+import { enrichRecipeWithPictograms } from "@/services/recipeVisualPersistenceService";
 
 export function PdfExportButton({ recipe, advanced = true }: { recipe: Recipe; advanced?: boolean }) {
   const [loading, setLoading] = useState<"download" | "share" | null>(null);
@@ -16,14 +17,15 @@ export function PdfExportButton({ recipe, advanced = true }: { recipe: Recipe; a
     setLoading(mode);
     try {
       const { pdfService } = await import("@/services/pdfService");
+      const pdfRecipe = functionalDiversity ? await enrichRecipeWithPictograms(recipe) : recipe;
       if (mode === "share") {
-        const ok = await pdfService.share(recipe, { advanced, functionalDiversity });
+        const ok = await pdfService.share(pdfRecipe, { advanced, functionalDiversity });
         if (!ok) {
-          await pdfService.download(recipe, { advanced, functionalDiversity });
+          await pdfService.download(pdfRecipe, { advanced, functionalDiversity });
           toast.info(text("Sharing is unavailable: PDF downloaded.", "Compartir no disponible: PDF descargado."));
         }
       } else {
-        await pdfService.download(recipe, { advanced, functionalDiversity });
+        await pdfService.download(pdfRecipe, { advanced, functionalDiversity });
         toast.success(text("PDF downloaded", "PDF descargado"));
       }
     } catch (e) {

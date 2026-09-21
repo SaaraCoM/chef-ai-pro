@@ -2,6 +2,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Recipe } from "@/models/recipe";
 import type { RecipeStep } from "@/models/recipeStep";
 import { recipeImageStorageService } from "@/services/recipeImageStorageService";
+import { requestStepVisuals } from "@/services/stepVisualService";
 
 interface ImageCallResult {
   imageUrl: string | null;
@@ -109,6 +110,19 @@ export const recipeImageService = {
 
   async forStep(recipe: Recipe, step: RecipeStep, index: number): Promise<string | null> {
     const ing = step.stepIngredients?.slice(0, 6).join(", ") || "";
+    try {
+      const visuals = await requestStepVisuals(
+        "photos",
+        `${step.text} ${ing}`.trim(),
+        step.stepIngredients?.slice(0, 8) ?? [],
+        "es",
+      );
+      const pexelsUrl = visuals.find((visual) => visual.type === "photo")?.url;
+      if (pexelsUrl) return recipeImageStorageService.persist(pexelsUrl);
+    } catch (error) {
+      console.warn("No se pudo obtener una referencia de Pexels; se usará el fallback de imagen", error);
+    }
+
     const prompt = `Foto orientativa del paso ${index + 1} de la receta "${recipe.title}": ${step.text}. Ingredientes visibles: ${ing}. Estilo fotografía culinaria realista, perspectiva cenital o lateral, sin texto.`;
     return callImage(prompt);
   },

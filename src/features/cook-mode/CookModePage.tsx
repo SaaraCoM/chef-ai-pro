@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
@@ -58,6 +58,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { useStepTimer } from "./useStepTimer";
 import type { Recipe } from "@/models/recipe";
 import type { RecipeStep } from "@/models/recipeStep";
+import type { VisualElement } from "@/models/visualElement";
 import { Seo } from "@/components/Seo";
 import {
   DolceGustoWaterGraph,
@@ -308,6 +309,24 @@ export default function CookModePage() {
       toast.success(text("Reference image generated.", "Imagen de referencia generada."));
     } finally {
       setGeneratingStepImages((current) => ({ ...current, [targetIndex]: false }));
+    }
+  };
+
+  const persistStepVisuals = async (targetIndex: number, visuals: VisualElement[]) => {
+    if (!recipe || !user || visualMode !== "pictograms" || !visuals.length) return;
+    const currentStep = recipe.steps[targetIndex];
+    if (currentStep.visuals?.length) return;
+    const updatedSteps = recipe.steps.map((candidate, index) =>
+      index === targetIndex ? { ...candidate, visuals } : candidate,
+    );
+    patchRecipe({ steps: updatedSteps });
+    if (recipe.id) {
+      try {
+        await recipeRepository.save(user.uid, { ...recipe, steps: updatedSteps });
+        queryClient.invalidateQueries({ queryKey: ["recipes", user.uid] });
+      } catch {
+        toast.warning(text("Pictograms loaded but could not be saved.", "Los pictogramas se cargaron, pero no se pudieron guardar."));
+      }
     }
   };
 
@@ -696,6 +715,7 @@ function StepGameSlide(props: {
               mode={visualMode}
               onModeChange={onVisualModeChange}
               initialVisuals={step.visuals}
+              onVisualsResolved={(visuals) => void persistStepVisuals(stepIdx, visuals)}
             />
             {premiumMode && visualMode === "photos" ? (
               <StepReferenceImage
@@ -862,6 +882,7 @@ function StepReferenceImage({
   onGenerate: () => void;
 }) {
   const [imageFailed, setImageFailed] = useState(false);
+  const autoRequestedRef = useRef(false);
   const { text } = useTranslation();
   const imageUrl = step.imageUrl?.trim() || "";
   const hasImage = Boolean(imageUrl && !imageFailed);
@@ -871,7 +892,15 @@ function StepReferenceImage({
 
   useEffect(() => {
     setImageFailed(false);
+    autoRequestedRef.current = false;
   }, [imageUrl]);
+
+  useEffect(() => {
+    if (!imageUrl && !generating && !autoRequestedRef.current) {
+      autoRequestedRef.current = true;
+      onGenerate();
+    }
+  }, [generating, imageUrl, onGenerate]);
 
   return (
     <section className="mt-5 overflow-hidden rounded-[20px] border border-[#eee5db] bg-[#fffdf9] shadow-[0_12px_28px_rgba(36,28,22,0.04)]">

@@ -2,6 +2,7 @@
 
 
 import { recipeImageStorageService } from "@/services/recipeImageStorageService";
+import { requestStepVisuals } from "@/services/stepVisualService";
 
 
 
@@ -109,6 +110,19 @@ export const recipeImageService = {
 
   async forStep(recipe, step, index) {
     const ing = _optionalChain([step, 'access', _10 => _10.stepIngredients, 'optionalAccess', _11 => _11.slice, 'call', _12 => _12(0, 6), 'access', _13 => _13.join, 'call', _14 => _14(", ")]) || "";
+    try {
+      const visuals = await requestStepVisuals(
+        "photos",
+        `${step.text} ${ing}`.trim(),
+        _nullishCoalesce(_optionalChain([step, 'access', _15 => _15.stepIngredients, 'optionalAccess', _16 => _16.slice, 'call', _17 => _17(0, 8)]), () => ( [])),
+        "es",
+      );
+      const pexelsUrl = _optionalChain([visuals, 'access', _18 => _18.find, 'call', _19 => _19((visual) => visual.type === "photo"), 'optionalAccess', _20 => _20.url]);
+      if (pexelsUrl) return recipeImageStorageService.persist(pexelsUrl);
+    } catch (error) {
+      console.warn("No se pudo obtener una referencia de Pexels; se usará el fallback de imagen", error);
+    }
+
     const prompt = `Foto orientativa del paso ${index + 1} de la receta "${recipe.title}": ${step.text}. Ingredientes visibles: ${ing}. Estilo fotografía culinaria realista, perspectiva cenital o lateral, sin texto.`;
     return callImage(prompt);
   },

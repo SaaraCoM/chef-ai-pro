@@ -38,13 +38,20 @@ export const useAuthStore = create((set, get) => ({
       }
       // defer to avoid Supabase deadlock inside auth state listener
       setTimeout(async () => {
-        try {
-          const profile = await profileService.get(u.uid);
-          if (_optionalChain([get, 'call', _6 => _6(), 'access', _7 => _7.user, 'optionalAccess', _8 => _8.uid]) !== u.uid) return;
-          set({ profile, isPremium: isPremium(profile), hasCompletedOnboarding: hasCompletedOnboarding(profile) });
-        } catch (e) {
-          console.error("Failed to load profile", e);
+        for (let attempt = 0; attempt < 3; attempt += 1) {
+          try {
+            const profile = await profileService.get(u.uid);
+            if (_optionalChain([get, 'call', _6 => _6(), 'access', _7 => _7.user, 'optionalAccess', _8 => _8.uid]) !== u.uid) return;
+            if (profile) {
+              set({ profile, isPremium: isPremium(profile), hasCompletedOnboarding: hasCompletedOnboarding(profile) });
+              return;
+            }
+          } catch (e) {
+            if (attempt === 2) console.error("Failed to load profile", e);
+          }
+          await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
         }
+        console.error("Profile row was not available after authentication", { uid: u.uid });
       }, 0);
     });
   },

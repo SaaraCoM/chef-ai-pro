@@ -54,13 +54,23 @@ export function extractStepConcepts(input: VisualRequest): string[] {
     for (const match of input.stepText.matchAll(pattern)) located.push({ term, index: match.index! });
   }
   const instruction = input.stepText.toLocaleLowerCase(input.language);
+  const simplifyWord = (value: string): string => {
+    const normalized = value.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    if (normalized.length > 5 && normalized.endsWith("es")) return normalized.slice(0, -2);
+    if (normalized.length > 4 && normalized.endsWith("s")) return normalized.slice(0, -1);
+    return normalized;
+  };
   for (const ingredient of input.ingredients) {
     const term = ingredient.toLocaleLowerCase(input.language)
       .replace(/^\s*[\d\s.,/½¼¾]+\s*(?:(?:kg|g|gr|ml|l|tbsp|tsp|cup[s]?|cucharadas?|cucharaditas?)\s+)?(?:de\s+)?/u, "")
       .trim();
     if (!term || term.length > 80) continue;
-    const index = instruction.indexOf(term);
-    if (index >= 0) located.push({ term, index });
+    const words = term.split(/\s+/u).filter(Boolean);
+    const simplifiedTerm = words.map(simplifyWord).join(" ");
+    const index = instruction.indexOf(term) >= 0
+      ? instruction.indexOf(term)
+      : instruction.split(/\s+/u).findIndex((word) => simplifyWord(word) === simplifiedTerm.split(" ")[0]);
+    if (index >= 0) located.push({ term: simplifiedTerm || term, index });
   }
   return located.sort((a, b) => a.index - b.index).map(({ term }) => term).filter((term, index, all) => all.indexOf(term) === index).slice(0, 4);
 }

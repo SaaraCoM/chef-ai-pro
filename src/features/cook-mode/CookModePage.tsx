@@ -407,7 +407,6 @@ export default function CookModePage() {
                   premiumMode={canGenerateImages}
                   visualMode={visualMode}
                   onVisualModeChange={setVisualOverride}
-                  profileReady={!user || profile?.id === user.uid}
                   language={language}
                   generatingReferenceImage={Boolean(generatingStepImages[stepIdx])}
                   onToggleBowlItem={toggleBowlItem}
@@ -620,7 +619,6 @@ function StepGameSlide(props: {
   premiumMode: boolean;
   visualMode: VisualMode;
   onVisualModeChange: (mode: VisualMode) => void;
-  profileReady: boolean;
   language: string;
   generatingReferenceImage: boolean;
   onToggleBowlItem: (item: string) => void;
@@ -649,7 +647,6 @@ function StepGameSlide(props: {
     premiumMode,
     visualMode,
     onVisualModeChange,
-    profileReady,
     language,
     generatingReferenceImage,
     onToggleBowlItem,
@@ -698,7 +695,6 @@ function StepGameSlide(props: {
               language={language}
               mode={visualMode}
               onModeChange={onVisualModeChange}
-              profileReady={profileReady}
               initialVisuals={step.visuals}
             />
             {premiumMode && visualMode === "photos" ? (

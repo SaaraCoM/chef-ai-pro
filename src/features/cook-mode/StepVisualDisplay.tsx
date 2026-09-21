@@ -10,7 +10,7 @@ import type { VisualMode } from "@/models/visualSupport";
 
 interface Props {
   stepText: string; ingredients: string[]; language: string;
-  mode: VisualMode; onModeChange: (mode: VisualMode) => void; profileReady: boolean; initialVisuals?: VisualElement[];
+  mode: VisualMode; onModeChange: (mode: VisualMode) => void; initialVisuals?: VisualElement[];
 }
 function VisualImage({ item, missing }: { item: VisualElement; missing: string }) {
   const [failed, setFailed] = useState(false);
@@ -19,13 +19,13 @@ function VisualImage({ item, missing }: { item: VisualElement; missing: string }
     className={item.type === "pictogram" ? "mx-auto h-24 w-24 object-contain" : "aspect-[16/10] w-full rounded-xl object-cover"} />
     : <span className="flex min-h-24 items-center justify-center px-2 text-sm text-stone-600">{missing}</span>;
 }
-export function StepVisualDisplay({ stepText, ingredients, mode, onModeChange, profileReady, initialVisuals = [] }: Props) {
+export function StepVisualDisplay({ stepText, ingredients, mode, onModeChange, initialVisuals = [] }: Props) {
   const language = "es";
   const userId = useAuthStore((state) => state.user?.uid);
   const copy = cookingVisualCopy(normalizeAppLanguage(language));
   const { data = [], isPending, isError, refetch, isFetching } = useQuery({
     queryKey: ["step-visuals", userId, stepText, ingredients, language, mode],
-    enabled: !!userId && profileReady && mode !== "text" && initialVisuals.length === 0,
+    enabled: !!userId && mode !== "text" && initialVisuals.length === 0,
     queryFn: ({ signal }) => cookModeVisualAdapter.getVisualsForStep(stepText, ingredients, language, mode === "pictograms", signal),
     staleTime: 60 * 60 * 1000, gcTime: 60 * 60 * 1000, retry: false, refetchOnWindowFocus: false,
   });
@@ -41,7 +41,7 @@ export function StepVisualDisplay({ stepText, ingredients, mode, onModeChange, p
       </button>)}
     </div>
     {mode !== "text" && <>
-      {!profileReady ? <p role="status">{copy.profileLoading}</p> : !userId ? <p role="status">{copy.error}</p> : isPending && initialVisuals.length === 0 ? <p role="status" className="flex min-h-24 items-center justify-center gap-2 text-sm">
+      {!userId ? <p role="status">{copy.error}</p> : isPending && initialVisuals.length === 0 ? <p role="status" className="flex min-h-24 items-center justify-center gap-2 text-sm">
         <Loader2 aria-hidden className="h-5 w-5 animate-spin motion-reduce:animate-none" />{copy.loading}
       </p> : isError ? <div role="status" className="text-sm text-stone-700">
         <p>{copy.error}</p>

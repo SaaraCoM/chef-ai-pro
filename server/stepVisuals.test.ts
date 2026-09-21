@@ -7,6 +7,14 @@ afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 it("keeps actions and ingredients in instruction order", () => {
   expect(extractStepConcepts(input)).toEqual(["cortar", "tomate", "mezclar", "arroz"]);
 });
+it("keeps the cutting action and resolves plural ingredients", () => {
+  expect(extractStepConcepts({
+    mode: "pictograms",
+    language: "es",
+    stepText: "Corta las cebollas en trozos pequeños.",
+    ingredients: ["2 cebollas"],
+  })).toEqual(["cortar", "cebolla"]);
+});
 it("parses API_IMAGE as data and searches Spanish ingredient terms directly", async () => {
   const command = '[API_IMAGE: {"query":"cebolla", "type":"pictogram"}]';
   expect(parseImageCommand(command)).toEqual({ query: "cebolla", type: "pictogram" });

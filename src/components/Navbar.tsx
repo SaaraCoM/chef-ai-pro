@@ -34,7 +34,7 @@ export function Navbar({ isSidebar }: { isSidebar?: boolean }) {
 
   if (isSidebar) {
     return (
-      <div className="flex h-full flex-col px-5 py-6">
+      <div className="flex h-full flex-col overflow-y-auto px-5 py-6">
         <Link to="/app" className="mb-8 flex flex-col items-start gap-2 border-b border-border/80 pb-6">
           <AppLogo variant="wordmark" className="h-12 w-44 bg-transparent" />
           <span className="text-xs font-semibold text-muted-foreground">{APP_TAGLINE}</span>
@@ -101,6 +101,11 @@ export function Navbar({ isSidebar }: { isSidebar?: boolean }) {
         </Link>
 
         <div className="flex items-center gap-2">
+          {user && (
+            <Button variant="outline" asChild className="motion-press min-h-11 rounded-xl">
+              <Link to="/profile"><User className="mr-2 h-4 w-4" aria-hidden="true" />{t("nav.profile")}</Link>
+            </Button>
+          )}
           {!user && (
             <>
               <Button variant="ghost" size="sm" asChild className="motion-press rounded-xl font-bold">

@@ -1,23 +1,42 @@
 import type { Recipe } from "@/models/recipe";
-import { requestStepVisuals } from "@/services/stepVisualService";
+import { requestImageCommand, requestStepVisuals } from "@/services/stepVisualService";
+import type { VisualElement } from "@/models/visualElement";
 
-export async function enrichRecipeWithPictograms(recipe: Recipe): Promise<Recipe> {
+export type PictogramRecipe = Recipe & {
+  ingredientVisuals: VisualElement[][];
+  pictogramsUnavailable: boolean;
+};
+
+export async function enrichRecipeWithPictograms(recipe: Recipe): Promise<PictogramRecipe> {
+  let pictogramsUnavailable = false;
+  const ingredients = new Map<string, Promise<VisualElement[]>>();
+  const ingredientVisuals = await Promise.all(recipe.ingredients.map(({ name }) => {
+    if (!ingredients.has(name)) {
+      ingredients.set(name, requestImageCommand(name, "pictogram").catch(() => []));
+    }
+    return ingredients.get(name)!;
+  }));
+  if (ingredientVisuals.some((items) => !items.some((item) => item.type === "pictogram" && item.url))) {
+    pictogramsUnavailable = true;
+  }
   const steps = await Promise.all(recipe.steps.map(async (step) => {
-    if (step.visuals?.some((visual) => visual.type === "pictogram" && visual.url)) return step;
+    const existing = step.visuals?.filter((visual) => visual.type === "pictogram") ?? [];
+    if (existing.length && existing.every((visual) => visual.url)) return step;
 
     try {
       const visuals = await requestStepVisuals(
         "pictograms",
         step.instruction || step.text,
-        step.stepIngredients ?? [],
+        step.stepIngredients?.length ? step.stepIngredients : recipe.ingredients.map(({ name }) => name),
         "es",
       );
+      if (!visuals.length || visuals.some((visual) => !visual.url)) pictogramsUnavailable = true;
       return visuals.length ? { ...step, visuals } : step;
-    } catch (error) {
-      console.warn("No se pudieron resolver los pictogramas para el PDF", error);
+    } catch {
+      pictogramsUnavailable = true;
       return step;
     }
   }));
 
-  return { ...recipe, steps };
+  return { ...recipe, steps, ingredientVisuals, pictogramsUnavailable };
 }

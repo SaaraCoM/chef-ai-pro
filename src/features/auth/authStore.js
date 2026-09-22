@@ -22,46 +22,49 @@ function hasCompletedOnboarding(profile) {
 
 
 
+
+
 export const useAuthStore = create((set, get) => ({
   user: null,
   profile: null,
   initialized: false,
+  profileLoading: false,
+  profileError: null,
   isPremium: false,
   hasCompletedOnboarding: false,
   init: () => {
     authRepository.subscribe(async (u) => {
       const changedUser = _optionalChain([get, 'call', _2 => _2(), 'access', _3 => _3.user, 'optionalAccess', _4 => _4.uid]) !== _optionalChain([u, 'optionalAccess', _5 => _5.uid]);
-      set({ user: u, initialized: true, ...(changedUser ? { profile: null, isPremium: false, hasCompletedOnboarding: false } : {}) });
+      set({ user: u, initialized: true, ...(changedUser ? { profile: null, profileError: null, profileLoading: false, isPremium: false, hasCompletedOnboarding: false } : {}) });
       if (!u) {
-        set({ profile: null, isPremium: false, hasCompletedOnboarding: false });
+        set({ profile: null, profileLoading: false, profileError: null, isPremium: false, hasCompletedOnboarding: false });
         return;
       }
-      // defer to avoid Supabase deadlock inside auth state listener
+      // Defer to avoid Supabase deadlock inside the auth state listener.
       setTimeout(async () => {
-        for (let attempt = 0; attempt < 3; attempt += 1) {
-          try {
-            const profile = await profileService.get(u.uid);
-            if (_optionalChain([get, 'call', _6 => _6(), 'access', _7 => _7.user, 'optionalAccess', _8 => _8.uid]) !== u.uid) return;
-            if (profile) {
-              set({ profile, isPremium: isPremium(profile), hasCompletedOnboarding: hasCompletedOnboarding(profile) });
-              return;
-            }
-          } catch (e) {
-            if (attempt === 2) console.error("Failed to load profile", e);
-          }
-          await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
-        }
-        console.error("Profile row was not available after authentication", { uid: u.uid });
+        if (_optionalChain([get, 'call', _6 => _6(), 'access', _7 => _7.user, 'optionalAccess', _8 => _8.uid]) !== u.uid || get().profileLoading) return;
+        await get().refreshProfile().catch(() => undefined);
       }, 0);
     });
   },
   setUser: (u) => set({ user: u }),
-  setProfile: (profile) => set({ profile, isPremium: isPremium(profile), hasCompletedOnboarding: hasCompletedOnboarding(profile) }),
+  setProfile: (profile) => set({ profile, profileError: null, isPremium: isPremium(profile), hasCompletedOnboarding: hasCompletedOnboarding(profile) }),
   setHasCompletedOnboarding: (value) => set({ hasCompletedOnboarding: value }),
   refreshProfile: async () => {
     const u = get().user;
     if (!u) return;
-    const profile = await profileService.get(u.uid);
-    set({ profile, isPremium: isPremium(profile), hasCompletedOnboarding: hasCompletedOnboarding(profile) });
+    set({ profileLoading: true, profileError: null });
+    try {
+      const profile = await profileService.getOrCreate(u.uid);
+      if (_optionalChain([get, 'call', _9 => _9(), 'access', _10 => _10.user, 'optionalAccess', _11 => _11.uid]) !== u.uid) return;
+      set({ profile, isPremium: isPremium(profile), hasCompletedOnboarding: hasCompletedOnboarding(profile) });
+    } catch (error) {
+      if (_optionalChain([get, 'call', _12 => _12(), 'access', _13 => _13.user, 'optionalAccess', _14 => _14.uid]) === u.uid) {
+        set({ profileError: "No se pudo cargar tu perfil. Reinténtalo o vuelve a iniciar sesión." });
+      }
+      throw error;
+    } finally {
+      if (_optionalChain([get, 'call', _15 => _15(), 'access', _16 => _16.user, 'optionalAccess', _17 => _17.uid]) === u.uid) set({ profileLoading: false });
+    }
   },
 }));

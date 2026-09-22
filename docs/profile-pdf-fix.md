@@ -3,6 +3,8 @@
 ## 1. Estructura y alcance
 
 - Objetivo: recuperar el acceso al perfil y exportar los apoyos visuales de ingredientes y pasos.
+- Ampliación solicitada: reparar el fallo de generación. Los logs del despliegue `dpl_C66wWCVX6X1teNwZeQQY4G2hZZRT` muestran `ERR_MODULE_NOT_FOUND` para `supabase/functions/_shared/recipeQuota.ts`, importado desde `server/recipeQuota.js`. Usar extensión `.js` en el import de Node; Deno conserva `.ts`.
+- Perfil ausente: recuperar con la sesión del usuario, validar su identidad con `getUser`, insertar con `ignoreDuplicates` y valores sin privilegios. Mostrar error/reintento en lugar de un perfil ficticio o carga indefinida. No relajar RLS.
 - Plataforma: web responsive existente; React, TypeScript, Vite, Tailwind, Zustand, Supabase y jsPDF.
 - Navegación: conservar `/profile`, protegida por la sesión; añadir enlace visible en la cabecera para anchuras inferiores a 1024 px. La barra lateral conserva su enlace.
 - Dominio y datos: conservar `UserPreferences`, `Recipe` y `VisualElement`. Los pictogramas de ingredientes se preparan en memoria para el PDF, sin migraciones ni cambios de datos persistidos.

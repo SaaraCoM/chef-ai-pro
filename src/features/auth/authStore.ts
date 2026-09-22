@@ -13,6 +13,8 @@ interface AuthState {
   user: AppUser | null;
   profile: UserProfile | null;
   initialized: boolean;
+  profileLoading: boolean;
+  profileError: string | null;
   isPremium: boolean;
   hasCompletedOnboarding: boolean;
   init: () => void;
@@ -26,42 +28,43 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
   profile: null,
   initialized: false,
+  profileLoading: false,
+  profileError: null,
   isPremium: false,
   hasCompletedOnboarding: false,
   init: () => {
     authRepository.subscribe(async (u) => {
       const changedUser = get().user?.uid !== u?.uid;
-      set({ user: u, initialized: true, ...(changedUser ? { profile: null, isPremium: false, hasCompletedOnboarding: false } : {}) });
+      set({ user: u, initialized: true, ...(changedUser ? { profile: null, profileError: null, profileLoading: false, isPremium: false, hasCompletedOnboarding: false } : {}) });
       if (!u) {
-        set({ profile: null, isPremium: false, hasCompletedOnboarding: false });
+        set({ profile: null, profileLoading: false, profileError: null, isPremium: false, hasCompletedOnboarding: false });
         return;
       }
-      // defer to avoid Supabase deadlock inside auth state listener
+      // Defer to avoid Supabase deadlock inside the auth state listener.
       setTimeout(async () => {
-        for (let attempt = 0; attempt < 3; attempt += 1) {
-          try {
-            const profile = await profileService.get(u.uid);
-            if (get().user?.uid !== u.uid) return;
-            if (profile) {
-              set({ profile, isPremium: isPremium(profile), hasCompletedOnboarding: hasCompletedOnboarding(profile) });
-              return;
-            }
-          } catch (e) {
-            if (attempt === 2) console.error("Failed to load profile", e);
-          }
-          await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
-        }
-        console.error("Profile row was not available after authentication", { uid: u.uid });
+        if (get().user?.uid !== u.uid || get().profileLoading) return;
+        await get().refreshProfile().catch(() => undefined);
       }, 0);
     });
   },
   setUser: (u) => set({ user: u }),
-  setProfile: (profile) => set({ profile, isPremium: isPremium(profile), hasCompletedOnboarding: hasCompletedOnboarding(profile) }),
+  setProfile: (profile) => set({ profile, profileError: null, isPremium: isPremium(profile), hasCompletedOnboarding: hasCompletedOnboarding(profile) }),
   setHasCompletedOnboarding: (value) => set({ hasCompletedOnboarding: value }),
   refreshProfile: async () => {
     const u = get().user;
     if (!u) return;
-    const profile = await profileService.get(u.uid);
-    set({ profile, isPremium: isPremium(profile), hasCompletedOnboarding: hasCompletedOnboarding(profile) });
+    set({ profileLoading: true, profileError: null });
+    try {
+      const profile = await profileService.getOrCreate(u.uid);
+      if (get().user?.uid !== u.uid) return;
+      set({ profile, isPremium: isPremium(profile), hasCompletedOnboarding: hasCompletedOnboarding(profile) });
+    } catch (error) {
+      if (get().user?.uid === u.uid) {
+        set({ profileError: "No se pudo cargar tu perfil. Reinténtalo o vuelve a iniciar sesión." });
+      }
+      throw error;
+    } finally {
+      if (get().user?.uid === u.uid) set({ profileLoading: false });
+    }
   },
 }));

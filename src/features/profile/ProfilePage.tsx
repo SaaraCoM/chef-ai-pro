@@ -16,26 +16,18 @@ import { useTranslation } from "@/i18n/LanguageProvider";
 import { analyticsService } from "@/services/analyticsService";
 import { normalizeAppLanguage, SUPPORTED_LANGUAGES } from "@/models/language";
 import { SubscriptionManagement } from "./SubscriptionManagement";
+import { Button } from "@/components/ui/button";
 
 export default function ProfilePage() {
   const user = useAuthStore((s) => s.user);
   const profile = useAuthStore((s) => s.profile);
   const refreshProfile = useAuthStore((s) => s.refreshProfile);
+  const profileError = useAuthStore((s) => s.profileError);
+  const profileLoading = useAuthStore((s) => s.profileLoading);
   const [displayName, setDisplayName] = useState("");
   const [prefs, setPrefs] = useState<UserPreferences>(emptyPreferences());
   const [saving, setSaving] = useState(false);
   const { setLanguage, t, text } = useTranslation();
-  const accountProfile = profile ?? {
-    id: user?.uid ?? "",
-    email: user?.email ?? null,
-    displayName: user?.displayName ?? null,
-    plan: "free" as const,
-    isCreator: false,
-    subscriptionStatus: "none" as const,
-    stripeCustomerId: null,
-    stripeSubscriptionId: null,
-    preferences: emptyPreferences(),
-  };
 
   useEffect(() => {
     if (profile) {
@@ -44,12 +36,21 @@ export default function ProfilePage() {
     }
   }, [profile]);
 
-  if (!user) return <LoadingView label={text("Loading profile...", "Cargando perfil...")} />;
+  if (user && !profile && profileError) return (
+    <div role="alert" className="space-y-4">
+      <PageHeader title={text("My profile", "Mi perfil")} />
+      <p>{text("Your profile could not be loaded. Try again or sign in again.", "No se pudo cargar tu perfil. Reinténtalo o vuelve a iniciar sesión.")}</p>
+      <Button disabled={profileLoading} onClick={() => void refreshProfile().catch(() => undefined)}>
+        {text("Try again", "Reintentar")}
+      </Button>
+    </div>
+  );
+  if (!user || !profile) return <LoadingView label={text("Loading profile...", "Cargando perfil...")} />;
 
   const onSave = async () => {
     setSaving(true);
     try {
-      if (displayName.trim() && displayName !== (accountProfile.displayName ?? "")) {
+      if (displayName.trim() && displayName !== (profile.displayName ?? "")) {
         await profileService.updateDisplayName(user.uid, displayName.trim());
       }
       await profileService.updatePreferences(user.uid, prefs);
@@ -75,15 +76,15 @@ export default function ProfilePage() {
               <Input id="displayName" value={displayName} maxLength={60} onChange={(e) => setDisplayName(e.target.value)} />
             </div>
             <div className="space-y-2">
-              <Label>Email</Label>
-              <Input value={accountProfile.email ?? ""} disabled />
+              <Label htmlFor="profileEmail">Email</Label>
+              <Input id="profileEmail" value={profile.email ?? ""} disabled />
             </div>
           </div>
         </SectionCard>
 
         <SubscriptionManagement
-          hasStripeSubscription={Boolean(accountProfile.stripeSubscriptionId)}
-          isPremium={accountProfile.plan === "premium" || accountProfile.isCreator}
+          hasStripeSubscription={Boolean(profile.stripeSubscriptionId)}
+          isPremium={profile.plan === "premium" || profile.isCreator}
         />
 
         <SectionCard title={t("profile.languageTitle")} icon={<Languages className="h-5 w-5" />}>

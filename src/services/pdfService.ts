@@ -1,5 +1,14 @@
 import jsPDF from "jspdf";
 import type { Recipe } from "@/models/recipe";
+import type { VisualElement } from "@/models/visualElement";
+import { enrichRecipeWithPictograms } from "@/services/recipeVisualPersistenceService";
+
+export interface PdfOptions {
+  advanced?: boolean;
+  functionalDiversity?: boolean;
+  pictograms?: boolean;
+  onMissingPictograms?: () => void;
+}
 
 const MARGIN = 40;
 const LINE = 16;
@@ -10,7 +19,7 @@ async function imageDataFromUrl(url: string | undefined): Promise<{ data: string
   if (url.startsWith("data:image/webp")) return { data: url, format: "WEBP" };
   if (url.startsWith("data:image/png")) return { data: url, format: "PNG" };
   try {
-    const response = await fetch(url, { mode: "cors" });
+    const response = await fetch(url, { mode: "cors", signal: AbortSignal.timeout(9000) });
     if (!response.ok) return null;
     const blob = await response.blob();
     const format = blob.type === "image/jpeg" ? "JPEG" : blob.type === "image/webp" ? "WEBP" : blob.type === "image/png" ? "PNG" : null;
@@ -30,7 +39,10 @@ async function shrinkImage(image: { data: string; format: "JPEG" | "PNG" | "WEBP
   if (typeof Image === "undefined" || typeof document === "undefined") return image;
   return new Promise<typeof image>((resolve) => {
     const source = new Image();
+    const timeout = globalThis.setTimeout(() => resolve(image), 3000);
     source.onload = () => {
+      globalThis.clearTimeout(timeout);
+      try {
       const scale = Math.min(1, maxDimension / Math.max(source.naturalWidth, source.naturalHeight));
       if (scale === 1) {
         resolve(image);
@@ -46,8 +58,11 @@ async function shrinkImage(image: { data: string; format: "JPEG" | "PNG" | "WEBP
       }
       context.drawImage(source, 0, 0, canvas.width, canvas.height);
       resolve({ data: canvas.toDataURL("image/png"), format: "PNG" });
+      } catch {
+        resolve(image);
+      }
     };
-    source.onerror = () => resolve(image);
+    source.onerror = () => { globalThis.clearTimeout(timeout); resolve(image); };
     source.src = image.data;
   });
 }
@@ -83,13 +98,39 @@ function writeLines(doc: jsPDF, text: string, y: number, maxWidth: number, lh = 
 }
 
 export const pdfService = {
-  async buildBlob(recipe: Recipe, opts: { advanced?: boolean; functionalDiversity?: boolean } = {}): Promise<Blob> {
+  async buildBlob(recipe: Recipe, opts: PdfOptions = {}): Promise<Blob> {
     const advanced = opts.advanced !== false;
-    const accessible = opts.functionalDiversity === true;
+    const pictograms = opts.pictograms ?? opts.functionalDiversity === true;
+    const accessible = opts.functionalDiversity === true || pictograms;
+    const enriched = pictograms ? await enrichRecipeWithPictograms(recipe) : null;
+    if (enriched) recipe = enriched;
+    let missingPictograms = enriched?.pictogramsUnavailable ?? false;
+    const credits = new Set<string>();
+    const images = new Map<string, ReturnType<typeof imageDataFromUrl>>();
     const bodyLine = accessible ? 21 : LINE;
     const doc = new jsPDF({ unit: "pt", format: "a4" });
     const pageWidth = doc.internal.pageSize.getWidth();
     const contentWidth = pageWidth - MARGIN * 2;
+    const addPictograms = async (visuals: VisualElement[], position: number): Promise<number> => {
+      for (const visual of visuals.filter((item) => item.type === "pictogram").sort((a, b) => a.orderIndex - b.orderIndex).slice(0, 4)) {
+        if (!visual.url) { missingPictograms = true; continue; }
+        if (!images.has(visual.url)) images.set(visual.url, imageDataFromUrl(visual.url).then((image) => image ? shrinkImage(image, 192) : null));
+        const image = await images.get(visual.url);
+        if (!image) { missingPictograms = true; continue; }
+        position = ensureSpace(doc, position, 90);
+        try {
+          const { width, height } = doc.getImageProperties(image.data);
+          const scale = 64 / Math.max(width, height);
+          doc.addImage(image.data, image.format, MARGIN, position, width * scale, height * scale, undefined, "FAST");
+          position += 78;
+          position = writeLines(doc, visual.altText, position, contentWidth, bodyLine);
+          if (visual.attribution) {
+            credits.add(`${visual.attribution.author} | ${visual.attribution.sourceUrl}${visual.attribution.licenseUrl ? ` | ${visual.attribution.licenseUrl}` : ""}`);
+          }
+        } catch { missingPictograms = true; }
+      }
+      return position;
+    };
 
     // Cover
     doc.setFillColor(accessible ? 255 : 255, accessible ? 255 : 240, accessible ? 255 : 225);
@@ -135,20 +176,23 @@ export const pdfService = {
     doc.addPage();
     y = MARGIN;
     y = addHeading(doc, "Ingredientes", y, 18);
-    recipe.ingredients.forEach((ing) => {
+    doc.setFontSize(accessible ? 14 : 11);
+    for (const [index, ing] of recipe.ingredients.entries()) {
       const qty = ing.quantity ? `${ing.quantity} ${ing.unit}`.trim() : "";
       const line = `• ${qty ? qty + " — " : ""}${ing.name}`;
       y = writeLines(doc, line, y, contentWidth, bodyLine);
+      if (enriched) y = await addPictograms(enriched.ingredientVisuals[index] ?? [], y);
       if (ing.substitutions?.length) {
         doc.setTextColor(120, 100, 90);
         y = writeLines(doc, `   Sustituciones: ${ing.substitutions.join(", ")}`, y, contentWidth, accessible ? 19 : 14);
         doc.setTextColor(0, 0, 0);
       }
-    });
+    }
 
     y += 10;
     y = ensureSpace(doc, y, 60);
     y = addHeading(doc, "Utensilios", y, 18);
+    doc.setFontSize(accessible ? 14 : 11);
     recipe.tools.forEach((t) => {
       y = writeLines(doc, `• ${t.name}${t.alternative ? ` (alt: ${t.alternative})` : ""}`, y, contentWidth, bodyLine);
     });
@@ -156,27 +200,14 @@ export const pdfService = {
     y += 10;
     y = ensureSpace(doc, y, 60);
     y = addHeading(doc, "Preparación", y, 18);
+    doc.setFontSize(accessible ? 14 : 11);
     for (const [i, s] of recipe.steps.entries()) {
       y = ensureSpace(doc, y, 40);
       doc.setFont("helvetica", "bold");
-      doc.text(`${i + 1}. ${s.title || "Paso"}`, MARGIN, y);
+      y = writeLines(doc, `${i + 1}. ${s.title || "Paso"}`, y, contentWidth, bodyLine);
       doc.setFont("helvetica", "normal");
-      y += LINE;
       y = writeLines(doc, s.instruction || s.text, y, contentWidth, bodyLine);
-      if (accessible && s.visuals?.length) {
-        const visualUrls = s.visuals.filter((visual) => visual.type === "pictogram" && visual.url).slice(0, 4);
-        for (const visual of visualUrls) {
-          const visualImage = await imageDataFromUrl(visual.url).then((image) => image ? shrinkImage(image, 128) : null);
-          if (!visualImage) continue;
-          y = ensureSpace(doc, y, 72);
-          try {
-            doc.addImage(visualImage.data, visualImage.format, MARGIN, y, 56, 56, undefined, "FAST");
-            y += 62;
-          } catch {
-            // Keep the textual step when a pictogram cannot be embedded.
-          }
-        }
-      }
+      if (pictograms) y = await addPictograms(s.visuals ?? [], y);
       if (s.visualCue) {
         doc.setTextColor(0, 0, 0);
         y = writeLines(doc, `Señal visual: ${s.visualCue}`, y, contentWidth, accessible ? 19 : 14);
@@ -253,10 +284,20 @@ export const pdfService = {
       y = writeLines(doc, "Versión básica. Hazte Premium para incluir técnicas, errores comunes y variaciones.", y + 10, contentWidth, 14);
     }
 
+    if (credits.size) {
+      y = ensureSpace(doc, y, 60);
+      y = addHeading(doc, "Créditos de pictogramas", y, 16);
+      credits.forEach((credit) => { y = writeLines(doc, credit, y, contentWidth, 16); });
+    }
+    if (missingPictograms) {
+      y = ensureSpace(doc, y, 60);
+      writeLines(doc, "Algunos pictogramas no están disponibles. Se conserva la receta escrita.", y, contentWidth, 16);
+      opts.onMissingPictograms?.();
+    }
     return doc.output("blob");
   },
 
-  async download(recipe: Recipe, opts: { advanced?: boolean; functionalDiversity?: boolean } = {}) {
+  async download(recipe: Recipe, opts: PdfOptions = {}) {
     const blob = await this.buildBlob(recipe, opts);
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -269,7 +310,8 @@ export const pdfService = {
     URL.revokeObjectURL(url);
   },
 
-  async share(recipe: Recipe, opts: { advanced?: boolean; functionalDiversity?: boolean } = {}): Promise<boolean> {
+  async share(recipe: Recipe, opts: PdfOptions = {}): Promise<boolean> {
+    if (!navigator.share || !navigator.canShare?.({ files: [new File([], "receta.pdf", { type: "application/pdf" })] })) return false;
     const blob = await this.buildBlob(recipe, opts);
     const file = new File([blob], `${recipe.title}.pdf`, { type: "application/pdf" });
     const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };

@@ -1564,9 +1564,8 @@ REPARACION: devuelve un JSON de receta mas corto, completo y parseable. Maximo 6
 
     return this.uniqueModels([
       ...configured,
-      "xai/grok-4.1-fast-non-reasoning",
       "openai/gpt-4.1-mini",
-      "openai/gpt-5-mini",
+      "xai/grok-4.1-fast-non-reasoning",
     ]);
   }
 

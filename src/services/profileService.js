@@ -62,6 +62,32 @@ const SELECT_COLS_LEGACY =
   "id, email, display_name, plan, is_creator, subscription_status, stripe_customer_id, stripe_subscription_id, preferences";
 
 export const profileService = {
+  async getOrCreate(uid) {
+    const existing = await this.get(uid);
+    if (existing) return existing;
+
+    // Repair through the user's session and RLS without overwriting a profile
+    // or copying privileges from editable user metadata.
+    const { data, error: authError } = await supabase.auth.getUser();
+    if (authError) throw authError;
+    if (!data.user || data.user.id !== uid) throw new Error("No se pudo verificar la sesión. Vuelve a iniciar sesión.");
+    const metadata = _nullishCoalesce(data.user.user_metadata, () => ( {}));
+    const name = _nullishCoalesce(metadata.display_name, () => ( metadata.full_name));
+    const { error } = await supabase.from("profiles").upsert({
+      id: uid,
+      email: _nullishCoalesce(data.user.email, () => ( null)),
+      display_name: typeof name === "string" ? name.trim().slice(0, 60) : null,
+      preferences: normalizePreferences(metadata.preferences) ,
+      plan: "free",
+      is_creator: false,
+      subscription_status: "none",
+    }, { onConflict: "id", ignoreDuplicates: true });
+    if (error) throw error;
+    const profile = await this.get(uid);
+    if (!profile) throw new Error("No se pudo recuperar tu perfil. Reinténtalo.");
+    return profile;
+  },
+
   async get(uid) {
     const { data, error } = await supabase
       .from("profiles")

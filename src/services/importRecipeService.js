@@ -11,6 +11,46 @@ import { recipeSchema, } from "@/models/recipe";
 
 
 
+
+const spanishVerbInfinitives = [
+  [/\b(corta|cortar|cort[aáeéiíoouú]s?|cortad)\b/giu, "cortar"],
+  [/\b(pica|picar|picas|picad)\b/giu, "picar"],
+  [/\b(lava|lavar|lavas|lavad)\b/giu, "lavar"],
+  [/\b(pela|pelar|pelas|pelad)\b/giu, "pelar"],
+  [/\b(mezcla|mezclar|mezclas|mezclad)\b/giu, "mezclar"],
+  [/\b(remueve|remover|remueves|removed)\b/giu, "remover"],
+  [/\b(añade|añadir|añades|añadid|agrega|agregar|agregas|agregad)\b/giu, "añadir"],
+  [/\b(incorpora|incorporar|incorporas|incorporad)\b/giu, "incorporar"],
+  [/\b(cocina|cocinar|cocinas|cocinad)\b/giu, "cocinar"],
+  [/\b(calienta|calentar|calientas|calentad)\b/giu, "calentar"],
+  [/\b(hierve|hervir|hierves|hervid)\b/giu, "hervir"],
+  [/\b(hornea|hornear|horneas|hornead)\b/giu, "hornear"],
+  [/\b(vierte|verter|viertes|vertid)\b/giu, "verter"],
+  [/\b(coloca|colocar|colocas|colocad)\b/giu, "colocar"],
+  [/\b(sirve|servir|sirves|servid)\b/giu, "servir"],
+  [/\b(deja|dejar|dejas|dejad)\b/giu, "dejar"],
+  [/\b(retira|retirar|retiras|retirad)\b/giu, "retirar"],
+  [/\b(comprueba|comprobar|compruebas|comprobad)\b/giu, "comprobar"],
+  [/\b(sazona|sazonar|sazonas|sazonad)\b/giu, "sazonar"],
+  [/\b(bate|batir|bates|batid)\b/giu, "batir"],
+  [/\b(amas[aá]|amasar|amasas|amasad)\b/giu, "amasar"],
+];
+
+export function normalizeTextForPictograms(value) {
+  return spanishVerbInfinitives.reduce((result, [pattern, infinitive]) => result.replace(pattern, infinitive), value);
+}
+
+export function normalizeRecipeForFunctionalDiversity(recipe) {
+  return {
+    ...recipe,
+    steps: recipe.steps.map((step) => ({
+      ...step,
+      instruction: normalizeTextForPictograms(step.instruction),
+      text: normalizeTextForPictograms(step.text),
+    })),
+  };
+}
+
 export function shouldUseDirectImportApi(input) {
   if (input.documentDataUrl) return true;
   if (!input.url) return false;
@@ -215,7 +255,8 @@ async function parseWithVercelApi(input) {
     throw new AppError(_optionalChain([data, 'optionalAccess', _7 => _7.error]) || "No se pudo interpretar la receta", "import/vercel-empty");
   }
 
-  return normalizeRecipeJson(data.recipe);
+  const recipe = normalizeRecipeJson(data.recipe);
+  return input.functionalDiversity ? normalizeRecipeForFunctionalDiversity(recipe) : recipe;
 }
 
 async function functionErrorMessage(error) {
@@ -240,14 +281,15 @@ async function functionErrorMessage(error) {
 export class ImportRecipeService {
   async parse(input) {
     const localJsonRecipe = parseRecipeJsonText(input.text);
-    if (localJsonRecipe) return localJsonRecipe;
+    if (localJsonRecipe) return input.functionalDiversity ? normalizeRecipeForFunctionalDiversity(localJsonRecipe) : localJsonRecipe;
     if (shouldUseDirectImportApi(input)) return parseWithVercelApi(input);
 
     try {
       const { data, error } = await supabase.functions.invoke("import-recipe", { body: input });
       if (error) throw new AppError(await functionErrorMessage(error), "import/request", error);
       if (!_optionalChain([data, 'optionalAccess', _8 => _8.recipe])) throw new AppError(_optionalChain([data, 'optionalAccess', _9 => _9.error]) || "No se pudo interpretar la receta", "import/empty");
-      return normalizeRecipeJson(data.recipe);
+      const recipe = normalizeRecipeJson(data.recipe);
+      return input.functionalDiversity ? normalizeRecipeForFunctionalDiversity(recipe) : recipe;
     } catch (edgeError) {
       const message = edgeError instanceof AppError
         ? `${edgeError.message} ${_nullishCoalesce(edgeError.code, () => ( ""))}`

@@ -539,11 +539,12 @@ function getImportModel(): string {
     || "xai/grok-4.1-fast-non-reasoning";
 }
 
-function buildImportPrompt(sourceUrl: string, sourceText: string, language: AppLanguage): string {
+function buildImportPrompt(sourceUrl: string, sourceText: string, language: AppLanguage, functionalDiversity = false): string {
   return `Idioma obligatorio de toda la receta traducida: ${getLanguagePromptName(language)}.
 URL original: ${sourceUrl || "(sin URL)"}
 Texto de receta:
 ${sourceText.slice(0, 18000)}
+${functionalDiversity ? "\nEl usuario tiene diversidad funcional: escribe todos los verbos de los pasos en infinitivo para facilitar su traduccion a pictogramas.\n" : ""}
 
 Devuelve solo JSON con este esquema:
 ${SCHEMA}
@@ -597,6 +598,7 @@ async function parseWithAiGateway(
   sourceText: string,
   language: AppLanguage,
   media?: { mimeType: string; data: string } | null,
+  functionalDiversity = false,
 ) {
   const gatewayEnv = new AiGatewayEnvironment();
   gatewayEnv.ensureAliases();
@@ -607,7 +609,7 @@ async function parseWithAiGateway(
   const languageModel = apiKey
     ? createGateway({ apiKey }).languageModel(model)
     : gateway.languageModel(model);
-  const prompt = buildImportPrompt(sourceUrl, sourceText, language);
+  const prompt = buildImportPrompt(sourceUrl, sourceText, language, functionalDiversity);
   const { text } = await generateText({
     model: languageModel,
     system: SYSTEM_PROMPT,
@@ -653,6 +655,7 @@ async function parseWithGemini(
   language: AppLanguage,
   media?: { mimeType: string; data: string } | null,
   youtubeVideoUrl?: string,
+  functionalDiversity = false,
 ) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -663,8 +666,8 @@ async function parseWithGemini(
     ? "Documento PDF de una receta. Extrae la primera receta completa, incluidos titulo, ingredientes, pasos, raciones y tiempos. No inventes cantidades que no aparezcan."
     : "Foto de una receta. Extrae titulo, ingredientes, pasos, raciones y tiempos visibles. Si algo no se ve, marca cantidades ambiguas con quantity=0 y unit=\"\".";
   const prompt = media
-    ? buildImportPrompt(sourceUrl, sourceText || mediaInstruction, language)
-    : buildImportPrompt(sourceUrl, sourceText, language);
+    ? buildImportPrompt(sourceUrl, sourceText || mediaInstruction, language, functionalDiversity)
+    : buildImportPrompt(sourceUrl, sourceText, language, functionalDiversity);
   const parts: Array<Record<string, unknown>> = [];
   if (media) {
     parts.push({ inline_data: { mime_type: media.mimeType, data: media.data } });
@@ -766,28 +769,29 @@ async function parseWithProviderFallback(
   language: AppLanguage,
   media?: { mimeType: string; data: string } | null,
   youtubeVideoUrl?: string,
+  functionalDiversity = false,
 ) {
   if (!media && !youtubeVideoUrl) {
     try {
-      return await parseWithAiGateway(sourceUrl, sourceText, language);
+      return await parseWithAiGateway(sourceUrl, sourceText, language, null, functionalDiversity);
     } catch (error) {
       if (!shouldUseGeminiFallback(error)) throw error;
       console.error("AI Gateway import provider failed; using Gemini fallback", {
         error: error instanceof Error ? error.message : error,
       });
-      return parseWithGemini(sourceUrl, sourceText, language, media);
+      return parseWithGemini(sourceUrl, sourceText, language, media, undefined, functionalDiversity);
     }
   }
 
   try {
-    return await parseWithGemini(sourceUrl, sourceText, language, media, youtubeVideoUrl);
+    return await parseWithGemini(sourceUrl, sourceText, language, media, youtubeVideoUrl, functionalDiversity);
   } catch (error) {
     if (!shouldUseAiGatewayFallback(error)) throw error;
     console.error("Gemini import provider failed; using AI Gateway fallback", {
       error: error instanceof Error ? error.message : error,
     });
     if (youtubeVideoUrl) throw error;
-    return parseWithAiGateway(sourceUrl, sourceText, language, media);
+    return parseWithAiGateway(sourceUrl, sourceText, language, media, functionalDiversity);
   }
 }
 
@@ -849,6 +853,7 @@ export default async function handler(req: any, res: any) {
     const image = parseImageDataUrl(body.imageDataUrl);
     const document = parsePdfDataUrl(body.documentDataUrl);
     const media = document ?? image;
+    const functionalDiversity = body.functionalDiversity === true;
     const language: AppLanguage = "es";
     const youtubeVideoUrl = youtubeIdFromUrl(sourceUrl) ? sourceUrl : "";
 
@@ -899,7 +904,7 @@ export default async function handler(req: any, res: any) {
       return;
     }
 
-    const recipe = await parseWithProviderFallback(sourceUrl, sourceText, language, media, youtubeVideoUrl);
+    const recipe = await parseWithProviderFallback(sourceUrl, sourceText, language, media, youtubeVideoUrl, functionalDiversity);
     await applyRecipeQuota(userId, true);
     res.status(200).json({ recipe });
   } catch (error) {

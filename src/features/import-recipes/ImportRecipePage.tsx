@@ -263,6 +263,7 @@ export default function ImportRecipePage() {
         imageDataUrl: imageDataUrl || undefined,
         documentDataUrl: documentDataUrl || undefined,
         language: "es",
+        functionalDiversity: profile?.preferences.functionalDiversity === true,
       });
       setDraft(recipe);
       analyticsService.capture("recipe_imported", {

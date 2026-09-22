@@ -43,7 +43,7 @@ async function callEdgeImage(prompt) {
   }
 }
 
-async function callVercelImage(prompt) {
+async function callVercelImage(prompt, type) {
   try {
     const { data: sessionData } = await supabase.auth.getSession();
     const accessToken = _optionalChain([sessionData, 'access', _4 => _4.session, 'optionalAccess', _5 => _5.access_token]);
@@ -55,7 +55,7 @@ async function callVercelImage(prompt) {
         "Authorization": `Bearer ${accessToken}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ prompt }),
+      body: JSON.stringify({ prompt, description: prompt, type }),
     });
 
     const data = await response.json().catch(() => null);
@@ -82,8 +82,8 @@ async function callVercelImage(prompt) {
   }
 }
 
-async function callImage(prompt) {
-  const vercel = await callVercelImage(prompt);
+async function callImage(prompt, type) {
+  const vercel = await callVercelImage(prompt, type);
   if (vercel.rateLimited) return null;
   const imageUrl = await _asyncNullishCoalesce(vercel.imageUrl, async () => ( (vercel.retryable ? (await callEdgeImage(prompt)).imageUrl : null)));
   if (!imageUrl) return null;
@@ -104,12 +104,12 @@ function isRetryableImageError(error) {
 export const recipeImageService = {
   async forRecipe(recipe) {
     const prompt = `Foto realista y apetitosa de un plato emplatado profesionalmente: "${recipe.title}". ${recipe.summary.whatItIs}. Estilo fotografía gastronómica, luz natural, fondo desenfocado, primer plano del plato. Sin texto.`;
-    return callImage(prompt);
+    return callImage(prompt, "COVER");
   },
 
   async forStep(recipe, step, index) {
     const ing = _optionalChain([step, 'access', _10 => _10.stepIngredients, 'optionalAccess', _11 => _11.slice, 'call', _12 => _12(0, 6), 'access', _13 => _13.join, 'call', _14 => _14(", ")]) || "";
     const prompt = `Detailed culinary process photograph for step ${index + 1} of recipe "${recipe.title}". Show exactly this action: ${step.text}. Visible ingredients: ${ing || "the ingredients named in the instruction"}. Realistic food photography, clear hands and utensils, overhead or 45-degree view, natural light, accurate food textures, no text, no logos, no decorative plating that hides the action.`;
-    return callImage(prompt);
+    return callImage(prompt, "STEP_REFERENCE");
   },
 };

@@ -1,13 +1,15 @@
 import { guardCors } from "../server/cors.js";
-import { createGateway, gateway, generateImage } from "ai";
 import { createClient } from "@supabase/supabase-js";
-import { AiGatewayEnvironment } from "../server/aiGatewayEnv.js";
 import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "../server/supabaseEnv.js";
 import { assertUserRateLimit, retryAfterForRateLimit, sourceForRateLimit, statusForRateLimit } from "../server/rateLimit.js";
 import { sanitizeText } from "../server/inputSanitizer.js";
+import { generateRecipeImage, type ImageGenerationOptions, type RecipeImageType } from "../lib/image-service.js";
 
 interface ImageRequestBody {
   prompt?: string;
+  type?: RecipeImageType;
+  description?: string;
+  parameters?: ImageGenerationOptions;
 }
 
 class ImageRequestReader {
@@ -25,12 +27,13 @@ class ImageRequestReader {
 }
 
 class ImagePromptValidator {
-  validate(body: ImageRequestBody): string {
-    const prompt = sanitizeText(body.prompt, 1200);
-    if (!prompt || prompt.length > 2000) {
+  validate(body: ImageRequestBody): { type: RecipeImageType; description: string; parameters: ImageGenerationOptions } {
+    const description = sanitizeText(body.description || body.prompt, 1200);
+    const type = body.type ?? "STEP_REFERENCE";
+    if (!description || description.length > 2000 || !["COVER", "STEP_REFERENCE", "ARASSAC_PICTOGRAM"].includes(type)) {
       throw new Error("Prompt invalido");
     }
-    return prompt;
+    return { type, description, parameters: body.parameters ?? {} };
   }
 }
 
@@ -58,117 +61,10 @@ class SupabaseImageGuard {
   }
 }
 
-class AiGatewayImageProvider {
-  private readonly gatewayEnv = new AiGatewayEnvironment();
-
-  async generate(prompt: string): Promise<string> {
-    this.gatewayEnv.ensureAliases();
-    this.gatewayEnv.assertConfigured();
-    this.gatewayEnv.warnIfLocalGatewayEnvIsMissing();
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 22000);
-
-    try {
-      const result = await generateImage({
-        model: this.getImageModel(),
-        prompt,
-        n: 1,
-        size: "1024x1024",
-        maxRetries: 0,
-        abortSignal: controller.signal,
-      });
-
-      if (!result.image?.base64) throw new Error("No image returned");
-      return `data:${result.image.mediaType || "image/png"};base64,${result.image.base64}`;
-    } finally {
-      clearTimeout(timeout);
-    }
-  }
-
-  private getModel(): string {
-    return process.env.AI_GATEWAY_IMAGE_MODEL
-      || process.env.DEEPSEEK_IMAGE_MODEL
-      || "black-forest-labs/flux-schnell";
-  }
-
-  private getImageModel() {
-    const model = this.getModel();
-    const apiKey = this.gatewayEnv.getApiKey();
-    if (apiKey) return createGateway({ apiKey }).imageModel(model);
-    return gateway.imageModel(model);
-  }
-}
-
-class GeminiImageProvider {
-  async generate(prompt: string): Promise<string> {
-    const apiKey = this.getApiKey();
-    if (!apiKey) throw new Error("Falta GEMINI_API_KEY en Vercel.");
-
-    const model = "gemini-2.5-flash-image";
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 18000);
-
-    try {
-      const response = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: controller.signal,
-        body: JSON.stringify({
-          contents: [{ role: "user", parts: [{ text: prompt }] }],
-          generationConfig: { responseModalities: ["IMAGE", "TEXT"] },
-        }),
-      });
-
-      if (response.status === 429) throw new Error("Demasiadas solicitudes, espera un momento.");
-      if (!response.ok) {
-        const details = await response.text().catch(() => "");
-        console.error("Gemini image provider error", {
-          status: response.status,
-          details: details.slice(0, 1000),
-        });
-        throw new Error(`Provider status ${response.status}`);
-      }
-
-      const data = await response.json();
-      const imageUrl = this.extractImageUrl(data);
-      if (!imageUrl) throw new Error("No image returned");
-      return imageUrl;
-    } finally {
-      clearTimeout(timeout);
-    }
-  }
-
-  private getApiKey(): string {
-    return process.env.GEMINI_API_KEY
-      || process.env.GOOGLE_API_KEY
-      || process.env.GOOGLE_GENERATIVE_AI_API_KEY
-      || "";
-  }
-
-  private extractImageUrl(data: any): string {
-    const parts = data?.candidates?.[0]?.content?.parts;
-    if (!Array.isArray(parts)) return "";
-
-    for (const part of parts) {
-      const inline = part?.inlineData ?? part?.inline_data;
-      if (inline?.data) {
-        const mime = inline.mimeType ?? inline.mime_type ?? "image/png";
-        return `data:${mime};base64,${inline.data}`;
-      }
-    }
-
-    return "";
-  }
-}
-
 class GenerateRecipeImageHandler {
   private readonly reader = new ImageRequestReader();
   private readonly validator = new ImagePromptValidator();
   private readonly guard = new SupabaseImageGuard();
-  private readonly provider = new AiGatewayImageProvider();
-  private readonly geminiFallback = new GeminiImageProvider();
-
   async handle(req: any, res: any): Promise<void> {
     if (req.method !== "POST") {
       res.status(405).json({ error: "Metodo no permitido" });
@@ -176,11 +72,15 @@ class GenerateRecipeImageHandler {
     }
 
     try {
-      const prompt = this.validator.validate(this.reader.read(req));
+      const imageRequest = this.validator.validate(this.reader.read(req));
       const userId = await this.guard.assertAuthenticatedUser(this.guard.getAuthHeader(req));
       await assertUserRateLimit(userId, "api:generate-recipe-image");
-      const imageUrl = await this.generateImage(prompt);
-      res.status(200).json({ imageUrl });
+      const result = await generateRecipeImage({
+        type: imageRequest.type,
+        promptText: imageRequest.description,
+        options: imageRequest.parameters,
+      });
+      res.status(200).json({ ...result, imageUrl: result.imageUrl });
     } catch (error) {
       const status = this.statusFor(error);
       const retryAfterSeconds = this.retryAfterSeconds(status, error);
@@ -197,17 +97,6 @@ class GenerateRecipeImageHandler {
           source: this.errorSource(status, error),
         },
       });
-    }
-  }
-
-  private async generateImage(prompt: string): Promise<string> {
-    try {
-      return await this.provider.generate(prompt);
-    } catch (error) {
-      console.error("AI Gateway image provider failed; using Gemini image fallback", {
-        error: error instanceof Error ? error.message : error,
-      });
-      return this.geminiFallback.generate(prompt);
     }
   }
 
@@ -283,7 +172,7 @@ class GenerateRecipeImageHandler {
 
 const handler = new GenerateRecipeImageHandler();
 
-export default async function generateRecipeImage(req: any, res: any) {
+export default async function generateRecipeImageEndpoint(req: any, res: any) {
   if (!guardCors(req, res)) return;
   await handler.handle(req, res);
 }

@@ -43,7 +43,7 @@ async function callEdgeImage(prompt: string): Promise<ImageCallResult> {
   }
 }
 
-async function callVercelImage(prompt: string): Promise<ImageCallResult> {
+async function callVercelImage(prompt: string, type: "COVER" | "STEP_REFERENCE" | "ARASSAC_PICTOGRAM"): Promise<ImageCallResult> {
   try {
     const { data: sessionData } = await supabase.auth.getSession();
     const accessToken = sessionData.session?.access_token;
@@ -55,7 +55,7 @@ async function callVercelImage(prompt: string): Promise<ImageCallResult> {
         "Authorization": `Bearer ${accessToken}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ prompt }),
+      body: JSON.stringify({ prompt, description: prompt, type }),
     });
 
     const data = await response.json().catch(() => null);
@@ -82,8 +82,8 @@ async function callVercelImage(prompt: string): Promise<ImageCallResult> {
   }
 }
 
-async function callImage(prompt: string): Promise<string | null> {
-  const vercel = await callVercelImage(prompt);
+async function callImage(prompt: string, type: "COVER" | "STEP_REFERENCE" | "ARASSAC_PICTOGRAM"): Promise<string | null> {
+  const vercel = await callVercelImage(prompt, type);
   if (vercel.rateLimited) return null;
   const imageUrl = vercel.imageUrl ?? (vercel.retryable ? (await callEdgeImage(prompt)).imageUrl : null);
   if (!imageUrl) return null;
@@ -104,12 +104,12 @@ function isRetryableImageError(error: unknown): boolean {
 export const recipeImageService = {
   async forRecipe(recipe: Recipe): Promise<string | null> {
     const prompt = `Foto realista y apetitosa de un plato emplatado profesionalmente: "${recipe.title}". ${recipe.summary.whatItIs}. Estilo fotografía gastronómica, luz natural, fondo desenfocado, primer plano del plato. Sin texto.`;
-    return callImage(prompt);
+    return callImage(prompt, "COVER");
   },
 
   async forStep(recipe: Recipe, step: RecipeStep, index: number): Promise<string | null> {
     const ing = step.stepIngredients?.slice(0, 6).join(", ") || "";
     const prompt = `Detailed culinary process photograph for step ${index + 1} of recipe "${recipe.title}". Show exactly this action: ${step.text}. Visible ingredients: ${ing || "the ingredients named in the instruction"}. Realistic food photography, clear hands and utensils, overhead or 45-degree view, natural light, accurate food textures, no text, no logos, no decorative plating that hides the action.`;
-    return callImage(prompt);
+    return callImage(prompt, "STEP_REFERENCE");
   },
 };

@@ -26,6 +26,32 @@ async function imageDataFromUrl(url) {
   }
 }
 
+async function shrinkImage(image, maxDimension) {
+  if (typeof Image === "undefined" || typeof document === "undefined") return image;
+  return new Promise((resolve) => {
+    const source = new Image();
+    source.onload = () => {
+      const scale = Math.min(1, maxDimension / Math.max(source.naturalWidth, source.naturalHeight));
+      if (scale === 1) {
+        resolve(image);
+        return;
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(source.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(source.naturalHeight * scale));
+      const context = canvas.getContext("2d");
+      if (!context) {
+        resolve(image);
+        return;
+      }
+      context.drawImage(source, 0, 0, canvas.width, canvas.height);
+      resolve({ data: canvas.toDataURL("image/png"), format: "PNG" });
+    };
+    source.onerror = () => resolve(image);
+    source.src = image.data;
+  });
+}
+
 function addHeading(doc, text, y, size = 16) {
   doc.setFont("helvetica", "bold");
   doc.setFontSize(size);
@@ -140,7 +166,7 @@ export const pdfService = {
       if (accessible && _optionalChain([s, 'access', _6 => _6.visuals, 'optionalAccess', _7 => _7.length])) {
         const visualUrls = s.visuals.filter((visual) => visual.type === "pictogram" && visual.url).slice(0, 4);
         for (const visual of visualUrls) {
-          const visualImage = await imageDataFromUrl(visual.url);
+          const visualImage = await imageDataFromUrl(visual.url).then((image) => image ? shrinkImage(image, 128) : null);
           if (!visualImage) continue;
           y = ensureSpace(doc, y, 72);
           try {

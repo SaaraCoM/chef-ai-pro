@@ -428,6 +428,7 @@ export default function CookModePage() {
                   onVisualModeChange={setVisualOverride}
                   language={language}
                   generatingReferenceImage={Boolean(generatingStepImages[stepIdx])}
+                  onVisualsResolved={(visuals) => void persistStepVisuals(stepIdx, visuals)}
                   onToggleBowlItem={toggleBowlItem}
                   onAddAllToBowl={addAllToBowl}
                   onToggleCheck={toggleCheck}
@@ -640,6 +641,7 @@ function StepGameSlide(props: {
   onVisualModeChange: (mode: VisualMode) => void;
   language: string;
   generatingReferenceImage: boolean;
+  onVisualsResolved: (visuals: VisualElement[]) => void;
   onToggleBowlItem: (item: string) => void;
   onAddAllToBowl: () => void;
   onToggleCheck: (item: string) => void;
@@ -668,6 +670,7 @@ function StepGameSlide(props: {
     onVisualModeChange,
     language,
     generatingReferenceImage,
+    onVisualsResolved,
     onToggleBowlItem,
     onAddAllToBowl,
     onToggleCheck,
@@ -716,7 +719,7 @@ function StepGameSlide(props: {
               onModeChange={onVisualModeChange}
               initialVisuals={step.visuals}
               stepImageUrl={step.imageUrl}
-              onVisualsResolved={(visuals) => void persistStepVisuals(stepIdx, visuals)}
+              onVisualsResolved={onVisualsResolved}
             />
             {premiumMode && visualMode === "photos" ? (
               <StepReferenceImage

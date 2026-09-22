@@ -60,6 +60,10 @@ export default async function handler(req: Request, res: Response): Promise<void
     }
     if (error instanceof VisualProviderError) {
       if (error.retryAfter) res.setHeader("Retry-After", String(error.retryAfter));
+      if (parsed.data.mode === "pictograms") {
+        res.status(200).json({ visuals: [] });
+        return;
+      }
       res.status(error.status).json({ error: error.code }); return;
     }
     res.status(502).json({ error: "VISUAL_PROVIDER_UNAVAILABLE" });

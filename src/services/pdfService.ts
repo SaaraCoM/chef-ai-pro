@@ -26,6 +26,32 @@ async function imageDataFromUrl(url: string | undefined): Promise<{ data: string
   }
 }
 
+async function shrinkImage(image: { data: string; format: "JPEG" | "PNG" | "WEBP" }, maxDimension: number) {
+  if (typeof Image === "undefined" || typeof document === "undefined") return image;
+  return new Promise<typeof image>((resolve) => {
+    const source = new Image();
+    source.onload = () => {
+      const scale = Math.min(1, maxDimension / Math.max(source.naturalWidth, source.naturalHeight));
+      if (scale === 1) {
+        resolve(image);
+        return;
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(source.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(source.naturalHeight * scale));
+      const context = canvas.getContext("2d");
+      if (!context) {
+        resolve(image);
+        return;
+      }
+      context.drawImage(source, 0, 0, canvas.width, canvas.height);
+      resolve({ data: canvas.toDataURL("image/png"), format: "PNG" });
+    };
+    source.onerror = () => resolve(image);
+    source.src = image.data;
+  });
+}
+
 function addHeading(doc: jsPDF, text: string, y: number, size = 16): number {
   doc.setFont("helvetica", "bold");
   doc.setFontSize(size);
@@ -140,7 +166,7 @@ export const pdfService = {
       if (accessible && s.visuals?.length) {
         const visualUrls = s.visuals.filter((visual) => visual.type === "pictogram" && visual.url).slice(0, 4);
         for (const visual of visualUrls) {
-          const visualImage = await imageDataFromUrl(visual.url);
+          const visualImage = await imageDataFromUrl(visual.url).then((image) => image ? shrinkImage(image, 128) : null);
           if (!visualImage) continue;
           y = ensureSpace(doc, y, 72);
           try {

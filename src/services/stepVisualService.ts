@@ -3,8 +3,13 @@ import { supabase } from "@/integrations/supabase/client";
 import { normalizeAppLanguage } from "@/models/language";
 import type { VisualElement } from "@/models/visualElement";
 
+const imageUrlSchema = z.union([
+  z.literal(""),
+  z.string().url(),
+  z.string().regex(/^data:image\/(?:png|jpeg|webp|gif);base64,[a-z0-9+/=\s]+$/i),
+]);
 const responseSchema = z.object({ visuals: z.array(z.object({
-  id: z.string(), url: z.union([z.literal(""), z.string().url()]), altText: z.string(),
+  id: z.string(), url: imageUrlSchema, altText: z.string(),
   type: z.enum(["pictogram", "photo"]), orderIndex: z.number().int().nonnegative(),
   attribution: z.object({ author: z.string(), sourceUrl: z.string().url(), licenseUrl: z.string().url().optional() }).optional(),
 })).max(4) });

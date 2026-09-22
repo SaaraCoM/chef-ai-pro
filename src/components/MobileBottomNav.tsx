@@ -1,5 +1,5 @@
 import { NavLink } from "react-router-dom";
-import { CalendarDays, FileDown, Refrigerator, Sparkles, BookMarked } from "lucide-react";
+import { CalendarDays, FileDown, Refrigerator, Sparkles, BookMarked, User } from "lucide-react";
 import { useAuthStore } from "@/features/auth/authStore";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "@/i18n/LanguageProvider";
@@ -11,6 +11,7 @@ const items = [
   { to: "/fridge", english: "My fridge", spanish: "Mi nevera", icon: Refrigerator },
   { to: "/import", english: "Import", spanish: "Importar", icon: FileDown },
   { to: "/planner", english: "Weekly plan", spanish: "Plan semanal", icon: CalendarDays },
+  { to: "/profile", english: "Profile", spanish: "Perfil", icon: User },
 ];
 
 export function MobileBottomNav() {

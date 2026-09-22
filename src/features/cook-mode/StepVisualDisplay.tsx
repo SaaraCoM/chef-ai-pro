@@ -38,7 +38,7 @@ export function StepVisualDisplay({ stepText, ingredients, mode, onModeChange, i
     queryKey: ["step-visuals", userId, stepText, ingredients, language, mode],
     enabled: !!userId && mode === "pictograms" && !hasPersistedModeVisuals,
     queryFn: ({ signal }) => cookModeVisualAdapter.getVisualsForStep(stepText, ingredients, language, mode === "pictograms", signal),
-    staleTime: 60 * 60 * 1000, gcTime: 60 * 60 * 1000, retry: 1, retryDelay: 500, refetchOnWindowFocus: false,
+    staleTime: 60 * 60 * 1000, gcTime: 60 * 60 * 1000, retry: 0, refetchOnWindowFocus: false,
   });
   const visuals = hasPersistedModeVisuals
     ? mode === "photos" && aiPhoto

@@ -585,7 +585,7 @@ export function parseImageDataUrl(value: unknown): { mimeType: string; data: str
 }
 
 export function parsePdfDataUrl(value: unknown): { mimeType: "application/pdf"; data: string } | null {
-  const parsed = parseBase64DataUrl(value, ["application/pdf"], 3 * 1024 * 1024);
+  const parsed = parseBase64DataUrl(value, ["application/pdf"], 10 * 1024 * 1024);
   if (!parsed) return null;
   const bytes = Buffer.from(parsed.data, "base64");
   if (bytes.subarray(0, 5).toString("ascii") !== "%PDF-") return null;
@@ -857,7 +857,7 @@ export default async function handler(req: any, res: any) {
       return;
     }
     if (body.documentDataUrl && !document) {
-      res.status(400).json({ error: "El PDF no es valido o supera el limite de 3 MB." });
+      res.status(400).json({ error: "El PDF no es valido o supera el limite de 10 MB." });
       return;
     }
 

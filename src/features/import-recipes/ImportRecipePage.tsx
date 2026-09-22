@@ -40,7 +40,7 @@ import { requestStepVisuals } from "@/services/stepVisualService";
 import { recipeImageStorageService } from "@/services/recipeImageStorageService";
 
 const MAX_IMAGE_SIZE_MB = 8;
-const MAX_PDF_SIZE_MB = 3;
+const MAX_PDF_SIZE_MB = 10;
 
 function fileToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {

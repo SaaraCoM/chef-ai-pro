@@ -25,6 +25,17 @@ export default function ProfilePage() {
   const [prefs, setPrefs] = useState<UserPreferences>(emptyPreferences());
   const [saving, setSaving] = useState(false);
   const { setLanguage, t, text } = useTranslation();
+  const accountProfile = profile ?? {
+    id: user?.uid ?? "",
+    email: user?.email ?? null,
+    displayName: user?.displayName ?? null,
+    plan: "free" as const,
+    isCreator: false,
+    subscriptionStatus: "none" as const,
+    stripeCustomerId: null,
+    stripeSubscriptionId: null,
+    preferences: emptyPreferences(),
+  };
 
   useEffect(() => {
     if (profile) {
@@ -33,12 +44,12 @@ export default function ProfilePage() {
     }
   }, [profile]);
 
-  if (!user || !profile) return <LoadingView label={text("Loading profile...", "Cargando perfil...")} />;
+  if (!user) return <LoadingView label={text("Loading profile...", "Cargando perfil...")} />;
 
   const onSave = async () => {
     setSaving(true);
     try {
-      if (displayName.trim() && displayName !== (profile.displayName ?? "")) {
+      if (displayName.trim() && displayName !== (accountProfile.displayName ?? "")) {
         await profileService.updateDisplayName(user.uid, displayName.trim());
       }
       await profileService.updatePreferences(user.uid, prefs);
@@ -65,14 +76,14 @@ export default function ProfilePage() {
             </div>
             <div className="space-y-2">
               <Label>Email</Label>
-              <Input value={profile.email ?? ""} disabled />
+              <Input value={accountProfile.email ?? ""} disabled />
             </div>
           </div>
         </SectionCard>
 
         <SubscriptionManagement
-          hasStripeSubscription={Boolean(profile.stripeSubscriptionId)}
-          isPremium={profile.plan === "premium" || profile.isCreator}
+          hasStripeSubscription={Boolean(accountProfile.stripeSubscriptionId)}
+          isPremium={accountProfile.plan === "premium" || accountProfile.isCreator}
         />
 
         <SectionCard title={t("profile.languageTitle")} icon={<Languages className="h-5 w-5" />}>

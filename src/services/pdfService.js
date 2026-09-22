@@ -6,17 +6,21 @@ const LINE = 16;
 
 async function imageDataFromUrl(url) {
   if (!url) return null;
-  if (url.startsWith("data:")) return url;
+  if (url.startsWith("data:image/jpeg")) return { data: url, format: "JPEG" };
+  if (url.startsWith("data:image/webp")) return { data: url, format: "WEBP" };
+  if (url.startsWith("data:image/png")) return { data: url, format: "PNG" };
   try {
     const response = await fetch(url, { mode: "cors" });
     if (!response.ok) return null;
     const blob = await response.blob();
+    const format = blob.type === "image/jpeg" ? "JPEG" : blob.type === "image/webp" ? "WEBP" : blob.type === "image/png" ? "PNG" : null;
+    if (!format) return null;
     return await new Promise((resolve) => {
       const reader = new FileReader();
       reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : null);
       reader.onerror = () => resolve(null);
       reader.readAsDataURL(blob);
-    });
+    }).then((data) => data ? { data, format } : null);
   } catch (e) {
     return null;
   }
@@ -78,7 +82,7 @@ export const pdfService = {
     const coverImage = await imageDataFromUrl(_nullishCoalesce(recipe.coverImageUrl, () => ( recipe.imageUrl)));
     if (coverImage) {
       try {
-        doc.addImage(coverImage, "JPEG", MARGIN, 290, contentWidth, 210, undefined, "FAST");
+        doc.addImage(coverImage.data, coverImage.format, MARGIN, 290, contentWidth, 210, undefined, "FAST");
       } catch (e2) {
         // A remote image can have an unsupported encoding; text export remains valid.
       }
@@ -140,7 +144,7 @@ export const pdfService = {
           if (!visualImage) continue;
           y = ensureSpace(doc, y, 72);
           try {
-            doc.addImage(visualImage, "PNG", MARGIN, y, 56, 56, undefined, "FAST");
+            doc.addImage(visualImage.data, visualImage.format, MARGIN, y, 56, 56, undefined, "FAST");
             y += 62;
           } catch (e3) {
             // Keep the textual step when a pictogram cannot be embedded.

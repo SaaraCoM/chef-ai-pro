@@ -88,7 +88,7 @@ class AiGatewayImageProvider {
   private getModel(): string {
     return process.env.AI_GATEWAY_IMAGE_MODEL
       || process.env.DEEPSEEK_IMAGE_MODEL
-      || "recraft/recraft-v4.1-utility";
+      || "black-forest-labs/flux-schnell";
   }
 
   private getImageModel() {

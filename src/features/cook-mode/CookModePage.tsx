@@ -715,6 +715,7 @@ function StepGameSlide(props: {
               mode={visualMode}
               onModeChange={onVisualModeChange}
               initialVisuals={step.visuals}
+              stepImageUrl={step.imageUrl}
               onVisualsResolved={(visuals) => void persistStepVisuals(stepIdx, visuals)}
             />
             {premiumMode && visualMode === "photos" ? (

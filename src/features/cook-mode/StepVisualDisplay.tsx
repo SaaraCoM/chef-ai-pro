@@ -11,7 +11,7 @@ import type { VisualMode } from "@/models/visualSupport";
 interface Props {
   stepText: string; ingredients: string[]; language: string;
   mode: VisualMode; onModeChange: (mode: VisualMode) => void; initialVisuals?: VisualElement[];
-  onVisualsResolved?: (visuals: VisualElement[]) => void;
+  stepImageUrl?: string; onVisualsResolved?: (visuals: VisualElement[]) => void;
 }
 function VisualImage({ item, missing }: { item: VisualElement; missing: string }) {
   const [failed, setFailed] = useState(false);
@@ -20,22 +20,34 @@ function VisualImage({ item, missing }: { item: VisualElement; missing: string }
     className={item.type === "pictogram" ? "mx-auto h-24 w-24 object-contain" : "aspect-[16/10] w-full rounded-xl object-cover"} />
     : <span className="flex min-h-24 items-center justify-center px-2 text-sm text-stone-600">{missing}</span>;
 }
-export function StepVisualDisplay({ stepText, ingredients, mode, onModeChange, initialVisuals = [], onVisualsResolved }: Props) {
+export function StepVisualDisplay({ stepText, ingredients, mode, onModeChange, initialVisuals = [], stepImageUrl, onVisualsResolved }: Props) {
   const language = "es";
   const userId = useAuthStore((state) => state.user?.uid);
   const copy = cookingVisualCopy(normalizeAppLanguage(language));
+  const aiPhoto: VisualElement | null = stepImageUrl ? {
+    id: `ai-step-${stepImageUrl}`,
+    url: stepImageUrl,
+    altText: stepText,
+    type: "photo",
+    orderIndex: 0,
+  } : null;
+  const hasPersistedModeVisuals = mode === "photos"
+    ? Boolean(aiPhoto)
+    : initialVisuals.some((item) => item.type === "pictogram");
   const { data = [], isPending, isError, refetch, isFetching } = useQuery({
     queryKey: ["step-visuals", userId, stepText, ingredients, language, mode],
-    enabled: !!userId && mode !== "text" && initialVisuals.length === 0,
+    enabled: !!userId && mode === "pictograms" && !hasPersistedModeVisuals,
     queryFn: ({ signal }) => cookModeVisualAdapter.getVisualsForStep(stepText, ingredients, language, mode === "pictograms", signal),
-    staleTime: 60 * 60 * 1000, gcTime: 60 * 60 * 1000, retry: false, refetchOnWindowFocus: false,
+    staleTime: 60 * 60 * 1000, gcTime: 60 * 60 * 1000, retry: 1, retryDelay: 500, refetchOnWindowFocus: false,
   });
-  const visuals = initialVisuals.length > 0
-    ? initialVisuals.filter((item) => mode === "pictograms" ? item.type === "pictogram" : item.type === "photo")
+  const visuals = hasPersistedModeVisuals
+    ? mode === "photos" && aiPhoto
+      ? [aiPhoto]
+      : initialVisuals.filter((item) => item.type === "pictogram")
     : data;
   useEffect(() => {
-    if (mode === "pictograms" && initialVisuals.length === 0 && data.length > 0) onVisualsResolved?.(data);
-  }, [data, initialVisuals.length, mode, onVisualsResolved]);
+    if (mode === "pictograms" && !hasPersistedModeVisuals && data.length > 0) onVisualsResolved?.(data);
+  }, [data, hasPersistedModeVisuals, mode, onVisualsResolved]);
   return <section className="my-5 min-w-0 rounded-2xl border border-stone-200 bg-[#fffcf7] p-4" aria-label={copy.title}>
     <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label={copy.title}>
       {(["photos", "pictograms", "text"] as const).map((option) => <button key={option} type="button"
@@ -45,7 +57,7 @@ export function StepVisualDisplay({ stepText, ingredients, mode, onModeChange, i
       </button>)}
     </div>
     {mode !== "text" && <>
-      {!userId ? <p role="status">{copy.error}</p> : isPending && initialVisuals.length === 0 ? <p role="status" className="flex min-h-24 items-center justify-center gap-2 text-sm">
+      {!userId ? <p role="status">{copy.error}</p> : isPending && !hasPersistedModeVisuals ? <p role="status" className="flex min-h-24 items-center justify-center gap-2 text-sm">
         <Loader2 aria-hidden className="h-5 w-5 animate-spin motion-reduce:animate-none" />{copy.loading}
       </p> : isError ? <div role="status" className="text-sm text-stone-700">
         <p>{copy.error}</p>

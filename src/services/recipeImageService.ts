@@ -2,7 +2,6 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Recipe } from "@/models/recipe";
 import type { RecipeStep } from "@/models/recipeStep";
 import { recipeImageStorageService } from "@/services/recipeImageStorageService";
-import { requestStepVisuals } from "@/services/stepVisualService";
 
 interface ImageCallResult {
   imageUrl: string | null;
@@ -110,20 +109,7 @@ export const recipeImageService = {
 
   async forStep(recipe: Recipe, step: RecipeStep, index: number): Promise<string | null> {
     const ing = step.stepIngredients?.slice(0, 6).join(", ") || "";
-    try {
-      const visuals = await requestStepVisuals(
-        "photos",
-        `${step.text} ${ing}`.trim(),
-        step.stepIngredients?.slice(0, 8) ?? [],
-        "es",
-      );
-      const pexelsUrl = visuals.find((visual) => visual.type === "photo")?.url;
-      if (pexelsUrl) return recipeImageStorageService.persist(pexelsUrl);
-    } catch (error) {
-      console.warn("No se pudo obtener una referencia de Pexels; se usará el fallback de imagen", error);
-    }
-
-    const prompt = `Foto orientativa del paso ${index + 1} de la receta "${recipe.title}": ${step.text}. Ingredientes visibles: ${ing}. Estilo fotografía culinaria realista, perspectiva cenital o lateral, sin texto.`;
+    const prompt = `Detailed culinary process photograph for step ${index + 1} of recipe "${recipe.title}". Show exactly this action: ${step.text}. Visible ingredients: ${ing || "the ingredients named in the instruction"}. Realistic food photography, clear hands and utensils, overhead or 45-degree view, natural light, accurate food textures, no text, no logos, no decorative plating that hides the action.`;
     return callImage(prompt);
   },
 };

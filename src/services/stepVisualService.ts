@@ -21,16 +21,28 @@ export async function requestImageCommand(query: string, type: "pictogram" | "ph
 }
 
 async function requestVisuals(body: Record<string, unknown>, signal?: AbortSignal): Promise<VisualElement[]> {
-  const { data } = await supabase.auth.getSession();
+  let { data } = await supabase.auth.getSession();
+  if (!data.session) {
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    data = (await supabase.auth.getSession()).data;
+  }
   const token = data.session?.access_token;
   if (!token) throw new Error("UNAUTHORIZED");
-  const timeout = AbortSignal.timeout(9000);
-  const response = await fetch("/api/context?operation=step-visuals", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-  });
-  if (!response.ok) throw new Error(`VISUALS_HTTP_${response.status}`);
-  return responseSchema.parse(await response.json()).visuals as VisualElement[];
+  const controller = new AbortController();
+  const timeoutId = globalThis.setTimeout(() => controller.abort(), 9000);
+  const abortFromCaller = () => controller.abort();
+  signal?.addEventListener("abort", abortFromCaller, { once: true });
+  try {
+    const response = await fetch("/api/context?operation=step-visuals", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new Error(`VISUALS_HTTP_${response.status}`);
+    return responseSchema.parse(await response.json()).visuals as VisualElement[];
+  } finally {
+    globalThis.clearTimeout(timeoutId);
+    signal?.removeEventListener("abort", abortFromCaller);
+  }
 }

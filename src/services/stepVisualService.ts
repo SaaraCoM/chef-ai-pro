@@ -29,7 +29,7 @@ async function requestVisuals(body: Record<string, unknown>, signal?: AbortSigna
   const token = data.session?.access_token;
   if (!token) throw new Error("UNAUTHORIZED");
   const controller = new AbortController();
-  const timeoutId = globalThis.setTimeout(() => controller.abort(), 9000);
+  const timeoutId = globalThis.setTimeout(() => controller.abort(), 20_000);
   const abortFromCaller = () => controller.abort();
   signal?.addEventListener("abort", abortFromCaller, { once: true });
   try {

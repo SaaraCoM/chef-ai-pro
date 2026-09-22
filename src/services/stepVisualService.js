@@ -29,7 +29,7 @@ async function requestVisuals(body, signal) {
   const token = _optionalChain([data, 'access', _ => _.session, 'optionalAccess', _2 => _2.access_token]);
   if (!token) throw new Error("UNAUTHORIZED");
   const controller = new AbortController();
-  const timeoutId = globalThis.setTimeout(() => controller.abort(), 9000);
+  const timeoutId = globalThis.setTimeout(() => controller.abort(), 20000);
   const abortFromCaller = () => controller.abort();
   _optionalChain([signal, 'optionalAccess', _3 => _3.addEventListener, 'call', _4 => _4("abort", abortFromCaller, { once: true })]);
   try {

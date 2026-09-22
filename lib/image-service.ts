@@ -7,6 +7,7 @@ export interface ImageGenerationOptions {
   width?: number;
   height?: number;
   seed?: number;
+  timeoutMs?: number;
 }
 
 export interface GeneratedRecipeImage {
@@ -75,7 +76,7 @@ export async function generateRecipeImage({
         size,
         ...(options.seed === undefined ? {} : { seed: options.seed }),
         maxRetries: 0,
-        abortSignal: AbortSignal.timeout(45_000),
+        abortSignal: AbortSignal.timeout(options.timeoutMs ?? 45_000),
       });
       const imageUrl = imageUrlFromResult(result);
       if (!imageUrl) throw new Error("El Gateway no devolvió ninguna imagen.");

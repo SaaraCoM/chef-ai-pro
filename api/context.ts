@@ -2,7 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { guardCors } from "../server/cors.js";
 import { getSupabasePublicKey, getSupabaseUrl } from "../server/supabaseEnv.js";
 import { assertUserRateLimit, RateLimitError } from "../server/rateLimit.js";
-import { resolveStepVisuals, visualRequestSchema, VisualProviderError } from "../server/stepVisuals.js";
+import { extractStepConcepts, generatedPictogram, resolveStepVisuals, visualRequestSchema, VisualProviderError, type VisualRequest } from "../server/stepVisuals.js";
 
 interface Request {
   method?: string;
@@ -51,7 +51,7 @@ export default async function handler(req: Request, res: Response): Promise<void
     if (error || !data.user) { res.status(401).json({ error: "UNAUTHORIZED" }); return; }
     limitBurst(data.user.id);
     await assertUserRateLimit(data.user.id, "step-visuals");
-    const visuals = await resolveStepVisuals(parsed.data);
+    const visuals = await resolvePictogramsWithFallback(parsed.data);
     res.status(200).json({ visuals });
   } catch (error) {
     if (error instanceof RateLimitError) {
@@ -61,11 +61,39 @@ export default async function handler(req: Request, res: Response): Promise<void
     if (error instanceof VisualProviderError) {
       if (error.retryAfter) res.setHeader("Retry-After", String(error.retryAfter));
       if (parsed.data.mode === "pictograms") {
-        res.status(200).json({ visuals: [] });
+        const visuals = await generateFallbackVisuals(parsed.data);
+        res.status(200).json({ visuals });
         return;
       }
       res.status(error.status).json({ error: error.code }); return;
     }
     res.status(502).json({ error: "VISUAL_PROVIDER_UNAVAILABLE" });
   }
+}
+
+async function resolvePictogramsWithFallback(input: VisualRequest) {
+  try {
+    const visuals = await resolveStepVisuals(input);
+    if (input.mode !== "pictograms") return visuals;
+    return mergeGeneratedFallbacks(visuals);
+  } catch (error) {
+    if (input.mode !== "pictograms") throw error;
+    return generateFallbackVisuals(input);
+  }
+}
+
+async function generateFallbackVisuals(input: VisualRequest) {
+  const terms = input.query ? [input.query] : extractStepConcepts(input);
+  const generated = await Promise.all(terms.map((term, index) => generatedPictogram(term).then((items) => items[0] ? { ...items[0], id: `${items[0].id}-${index}`, orderIndex: index } : {
+    id: `text-${index}`, url: "", altText: term, type: "pictogram" as const, orderIndex: index,
+  })));
+  return generated;
+}
+
+async function mergeGeneratedFallbacks(visuals: Awaited<ReturnType<typeof resolveStepVisuals>>) {
+  return Promise.all(visuals.map(async (visual, index) => {
+    if (visual.url) return visual;
+    const generated = await generatedPictogram(visual.altText);
+    return generated[0] ? { ...generated[0], id: `${generated[0].id}-${index}`, orderIndex: index } : visual;
+  }));
 }

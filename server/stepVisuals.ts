@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { generateRecipeImage } from "../lib/image-service.js";
 
 const imageCommandSchema = z.object({
   query: z.string().trim().min(1).max(80).regex(/^[\p{L}\p{N}\s-]+$/u),
@@ -120,6 +121,27 @@ async function pictogram(term: string, language: VisualRequest["language"]): Pro
       altText: term, type: "pictogram", orderIndex: 0,
       attribution: { author: "Sergio Palao · ARASAAC · Gobierno de Aragón", sourceUrl: `https://arasaac.org/pictograms/${language}/${selected._id}`, licenseUrl: "https://creativecommons.org/licenses/by-nc-sa/4.0/" } }];
   });
+}
+
+export async function generatedPictogram(term: string): Promise<StepVisual[]> {
+  try {
+    const result = await generateRecipeImage({
+      type: "ARASSAC_PICTOGRAM",
+      promptText: `Simple cartoon pictogram of ${term}, clearly recognizable as a cooking action or ingredient`,
+      options: { timeoutMs: 8_000 },
+    });
+    return [{
+      id: `generated-pictogram-${term}`,
+      url: result.imageUrl,
+      altText: term,
+      type: "pictogram",
+      orderIndex: 0,
+      attribution: { author: "NotCooked AI", sourceUrl: "https://notcooked.app" },
+    }];
+  } catch (error) {
+    console.error("Generated pictogram fallback failed", { term, error: error instanceof Error ? error.message : error });
+    return [];
+  }
 }
 
 const photoSchema = z.object({ photos: z.array(z.object({

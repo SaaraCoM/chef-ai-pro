@@ -1,8 +1,10 @@
 // @vitest-environment node
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { extractStepConcepts, parseImageCommand, visualRequestSchema, resolveStepVisuals, type VisualRequest } from "./stepVisuals";
+import { generateRecipeImage } from "../lib/image-service";
+vi.mock("../lib/image-service", () => ({ generateRecipeImage: vi.fn() }));
 const input: VisualRequest = { mode: "pictograms", language: "es", stepText: "Corta tomate y mezcla con arroz.", ingredients: ["2 tomate", "100 g arroz"] };
-beforeEach(() => { vi.stubEnv("ARASAAC_ENABLED", "true"); vi.stubEnv("PEXELS_API_KEY", "server-test-key"); });
+beforeEach(() => { vi.clearAllMocks(); vi.stubEnv("ARASAAC_ENABLED", "true"); vi.stubEnv("PEXELS_API_KEY", "server-test-key"); });
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 it("keeps actions and ingredients in instruction order", () => {
   expect(extractStepConcepts(input)).toEqual(["cortar", "tomate", "mezclar", "arroz"]);
@@ -43,6 +45,21 @@ it("chooses culinary cutting over paper cutting, and retains missing labels", as
   expect(result[0].url).toContain("/5975/");
   expect(result[1]).toMatchObject({ altText: "tomate", url: "", orderIndex: 1 });
   expect(fetcher.mock.calls[0][0]).toContain("/bestsearch/");
+});
+it("generates a simple pictogram when ARASAAC has no match", async () => {
+  vi.mocked(generateRecipeImage).mockResolvedValue({
+    success: true,
+    imageUrl: "data:image/png;base64,generated",
+    provider: "test",
+    promptUsed: "test",
+  });
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify([]))));
+  const result = await resolveStepVisuals({ ...input, stepText: "Añade dragonfruit", ingredients: ["dragonfruit"] });
+  expect(generateRecipeImage).toHaveBeenCalledWith(expect.objectContaining({
+    type: "ARASSAC_PICTOGRAM",
+    promptText: expect.stringContaining("dragonfruit"),
+  }));
+  expect(result[0]).toMatchObject({ type: "pictogram", url: "data:image/png;base64,generated", altText: "dragonfruit" });
 });
 it("validates error objects even when the upstream returns HTTP 200", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ message: "error", err: "failed" }))));

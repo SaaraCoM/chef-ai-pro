@@ -156,9 +156,13 @@ export async function resolveStepVisuals(input: VisualRequest): Promise<StepVisu
     const items = await Promise.allSettled(terms.map((term) => pictogram(term, input.language)));
     const failed = items.find((result) => result.status === "rejected");
     if (items.length && items.every((result) => result.status === "rejected") && failed?.status === "rejected") throw failed.reason;
-    return items.map((result, index) => ({
-      ...(result.status === "fulfilled" && result.value[0] ? result.value[0] : { id: `text-${index}`, url: "", altText: terms[index], type: "pictogram" as const }),
-      id: `concept-${index}-${result.status === "fulfilled" ? result.value[0]?.id ?? "text" : "text"}`, orderIndex: index,
+    return Promise.all(items.map(async (result, index) => {
+      const arasaacVisual = result.status === "fulfilled" ? result.value[0] : undefined;
+      if (arasaacVisual) return { ...arasaacVisual, id: `concept-${index}-${arasaacVisual.id}`, orderIndex: index };
+      const generated = await generatedPictogram(terms[index]);
+      return generated[0]
+        ? { ...generated[0], id: `${generated[0].id}-${index}`, orderIndex: index }
+        : { id: `text-${index}`, url: "", altText: terms[index], type: "pictogram" as const, orderIndex: index };
     }));
   }
   const key = process.env.PEXELS_API_KEY;

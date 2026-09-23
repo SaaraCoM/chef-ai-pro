@@ -1,4 +1,4 @@
-const CACHE_NAME = "notcooked-shell-v2";
+const CACHE_NAME = "notcooked-shell-v3";
 const APP_SHELL = [
   "/",
   "/icon.svg",

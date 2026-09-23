@@ -1,6 +1,6 @@
 import { guardCors } from "../server/cors.js";
 import { createClient } from "@supabase/supabase-js";
-import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "../server/supabaseEnv.js";
+import { getSupabasePublicKey, getSupabaseUrl } from "../server/supabaseEnv.js";
 import { assertUserRateLimit, retryAfterForRateLimit, sourceForRateLimit, statusForRateLimit } from "../server/rateLimit.js";
 import { sanitizeText } from "../server/inputSanitizer.js";
 import { generateRecipeImage, type ImageGenerationOptions, type RecipeImageType } from "../lib/image-service.js";
@@ -53,9 +53,6 @@ class SupabaseImageGuard {
     );
     const { data, error } = await userClient.auth.getUser();
     if (error || !data.user) throw new Error("Unauthorized");
-
-    const serviceRoleKey = getSupabaseServiceRoleKey();
-    if (!serviceRoleKey) throw new Error("Falta SUPABASE_SERVICE_ROLE_KEY en Vercel.");
 
     return data.user.id;
   }

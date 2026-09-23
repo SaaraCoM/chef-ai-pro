@@ -31,9 +31,10 @@ export function StepVisualDisplay({ stepText, ingredients, mode, onModeChange, i
     type: "photo",
     orderIndex: 0,
   } : null;
+  const persistedPictograms = initialVisuals.filter((item) => item.type === "pictogram");
   const hasPersistedModeVisuals = mode === "photos"
     ? Boolean(aiPhoto)
-    : initialVisuals.some((item) => item.type === "pictogram");
+    : persistedPictograms.length > 0 && persistedPictograms.every((item) => Boolean(item.url));
   const { data = [], isPending, isError, refetch, isFetching } = useQuery({
     queryKey: ["step-visuals", userId, stepText, ingredients, language, mode],
     enabled: !!userId && mode === "pictograms" && !hasPersistedModeVisuals,

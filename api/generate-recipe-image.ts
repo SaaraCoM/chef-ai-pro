@@ -5,6 +5,7 @@ import { assertUserRateLimit, retryAfterForRateLimit, sourceForRateLimit, status
 import { sanitizeText } from "../server/inputSanitizer.js";
 import { generateRecipeImage, type ImageGenerationOptions, type RecipeImageType } from "../lib/image-service.js";
 import { z } from "zod";
+import { ImageProviderError } from "../server/imageProviderError.js";
 
 const imageParameters = z.object({
   width: z.number().int().min(256).max(1024).optional(),
@@ -99,7 +100,7 @@ class GenerateRecipeImageHandler {
           code: this.errorCode(status, error),
           message: this.userMessage(status, error),
           user_message: this.userMessage(status, error),
-          retryable: this.isRetryableStatus(status),
+          retryable: error instanceof ImageProviderError ? error.retryable : this.isRetryableStatus(status),
           retry_after_seconds: retryAfterSeconds,
           source: this.errorSource(status, error),
         },
@@ -108,9 +109,11 @@ class GenerateRecipeImageHandler {
   }
 
   private statusFor(error: unknown): number {
+    if (error instanceof ImageProviderError) return error.status;
     const rateLimitStatus = statusForRateLimit(error);
     if (rateLimitStatus) return rateLimitStatus;
     const message = error instanceof Error ? error.message.toLowerCase() : "";
+    if (message.includes("image_provider_not_configured")) return 503;
     if (message.includes("gateway") && (message.includes("authentication") || message.includes("falta"))) return 503;
     if (message.includes("unauthorized")) return 401;
     if (message.includes("timeout") || message.includes("timed out")) return 504;
@@ -123,6 +126,7 @@ class GenerateRecipeImageHandler {
   }
 
   private errorCode(status: number, error: unknown): string {
+    if (error instanceof ImageProviderError) return error.code;
     if (sourceForRateLimit(error)) return "RATE_LIMIT_EXCEEDED";
     const message = error instanceof Error ? error.message.toLowerCase() : "";
     if (this.isProviderRateLimitMessage(message) || message.includes("demasiadas solicitudes")) return "AI_PROVIDER_RATE_LIMITED";
@@ -134,6 +138,7 @@ class GenerateRecipeImageHandler {
   }
 
   private userMessage(status: number, error: unknown): string {
+    if (error instanceof ImageProviderError) return error.message;
     if (sourceForRateLimit(error)) {
       return "Hay demasiadas solicitudes en este momento. Espera unos segundos y vuelve a intentarlo.";
     }
@@ -154,6 +159,7 @@ class GenerateRecipeImageHandler {
   }
 
   private errorSource(status: number, error: unknown): string {
+    if (error instanceof ImageProviderError) return "ai_provider";
     const rateLimitSource = sourceForRateLimit(error);
     if (rateLimitSource) return rateLimitSource;
     const message = error instanceof Error ? error.message.toLowerCase() : "";

@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import handler from "../api/generate-recipe-image";
 import { generateRecipeImage } from "../lib/image-service";
 import { assertUserRateLimit } from "./rateLimit";
+import { ImageProviderError } from "./imageProviderError";
 vi.mock("./cors.js", () => ({ guardCors: () => true }));
 vi.mock("./supabaseEnv.js", () => ({ getSupabaseUrl: () => "https://example.supabase.co", getSupabasePublicKey: () => "public" }));
 vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ auth: { getUser: async () => ({ data: { user: { id: "free-user" } }, error: null }) } }) }));
@@ -31,9 +32,15 @@ it("rejects unbounded generation parameters", async () => {
   expect(generateRecipeImage).not.toHaveBeenCalled();
 });
 it("reports provider authentication as configuration failure, without exposing internals", async () => {
-  vi.mocked(generateRecipeImage).mockRejectedValue(new Error("AI Gateway authentication failed: private details"));
+  vi.mocked(generateRecipeImage).mockRejectedValue(new Error("IMAGE_PROVIDER_NOT_CONFIGURED"));
   const res = await request({ prompt: "Tomate" });
   expect(res.status).toHaveBeenCalledWith(503);
   expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: expect.objectContaining({ code: "IMAGE_PROVIDER_NOT_CONFIGURED" }) }));
   expect(JSON.stringify(res.json.mock.calls)).not.toContain("private details");
+});
+it.each(["IMAGE_PROVIDER_AUTH", "IMAGE_PROVIDER_CREDITS"])("preserves diagnostic code %s and disables retries", async code => {
+  vi.mocked(generateRecipeImage).mockRejectedValue(new ImageProviderError(code, 503, false, "Revisa la configuración."));
+  const res = await request({ prompt: "Tomate" });
+  expect(res.status).toHaveBeenCalledWith(503);
+  expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: expect.objectContaining({ code, retryable: false, source: "ai_provider" }) }));
 });

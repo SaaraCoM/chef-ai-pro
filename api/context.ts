@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { ImageProviderError } from "../server/imageProviderError.js";
 import { guardCors } from "../server/cors.js";
 import { getSupabasePublicKey, getSupabaseUrl } from "../server/supabaseEnv.js";
 import { assertUserRateLimit, RateLimitError } from "../server/rateLimit.js";
@@ -54,6 +55,10 @@ export default async function handler(req: Request, res: Response): Promise<void
     const visuals = await resolveStepVisuals(parsed.data);
     res.status(200).json({ visuals });
   } catch (error) {
+    if (error instanceof ImageProviderError) {
+      if (error.status === 429) res.setHeader("Retry-After", "60");
+      res.status(error.status).json({ error: error.code, message: error.message, retryable: error.retryable }); return;
+    }
     if (error instanceof RateLimitError) {
       res.setHeader("Retry-After", String(error.retryAfterSeconds));
       res.status(429).json({ error: "RATE_LIMITED" }); return;

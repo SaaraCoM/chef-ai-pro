@@ -107,7 +107,7 @@ AI_GATEWAY_API_KEY=
 VERCEL_AI_API=
 AI_GATEWAY_MODEL=xai/grok-4.1-fast-non-reasoning
 AI_GATEWAY_TEXT_MODEL=xai/grok-4.1-fast-non-reasoning
-AI_GATEWAY_IMAGE_MODEL=recraft/recraft-v4.1-utility
+# Im?genes: bfl/flux-2-klein-4b; fallback bfl/flux-2-flex (fijados en lib/image-service.ts).
 AI_GATEWAY_TIMEOUT_MS=18000
 AI_GATEWAY_REPAIR_TIMEOUT_MS=5000
 RECIPE_GENERATION_TOTAL_BUDGET_MS=56000

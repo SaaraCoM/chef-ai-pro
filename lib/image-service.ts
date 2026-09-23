@@ -1,3 +1,4 @@
+import { ImageProviderError, imageProviderError } from "../server/imageProviderError.js";
 import { createGateway, gateway, generateImage } from "ai";
 import { AiGatewayEnvironment } from "../server/aiGatewayEnv.js";
 
@@ -17,8 +18,7 @@ export interface GeneratedRecipeImage {
   promptUsed: string;
 }
 
-const DEFAULT_MODEL = "recraft/recraft-v4.1-utility";
-const DEFAULT_FALLBACK_MODEL = "bfl/flux-2-klein-4b";
+export const IMAGE_MODELS = ["bfl/flux-2-klein-4b", "bfl/flux-2-flex"] as const;
 
 const presets: Record<RecipeImageType, { width: number; height: number; instructions: string }> = {
   COVER: {
@@ -38,59 +38,45 @@ const presets: Record<RecipeImageType, { width: number; height: number; instruct
   },
 };
 
-function gatewayModel(model: string, environment: AiGatewayEnvironment) {
-  const apiKey = environment.getApiKey();
-  return apiKey ? createGateway({ apiKey }).imageModel(model) : gateway.imageModel(model);
-}
 
-function imageUrlFromResult(result: { image?: { base64?: string; mediaType?: string } }): string {
-  if (!result.image?.base64) return "";
-  return `data:${result.image.mediaType || "image/png"};base64,${result.image.base64}`;
-}
 
-export async function generateRecipeImage({
-  type,
-  promptText,
-  options = {},
-}: {
-  type: RecipeImageType;
-  promptText: string;
-  options?: ImageGenerationOptions;
+export async function generateRecipeImage({ type, promptText, options = {} }: {
+  type: RecipeImageType; promptText: string; options?: ImageGenerationOptions;
 }): Promise<GeneratedRecipeImage> {
-  const environment = new AiGatewayEnvironment();
-  environment.ensureAliases();
-  environment.assertConfigured();
   const preset = presets[type];
-  if (!preset) throw new Error("Tipo de imagen no válido.");
+  if (!preset || !promptText.trim()) throw new Error("Prompt invalido");
+  const environment = new AiGatewayEnvironment();
+  const apiKey = environment.getApiKey().trim();
+  if (!apiKey && !process.env.VERCEL_OIDC_TOKEN?.trim() && process.env.VERCEL !== "1") {
+    throw new ImageProviderError("IMAGE_PROVIDER_AUTH", 503, false, "Configura AI_GATEWAY_API_KEY u OIDC de Vercel para generar im?genes.");
+  }
+  const provider = apiKey ? createGateway({ apiKey }) : gateway;
   const promptUsed = `${promptText.trim()}. ${preset.instructions}.`;
-  const size = `${options.width ?? preset.width}x${options.height ?? preset.height}` as `${number}x${number}`;
-  const models = [process.env.AI_GATEWAY_IMAGE_MODEL || DEFAULT_MODEL, process.env.AI_GATEWAY_FALLBACK_IMAGE_MODEL || DEFAULT_FALLBACK_MODEL]
-    .filter((model, index, all) => model && all.indexOf(model) === index);
-  // Reserve time for a fallback within the function's 60-second budget.
-  const deadline = Date.now() + Math.min(options.timeoutMs ?? 50_000, 50_000);
-  let lastError: unknown;
-
-  for (const [index, model] of models.entries()) {
+  const deadline = Date.now() + Math.max(1, Math.min(options.timeoutMs ?? 50_000, 50_000));
+  let failure: ImageProviderError | undefined;
+  for (const [index, model] of IMAGE_MODELS.entries()) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) break;
     try {
-      const remaining = deadline - Date.now();
-      if (remaining <= 0) throw new Error("IMAGE_GENERATION_TIMEOUT");
       const result = await generateImage({
-        model: gatewayModel(model, environment),
-        prompt: promptUsed,
-        n: 1,
-        ...(model.startsWith("google/imagen-") ? { aspectRatio: preset.width === preset.height ? "1:1" as const : "16:9" as const } : { size }),
+        model: provider.imageModel(model), prompt: promptUsed, n: 1,
+        // Let the provider choose supported pixel dimensions; use its native ratio.
+        aspectRatio: type === "COVER" ? "16:9" : "1:1",
         ...(options.seed === undefined ? {} : { seed: options.seed }),
         maxRetries: 0,
-        abortSignal: AbortSignal.timeout(Math.max(1, Math.floor(remaining / (models.length - index)))),
+        abortSignal: AbortSignal.timeout(Math.max(1, Math.floor(remaining / (IMAGE_MODELS.length - index)))),
       });
-      const imageUrl = imageUrlFromResult(result);
-      if (!imageUrl) throw new Error("El Gateway no devolvió ninguna imagen.");
-      return { success: true, imageUrl, provider: `vercel-ai-gateway:${model}`, promptUsed };
+      const image = result.image;
+      if (!image || !/^image\/(png|jpeg|webp)$/.test(image.mediaType) || !image.base64)
+        throw new Error("No image returned");
+      return { success: true, imageUrl: `data:${image.mediaType};base64,${image.base64}`,
+        provider: `vercel-ai-gateway:${model}`, promptUsed };
     } catch (error) {
-      lastError = error;
-      console.error("Image generation provider failed", { model, error: error instanceof Error ? error.message : error });
+      failure = imageProviderError(error);
+      console.warn("Image generation failed", { model, code: failure.code, status: failure.status });
+      // Changing models cannot fix credentials, credit balance or a shared throttle.
+      if (!failure.retryable || failure.status === 429) throw failure;
     }
   }
-
-  throw lastError instanceof Error ? lastError : new Error("No se pudo generar la imagen.");
+  throw failure ?? new ImageProviderError("IMAGE_PROVIDER_TIMEOUT", 504, true, "La generaci?n ha tardado demasiado. Reint?ntalo.");
 }

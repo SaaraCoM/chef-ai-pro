@@ -1,22 +1,37 @@
 // @vitest-environment node
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { generateImage } from "ai";
-import { generateRecipeImage } from "../lib/image-service";
-vi.mock("ai", () => ({ generateImage: vi.fn(), createGateway: () => ({ imageModel: (model: string) => model }), gateway: { imageModel: (model: string) => model } }));
-afterEach(() => { vi.resetAllMocks(); vi.unstubAllEnvs(); });
-it("uses catalogue models and returns the image bytes", async () => {
-  vi.stubEnv("AI_GATEWAY_API_KEY", "test");
-  vi.stubEnv("AI_GATEWAY_IMAGE_MODEL", "");
-  vi.mocked(generateImage).mockResolvedValue({ image: { base64: "dGVzdA==", mediaType: "image/png" } } as never);
-  const result = await generateRecipeImage({ type: "STEP_REFERENCE", promptText: "Corta tomate" });
-  expect(result.imageUrl).toBe("data:image/png;base64,dGVzdA==");
-  expect(generateImage).toHaveBeenCalledWith(expect.objectContaining({ model: "recraft/recraft-v4.1-utility", maxRetries: 0 }));
+import { generateRecipeImage, IMAGE_MODELS } from "../lib/image-service";
+vi.mock("ai",()=>({generateImage:vi.fn(),createGateway:()=>({imageModel:(id:string)=>id}),gateway:{imageModel:(id:string)=>id}}));
+const png="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=";
+const result={image:{mediaType:"image/png",base64:png}};
+beforeEach(()=>vi.stubEnv("AI_GATEWAY_API_KEY","test"));
+afterEach(()=>{vi.resetAllMocks();vi.unstubAllEnvs();vi.useRealTimers();});
+it.each(["COVER","STEP_REFERENCE","ARASSAC_PICTOGRAM"] as const)("generates %s with the selected Vercel image model",async type=>{
+ vi.stubEnv("AI_GATEWAY_IMAGE_MODEL","invalid/stale");vi.stubEnv("GEMINI_IMAGE_MODEL","invalid");
+ vi.mocked(generateImage).mockResolvedValue(result as never);
+ const actual=await generateRecipeImage({type,promptText:"Tomate"});
+ expect(actual.provider).toBe("vercel-ai-gateway:bfl/flux-2-klein-4b");expect(actual.imageUrl).toBe(`data:image/png;base64,${png}`);
+ expect(generateImage).toHaveBeenCalledWith(expect.objectContaining({model:IMAGE_MODELS[0],n:1,aspectRatio:type==="COVER"?"16:9":"1:1",maxRetries:0}));
+ expect(vi.mocked(generateImage).mock.calls[0][0]).not.toHaveProperty("size");
 });
-it("falls back when the configured model fails", async () => {
-  vi.stubEnv("AI_GATEWAY_API_KEY", "test");
-  vi.stubEnv("AI_GATEWAY_IMAGE_MODEL", "invalid/model");
-  vi.stubEnv("AI_GATEWAY_FALLBACK_IMAGE_MODEL", "");
-  vi.mocked(generateImage).mockRejectedValueOnce(new Error("Unknown model"))
-    .mockResolvedValueOnce({ image: { base64: "dGVzdA==", mediaType: "image/png" } } as never);
-  expect((await generateRecipeImage({ type: "COVER", promptText: "Arroz" })).provider).toContain("bfl/flux-2-klein-4b");
+it("falls back within Vercel after an upstream failure",async()=>{
+ vi.mocked(generateImage).mockRejectedValueOnce({statusCode:500,message:"private provider body"}).mockResolvedValueOnce(result as never);
+ expect((await generateRecipeImage({type:"COVER",promptText:"Arroz"})).provider).toContain(IMAGE_MODELS[1]);expect(generateImage).toHaveBeenCalledTimes(2);
+});
+it.each([[401,"IMAGE_PROVIDER_AUTH"],[403,"IMAGE_PROVIDER_AUTH"],[402,"IMAGE_PROVIDER_CREDITS"],[429,"IMAGE_PROVIDER_RATE_LIMITED"]])("does not blindly retry status %s",async(status,code)=>{
+ vi.mocked(generateImage).mockRejectedValue({statusCode:status,message:"secret body"});
+ await expect(generateRecipeImage({type:"COVER",promptText:"Arroz"})).rejects.toMatchObject({code});expect(generateImage).toHaveBeenCalledTimes(1);
+});
+it("rejects empty image data and tries the fallback",async()=>{
+ vi.mocked(generateImage).mockResolvedValueOnce({image:{mediaType:"text/html",base64:"bad"}} as never).mockResolvedValueOnce(result as never);
+ expect((await generateRecipeImage({type:"STEP_REFERENCE",promptText:"Cortar"})).provider).toContain(IMAGE_MODELS[1]);
+});
+it("reports missing credentials before contacting the provider",async()=>{
+ for(const key of ["AI_GATEWAY_API_KEY","VERCEL_AI_GATEWAY_API_KEY","VERCEL_AI_API","VERCEL_OIDC_TOKEN","VERCEL"])vi.stubEnv(key,"");
+ await expect(generateRecipeImage({type:"COVER",promptText:"Arroz"})).rejects.toMatchObject({code:"IMAGE_PROVIDER_AUTH",retryable:false});expect(generateImage).not.toHaveBeenCalled();
+});
+it("stops when the shared deadline is exhausted",async()=>{
+ vi.useFakeTimers();vi.mocked(generateImage).mockImplementation(async()=>{vi.setSystemTime(Date.now()+50001);throw new DOMException("Timed out","TimeoutError");});
+ await expect(generateRecipeImage({type:"COVER",promptText:"Arroz"})).rejects.toMatchObject({code:"IMAGE_PROVIDER_TIMEOUT"});expect(generateImage).toHaveBeenCalledTimes(1);
 });

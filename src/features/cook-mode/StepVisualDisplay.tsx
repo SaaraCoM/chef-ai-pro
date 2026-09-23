@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { cookModeVisualAdapter } from "@/services/cookModeVisualAdapter";
@@ -11,16 +11,17 @@ import type { VisualMode } from "@/models/visualSupport";
 interface Props {
   stepText: string; ingredients: string[]; language: string;
   mode: VisualMode; onModeChange: (mode: VisualMode) => void; initialVisuals?: VisualElement[];
+  photoContent?: ReactNode;
   stepImageUrl?: string; onVisualsResolved?: (visuals: VisualElement[]) => void;
 }
 function VisualImage({ item, missing }: { item: VisualElement; missing: string }) {
   const [failed, setFailed] = useState(false);
   return item.url && !failed ? <img src={item.url} alt={item.type === "pictogram" ? "" : item.altText}
     onError={() => setFailed(true)} loading="lazy" decoding="async" width={500} height={320}
-    className={item.type === "pictogram" ? "mx-auto h-24 w-24 object-contain" : "aspect-[16/10] w-full rounded-xl object-cover"} />
+    className={item.type === "pictogram" ? "mx-auto h-24 w-24 object-contain" : "aspect-[16/10] w-full rounded-xl object-contain"} />
     : <span className="flex min-h-24 items-center justify-center px-2 text-sm text-stone-600">{missing}</span>;
 }
-export function StepVisualDisplay({ stepText, ingredients, mode, onModeChange, initialVisuals = [], stepImageUrl, onVisualsResolved }: Props) {
+export function StepVisualDisplay({ stepText, ingredients, mode, onModeChange, initialVisuals = [], stepImageUrl, photoContent, onVisualsResolved }: Props) {
   const language = "es";
   const userId = useAuthStore((state) => state.user?.uid);
   const copy = cookingVisualCopy(normalizeAppLanguage(language));
@@ -37,7 +38,7 @@ export function StepVisualDisplay({ stepText, ingredients, mode, onModeChange, i
     : persistedPictograms.length > 0 && persistedPictograms.every((item) => Boolean(item.url));
   const { data = [], isPending, isError, refetch, isFetching } = useQuery({
     queryKey: ["step-visuals", userId, stepText, ingredients, language, mode],
-    enabled: !!userId && mode === "pictograms" && !hasPersistedModeVisuals,
+    enabled: !!userId && mode !== "text" && !(mode === "photos" && photoContent) && !hasPersistedModeVisuals,
     queryFn: ({ signal }) => cookModeVisualAdapter.getVisualsForStep(stepText, ingredients, language, mode === "pictograms", signal),
     staleTime: 60 * 60 * 1000, gcTime: 60 * 60 * 1000, retry: 0, refetchOnWindowFocus: false,
   });
@@ -54,10 +55,10 @@ export function StepVisualDisplay({ stepText, ingredients, mode, onModeChange, i
       {(["photos", "pictograms", "text"] as const).map((option) => <button key={option} type="button"
         aria-pressed={mode === option} onClick={() => onModeChange(option)}
         className={`min-h-12 rounded-xl border px-4 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${mode === option ? "border-[#a63a1c] bg-[#a63a1c] text-white" : "border-stone-300 bg-white text-stone-800"}`}>
-        {copy[option]}
+        {option === "photos" ? "Foto IA" : copy[option]}
       </button>)}
     </div>
-    {mode !== "text" && <>
+    {mode === "photos" && photoContent ? photoContent : mode !== "text" && <>
       {!userId ? <p role="status">{copy.error}</p> : isPending && !hasPersistedModeVisuals ? <p role="status" className="flex min-h-24 items-center justify-center gap-2 text-sm">
         <Loader2 aria-hidden className="h-5 w-5 animate-spin motion-reduce:animate-none" />{copy.loading}
       </p> : isError ? <div role="status" className="text-sm text-stone-700">
@@ -71,10 +72,15 @@ export function StepVisualDisplay({ stepText, ingredients, mode, onModeChange, i
             <span className="mt-2 block break-words text-sm font-semibold text-stone-900">{item.altText}</span>
           </li>)}
         </ol>
-        {visuals.some((item) => item.url) && <p className="mt-3 text-xs leading-5 text-stone-600">Sergio Palao · <a href="https://arasaac.org" target="_blank" rel="noreferrer" className="underline">ARASAAC</a> · Gobierno de Aragón · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noreferrer" className="underline">CC BY-NC-SA</a></p>}
+        {visuals.some((item) => !item.attribution && item.url) && <p className="mt-3 text-xs text-stone-600">Pictogramas generados con IA.</p>}
+        {visuals.filter((item) => item.attribution).map((item) => <p key={item.id} className="mt-2 text-xs leading-5 text-stone-600">
+          {item.altText}: <a href={item.attribution!.sourceUrl} target="_blank" rel="noreferrer" className="underline">{item.attribution!.author}</a>
+          {item.attribution!.licenseUrl && <> · <a href={item.attribution!.licenseUrl} target="_blank" rel="noreferrer" className="underline">Licencia</a></>}
+        </p>)}
+
       </> : <figure>
         <VisualImage key={visuals[0].url} item={visuals[0]} missing={copy.missing} />
-        <figcaption className="mt-2 text-xs leading-5 text-stone-600">{copy.reference}{visuals[0].attribution && <> · {copy.credit} <a href={visuals[0].attribution.sourceUrl} target="_blank" rel="noreferrer" className="underline">{visuals[0].attribution.author} / Pexels</a></>}</figcaption>
+        <figcaption className="mt-2 text-xs leading-5 text-stone-600">Referencia generada con IA{visuals[0].attribution && <> · {copy.credit} <a href={visuals[0].attribution.sourceUrl} target="_blank" rel="noreferrer" className="underline">{visuals[0].attribution.author}</a></>}</figcaption>
       </figure>}
     </>}
   </section>;

@@ -34,8 +34,9 @@ async function requestVisuals(body: Record<string, unknown>, signal?: AbortSigna
   const token = data.session?.access_token;
   if (!token) throw new Error("UNAUTHORIZED");
   const controller = new AbortController();
-  const timeoutId = globalThis.setTimeout(() => controller.abort(), 20_000);
+  const timeoutId = globalThis.setTimeout(() => controller.abort(), 60_000);
   const abortFromCaller = () => controller.abort();
+  if (signal?.aborted) controller.abort();
   signal?.addEventListener("abort", abortFromCaller, { once: true });
   try {
     const response = await fetch("/api/context?operation=step-visuals", {

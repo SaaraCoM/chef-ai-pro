@@ -34,9 +34,10 @@ async function requestVisuals(body, signal) {
   const token = _optionalChain([data, 'access', _ => _.session, 'optionalAccess', _2 => _2.access_token]);
   if (!token) throw new Error("UNAUTHORIZED");
   const controller = new AbortController();
-  const timeoutId = globalThis.setTimeout(() => controller.abort(), 20000);
+  const timeoutId = globalThis.setTimeout(() => controller.abort(), 60000);
   const abortFromCaller = () => controller.abort();
-  _optionalChain([signal, 'optionalAccess', _3 => _3.addEventListener, 'call', _4 => _4("abort", abortFromCaller, { once: true })]);
+  if (_optionalChain([signal, 'optionalAccess', _3 => _3.aborted])) controller.abort();
+  _optionalChain([signal, 'optionalAccess', _4 => _4.addEventListener, 'call', _5 => _5("abort", abortFromCaller, { once: true })]);
   try {
     const response = await fetch("/api/context?operation=step-visuals", {
       method: "POST",
@@ -48,6 +49,6 @@ async function requestVisuals(body, signal) {
     return responseSchema.parse(await response.json()).visuals ;
   } finally {
     globalThis.clearTimeout(timeoutId);
-    _optionalChain([signal, 'optionalAccess', _5 => _5.removeEventListener, 'call', _6 => _6("abort", abortFromCaller)]);
+    _optionalChain([signal, 'optionalAccess', _6 => _6.removeEventListener, 'call', _7 => _7("abort", abortFromCaller)]);
   }
 }

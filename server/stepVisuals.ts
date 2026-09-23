@@ -123,60 +123,39 @@ async function pictogram(term: string, language: VisualRequest["language"]): Pro
   });
 }
 
+
 export async function generatedPictogram(term: string): Promise<StepVisual[]> {
-  try {
+  return cached(`generated-pictogram:v2:${term}`, async () => {
     const result = await generateRecipeImage({
       type: "ARASSAC_PICTOGRAM",
-      promptText: `Simple cartoon pictogram of ${term}, clearly recognizable as a cooking action or ingredient`,
-      options: { timeoutMs: 8_000 },
+      promptText: `Pictograma original y sencillo de este concepto culinario: ${term}. Representa solo esa acción o ingrediente.`,
     });
-    return [{
-      id: `generated-pictogram-${term}`,
-      url: result.imageUrl,
-      altText: term,
-      type: "pictogram",
-      orderIndex: 0,
-      attribution: { author: "NotCooked AI", sourceUrl: "https://notcooked.app" },
-    }];
-  } catch (error) {
-    console.error("Generated pictogram fallback failed", { term, error: error instanceof Error ? error.message : error });
-    return [];
-  }
+    if (!result.imageUrl) throw new VisualProviderError("IMAGE_GENERATION_FAILED");
+    return [{ id: `generated-pictogram-${term}`, url: result.imageUrl, altText: term,
+      type: "pictogram", orderIndex: 0 }];
+  });
 }
 
-const photoSchema = z.object({ photos: z.array(z.object({
-  id: z.number().int(), photographer: z.string(), url: z.string().url(),
-  alt: z.string().nullable().optional(), src: z.object({ landscape: z.string().url() }),
-})) });
-const pexelsLocales = { en: "en-US", es: "es-ES", de: "de-DE", fr: "fr-FR", it: "it-IT", pt: "pt-PT" };
 export async function resolveStepVisuals(input: VisualRequest): Promise<StepVisual[]> {
   if (input.mode === "pictograms") {
-    if (process.env.ARASAAC_ENABLED === "false") throw new VisualProviderError("ARASAAC_NOT_ENABLED", 503);
-    const terms = input.query ? [input.query] : extractStepConcepts(input);
-    const items = await Promise.allSettled(terms.map((term) => pictogram(term, input.language)));
-    const failed = items.find((result) => result.status === "rejected");
-    if (items.length && items.every((result) => result.status === "rejected") && failed?.status === "rejected") throw failed.reason;
-    return Promise.all(items.map(async (result, index) => {
-      const arasaacVisual = result.status === "fulfilled" ? result.value[0] : undefined;
-      if (arasaacVisual) return { ...arasaacVisual, id: `concept-${index}-${arasaacVisual.id}`, orderIndex: index };
-      const generated = await generatedPictogram(terms[index]);
-      return generated[0]
-        ? { ...generated[0], id: `${generated[0].id}-${index}`, orderIndex: index }
-        : { id: `text-${index}`, url: "", altText: terms[index], type: "pictogram" as const, orderIndex: index };
+    const concepts = input.query ? [input.query] : extractStepConcepts(input);
+    const terms = concepts.length ? concepts : [input.stepText];
+    // An unavailable catalogue must not prevent the independent AI fallback.
+    return Promise.all(terms.map(async (term, index) => {
+      let visuals: StepVisual[] = [];
+      if (process.env.ARASAAC_ENABLED === "true") {
+        try { visuals = await pictogram(term, input.language); } catch { /* Try AI below. */ }
+      }
+      if (!visuals.length) visuals = await generatedPictogram(term);
+      return { ...visuals[0], id: `concept-${index}-${visuals[0].id}`, orderIndex: index };
     }));
   }
-  const key = process.env.PEXELS_API_KEY;
-  if (!key) throw new VisualProviderError("PEXELS_NOT_CONFIGURED", 503);
-  const query = (input.query ?? [...extractStepConcepts(input), ...input.ingredients].filter((term, index, all) => all.indexOf(term) === index).join(" "))
-    .replace(/[^\p{L}\p{N}\s-]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 160) || input.stepText.slice(0, 160);
-  return cached(`pexels:${input.language}:${query}`, async () => {
-    const url = new URL("https://api.pexels.com/v1/search");
-    url.search = new URLSearchParams({ query, per_page: "1", orientation: "landscape", locale: pexelsLocales[input.language] }).toString();
-    const payload = await getJson(url, { Authorization: key });
-    const photo = photoSchema.parse(payload).photos[0];
-    if (!photo) return [];
-    if (new URL(photo.src.landscape).hostname !== "images.pexels.com" || new URL(photo.url).hostname !== "www.pexels.com") throw new VisualProviderError("INVALID_IMAGE_HOST");
-    return [{ id: `pexels-${photo.id}`, url: photo.src.landscape, altText: query, type: "photo", orderIndex: 0,
-      attribution: { author: photo.photographer, sourceUrl: photo.url } }];
+  return cached(`generated-step:v2:${JSON.stringify(input)}`, async () => {
+    const result = await generateRecipeImage({
+      type: "STEP_REFERENCE",
+      promptText: `Referencia del paso de cocina: ${input.stepText}. Ingredientes disponibles: ${input.ingredients.join(", ")}. Muestra exactamente la acción de este paso, no el plato terminado salvo que se indique servir.`,
+    });
+    if (!result.imageUrl) throw new VisualProviderError("IMAGE_GENERATION_FAILED");
+    return [{ id: "generated-step", url: result.imageUrl, altText: input.stepText, type: "photo", orderIndex: 0 }];
   });
 }

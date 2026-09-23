@@ -4,7 +4,7 @@ import { extractStepConcepts, parseImageCommand, visualRequestSchema, resolveSte
 import { generateRecipeImage } from "../lib/image-service";
 vi.mock("../lib/image-service", () => ({ generateRecipeImage: vi.fn() }));
 const input: VisualRequest = { mode: "pictograms", language: "es", stepText: "Corta tomate y mezcla con arroz.", ingredients: ["2 tomate", "100 g arroz"] };
-beforeEach(() => { vi.clearAllMocks(); vi.stubEnv("ARASAAC_ENABLED", "true"); vi.stubEnv("PEXELS_API_KEY", "server-test-key"); });
+beforeEach(() => { vi.resetAllMocks(); vi.stubEnv("ARASAAC_ENABLED", "true"); vi.stubEnv("PEXELS_API_KEY", "server-test-key"); });
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 it("keeps actions and ingredients in instruction order", () => {
   expect(extractStepConcepts(input)).toEqual(["cortar", "tomate", "mezclar", "arroz"]);
@@ -35,15 +35,16 @@ it.each([
 ])("rejects invalid visual command %s", (command) => {
   expect(visualRequestSchema.safeParse({ command }).success).toBe(false);
 });
-it("chooses culinary cutting over paper cutting, and retains missing labels", async () => {
+it("chooses culinary cutting over paper cutting, and generates missing concepts", async () => {
   const fetcher = vi.fn(async (url: string) => new Response(JSON.stringify(url.endsWith("cortar") ? [
     { _id: 2547, keywords: [{ keyword: "cortar" }], categories: ["educational task"] },
     { _id: 5975, keywords: [{ keyword: "cortar" }], categories: ["food", "cutlery"] },
   ] : []), { status: 200 }));
   vi.stubGlobal("fetch", fetcher);
+  vi.mocked(generateRecipeImage).mockResolvedValue({ success: true, imageUrl: "data:image/png;base64,dGVzdA==", provider: "test", promptUsed: "test" });
   const result = await resolveStepVisuals(input);
   expect(result[0].url).toContain("/5975/");
-  expect(result[1]).toMatchObject({ altText: "tomate", url: "", orderIndex: 1 });
+  expect(result[1]).toMatchObject({ altText: "tomate", url: "data:image/png;base64,dGVzdA==", orderIndex: 1 });
   expect(fetcher.mock.calls[0][0]).toContain("/bestsearch/");
 });
 it("generates a simple pictogram when ARASAAC has no match", async () => {
@@ -73,16 +74,41 @@ it("does not cache a transient upstream error", async () => {
   await expect(resolveStepVisuals(request)).rejects.toThrow();
   expect((await resolveStepVisuals(request))[0].url).toContain("/100/");
 });
-it("requires explicit ARASAAC configuration before calling the provider", async () => {
-  vi.stubEnv("ARASAAC_ENABLED", "false");
-  const fetcher = vi.fn(); vi.stubGlobal("fetch", fetcher);
-  await expect(resolveStepVisuals(input)).rejects.toMatchObject({ status: 503 });
+
+it.each(["false", ""])("generates without contacting ARASAAC when disabled (%s)", async (enabled) => {
+  vi.stubEnv("ARASAAC_ENABLED", enabled);
+  vi.mocked(generateRecipeImage).mockResolvedValue({success:true,imageUrl:"data:image/png;base64,dGVzdA==",provider:"test",promptUsed:"test"});
+  const fetcher=vi.fn();vi.stubGlobal("fetch",fetcher);
+  const result=await resolveStepVisuals({...input,query:`disabled-${enabled}`});
+  expect(result[0].url).toMatch(/^data:image/);
   expect(fetcher).not.toHaveBeenCalled();
 });
-it("calls Pexels with a server key and preserves author attribution", async () => {
-  const fetcher = vi.fn(async () => new Response(JSON.stringify({ photos: [{ id: 1, photographer: "Example photographer", url: "https://www.pexels.com/photo/1", alt: "Mixing food", src: { landscape: "https://images.pexels.com/photos/1/example.jpg" } }] })));
-  vi.stubGlobal("fetch", fetcher);
-  const result = await resolveStepVisuals({ ...input, mode: "photos", stepText: "Mix rice" });
-  expect(fetcher).toHaveBeenCalledWith(expect.any(URL), expect.objectContaining({ headers: { Authorization: "server-test-key" } }));
-  expect(result[0].attribution?.author).toBe("Example photographer");
+it("generates an AI photo using the complete instruction, without stock photos",async()=>{
+  vi.mocked(generateRecipeImage).mockResolvedValue({success:true,imageUrl:"data:image/png;base64,dGVzdA==",provider:"test",promptUsed:"test"});
+  const fetcher=vi.fn();vi.stubGlobal("fetch",fetcher);
+  const result=await resolveStepVisuals({...input,mode:"photos"});
+  expect(generateRecipeImage).toHaveBeenCalledWith(expect.objectContaining({type:"STEP_REFERENCE",promptText:expect.stringContaining(input.stepText)}));
+  expect(result[0].type).toBe("photo");expect(fetcher).not.toHaveBeenCalled();
+});
+it("generates when the catalogue is down and deduplicates concurrent requests",async()=>{
+  vi.stubGlobal("fetch",vi.fn(async()=>new Response("",{status:503})));
+  vi.mocked(generateRecipeImage).mockResolvedValue({success:true,imageUrl:"data:image/png;base64,dGVzdA==",provider:"test",promptUsed:"test"});
+  const request={...input,query:"colador"};
+  const [a,b]=await Promise.all([resolveStepVisuals(request),resolveStepVisuals(request)]);
+  expect(a).toEqual(b);expect(generateRecipeImage).toHaveBeenCalledTimes(1);
+});
+it("does not turn AI failures into cached text-only successes",async()=>{
+  vi.stubEnv("ARASAAC_ENABLED","false");
+  vi.mocked(generateRecipeImage).mockRejectedValueOnce(new Error("unavailable"))
+    .mockResolvedValueOnce({success:true,imageUrl:"data:image/png;base64,dGVzdA==",provider:"test",promptUsed:"test"});
+  const request={...input,query:"retry-concept"};
+  await expect(resolveStepVisuals(request)).rejects.toThrow("unavailable");
+  expect((await resolveStepVisuals(request))[0].url).toMatch(/^data:image/);
+  expect(generateRecipeImage).toHaveBeenCalledTimes(2);
+});
+it("generates a reference for instructions without recognized concepts",async()=>{
+  vi.stubEnv("ARASAAC_ENABLED","false");
+  vi.mocked(generateRecipeImage).mockResolvedValue({success:true,imageUrl:"data:image/png;base64,dGVzdA==",provider:"test",promptUsed:"test"});
+  const result=await resolveStepVisuals({...input,stepText:"Deja reposar durante diez minutos",ingredients:[]});
+  expect(result).toHaveLength(1);expect(result[0].altText).toContain("reposar");
 });

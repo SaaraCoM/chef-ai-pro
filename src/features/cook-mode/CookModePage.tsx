@@ -307,6 +307,8 @@ export default function CookModePage() {
       }
 
       toast.success(text("Reference image generated.", "Imagen de referencia generada."));
+    } catch {
+      toast.error(text("The reference image could not be generated.", "No se pudo generar la imagen de referencia. Reinténtalo."));
     } finally {
       setGeneratingStepImages((current) => ({ ...current, [targetIndex]: false }));
     }
@@ -315,7 +317,7 @@ export default function CookModePage() {
   const persistStepVisuals = async (targetIndex: number, visuals: VisualElement[]) => {
     if (!recipe || !user || visualMode !== "pictograms" || !visuals.length) return;
     const currentStep = recipe.steps[targetIndex];
-    if (currentStep.visuals?.length) return;
+    if (currentStep.visuals?.length && currentStep.visuals.every((item) => item.url)) return;
     const updatedSteps = recipe.steps.map((candidate, index) =>
       index === targetIndex ? { ...candidate, visuals } : candidate,
     );
@@ -357,7 +359,7 @@ export default function CookModePage() {
             <button
               type="button"
               onClick={() => navigate(-1)}
-              className="motion-press inline-flex h-10 items-center gap-2 rounded-full border border-[#e6ddd3] bg-white px-4 text-sm font-bold text-[#6e6760] hover:bg-[#fff8f0]"
+              className="motion-press inline-flex min-h-12 items-center gap-2 rounded-full border border-[#e6ddd3] bg-white px-4 text-sm font-bold text-[#6e6760] hover:bg-[#fff8f0]"
             >
               <ArrowLeft className="h-4 w-4" />
               {text("Back", "Volver")}
@@ -390,7 +392,7 @@ export default function CookModePage() {
               disabled={finishing}
               className="motion-chip inline-flex h-10 items-center gap-2 rounded-full bg-[#ff642d] px-4 text-sm font-bold text-white shadow-[0_12px_24px_rgba(36,28,22,0.12)] hover:bg-[#f05a19]"
             >
-              {finishing ? <Loader2 className="h-4 w-4 animate-spin" /> : <BadgeCheck className="h-4 w-4" />}
+              {finishing ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : <BadgeCheck className="h-4 w-4" />}
               {finishing ? text("Updating fridge", "Actualizando nevera") : text("Finish", "Terminar")}
             </button>
           </div>
@@ -720,8 +722,7 @@ function StepGameSlide(props: {
               initialVisuals={step.visuals}
               stepImageUrl={step.imageUrl}
               onVisualsResolved={onVisualsResolved}
-            />
-            {premiumMode && visualMode === "photos" ? (
+              photoContent={premiumMode ? (
               <StepReferenceImage
                 recipeTitle={recipe.title}
                 step={step}
@@ -729,7 +730,8 @@ function StepGameSlide(props: {
                 generating={generatingReferenceImage}
                 onGenerate={onGenerateReferenceImage}
               />
-            ) : null}
+              ) : undefined}
+            />
             {stepInstructions.length > 0 ? <MachineInstructionWidget instructions={stepInstructions} measurementUnit={recipe.displayMeasurementUnit} compact /> : null}
             {stepInstructions.length === 0 && usesThermomix ? <ThermomixStepPanel step={step} compact /> : null}
             {stepInstructions.length === 0 && usesDolceGusto ? (
@@ -897,7 +899,7 @@ function StepReferenceImage({
   useEffect(() => {
     setImageFailed(false);
     autoRequestedRef.current = false;
-  }, [imageUrl]);
+  }, [imageUrl, stepIndex, step.text]);
 
   useEffect(() => {
     if (!imageUrl && !generating && !autoRequestedRef.current) {
@@ -911,7 +913,7 @@ function StepReferenceImage({
       <div className="flex items-center justify-between gap-3 px-4 pt-4">
         <div className="flex min-w-0 items-center gap-2 text-sm font-black text-[#332b25]">
           <ImageIcon className="h-4 w-4 text-[#ff642d]" />
-          <span>{text("Visual reference", "Referencia visual")}</span>
+          <span>{text("AI-generated reference", "Referencia generada con IA")}</span>
         </div>
         <span className="shrink-0 rounded-full border border-[#ffd6c4] bg-[#fff1e9] px-3 py-1 text-xs font-black text-[#d94a1f]">
           {text("Stage", "Pase")} {stepIndex + 1}
@@ -926,7 +928,7 @@ function StepReferenceImage({
               alt={text(`Visual reference for step ${stepIndex + 1} of ${recipeTitle}`, `Referencia visual del paso ${stepIndex + 1} de ${recipeTitle}`)}
               loading="lazy"
               decoding="async"
-              className="h-full w-full object-cover"
+              className="h-full w-full object-contain"
               onError={() => setImageFailed(true)}
             />
           ) : (
@@ -939,10 +941,10 @@ function StepReferenceImage({
                 type="button"
                 onClick={onGenerate}
                 disabled={generating}
-                className="motion-press inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#ff642d] px-4 text-xs font-black text-white shadow-[0_10px_20px_rgba(255,100,45,0.18)] hover:bg-[#f05a19] disabled:cursor-not-allowed disabled:opacity-70"
+                className="motion-press inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#a63a1c] px-4 text-xs font-black text-white shadow-[0_10px_20px_rgba(255,100,45,0.18)] hover:bg-[#f05a19] disabled:cursor-not-allowed disabled:opacity-70"
               >
                 {generating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ImageIcon className="h-3.5 w-3.5" />}
-                {generating ? text("Generating", "Generando") : text("Generate image", "Generar imagen")}
+                {generating ? text("Generating", "Generando") : text("Retry image", "Reintentar imagen")}
               </button>
             </div>
           )}

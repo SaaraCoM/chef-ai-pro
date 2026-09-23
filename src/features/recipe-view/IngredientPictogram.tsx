@@ -19,6 +19,9 @@ export function IngredientPictogram({ name }: { name: string }) {
   if (!item?.url || failedUrl === item.url) return <span className="text-xs text-muted-foreground">Pictograma no disponible</span>;
   return <figure className="mt-2">
     <img src={item.url} alt={`Pictograma de ${name}`} width={72} height={72} loading="lazy" decoding="async" onError={() => setFailedUrl(item.url)} className="h-[72px] w-[72px] object-contain" />
-    <figcaption className="text-xs text-muted-foreground">Sergio Palao · <a className="underline" href={item.attribution?.sourceUrl} target="_blank" rel="noreferrer">ARASAAC</a> · Gobierno de Aragón · <a className="underline" href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noreferrer">CC BY-NC-SA</a></figcaption>
+    <figcaption className="text-xs text-muted-foreground">{item.attribution ? <>
+      <a className="underline" href={item.attribution.sourceUrl} target="_blank" rel="noreferrer">{item.attribution.author}</a>
+      {item.attribution.licenseUrl && <> · <a className="underline" href={item.attribution.licenseUrl} target="_blank" rel="noreferrer">Licencia</a></>}
+    </> : "Pictograma generado con IA"}</figcaption>
   </figure>;
 }

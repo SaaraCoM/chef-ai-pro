@@ -4,6 +4,14 @@ import { getSupabasePublicKey, getSupabaseUrl } from "../server/supabaseEnv.js";
 import { assertUserRateLimit, retryAfterForRateLimit, sourceForRateLimit, statusForRateLimit } from "../server/rateLimit.js";
 import { sanitizeText } from "../server/inputSanitizer.js";
 import { generateRecipeImage, type ImageGenerationOptions, type RecipeImageType } from "../lib/image-service.js";
+import { z } from "zod";
+
+const imageParameters = z.object({
+  width: z.number().int().min(256).max(1024).optional(),
+  height: z.number().int().min(256).max(1024).optional(),
+  seed: z.number().int().nonnegative().optional(),
+  timeoutMs: z.number().int().min(1000).max(50_000).optional(),
+}).strict();
 
 interface ImageRequestBody {
   prompt?: string;
@@ -33,7 +41,9 @@ class ImagePromptValidator {
     if (!description || description.length > 2000 || !["COVER", "STEP_REFERENCE", "ARASSAC_PICTOGRAM"].includes(type)) {
       throw new Error("Prompt invalido");
     }
-    return { type, description, parameters: body.parameters ?? {} };
+    const parameters = imageParameters.safeParse(body.parameters ?? {});
+    if (!parameters.success) throw new Error("Prompt invalido");
+    return { type, description, parameters: parameters.data };
   }
 }
 
@@ -87,7 +97,7 @@ class GenerateRecipeImageHandler {
         success: false,
         error: {
           code: this.errorCode(status, error),
-          message: error instanceof Error ? error.message : "Error interno del servidor",
+          message: this.userMessage(status, error),
           user_message: this.userMessage(status, error),
           retryable: this.isRetryableStatus(status),
           retry_after_seconds: retryAfterSeconds,
@@ -101,8 +111,9 @@ class GenerateRecipeImageHandler {
     const rateLimitStatus = statusForRateLimit(error);
     if (rateLimitStatus) return rateLimitStatus;
     const message = error instanceof Error ? error.message.toLowerCase() : "";
+    if (message.includes("gateway") && (message.includes("authentication") || message.includes("falta"))) return 503;
     if (message.includes("unauthorized")) return 401;
-    if (message.includes("premium")) return 403;
+    if (message.includes("timeout") || message.includes("timed out")) return 504;
     if (message.includes("prompt invalido")) return 400;
     if (this.isProviderRateLimitMessage(message)) return 429;
     if (message.includes("demasiadas solicitudes")) return 429;
@@ -116,9 +127,9 @@ class GenerateRecipeImageHandler {
     const message = error instanceof Error ? error.message.toLowerCase() : "";
     if (this.isProviderRateLimitMessage(message) || message.includes("demasiadas solicitudes")) return "AI_PROVIDER_RATE_LIMITED";
     if (status === 401) return "AUTH_REQUIRED";
-    if (status === 403) return "PREMIUM_REQUIRED";
     if (status === 400) return "INVALID_REQUEST";
     if (status === 429) return "RATE_LIMITED";
+    if (status === 503) return "IMAGE_PROVIDER_NOT_CONFIGURED";
     return status >= 500 ? "IMAGE_GENERATION_FAILED" : "REQUEST_FAILED";
   }
 
@@ -130,7 +141,8 @@ class GenerateRecipeImageHandler {
     if (this.isProviderRateLimitMessage(message) || message.includes("demasiadas solicitudes")) {
       return "El proveedor de imagenes ha limitado temporalmente las solicitudes. Intentalo de nuevo mas tarde.";
     }
-    if (status === 403) return "La generacion de imagenes es Premium.";
+    if (status === 503) return "El servicio de imágenes no está configurado. Contacta con soporte.";
+    if (status >= 500) return "No se pudo generar la imagen. Inténtalo de nuevo.";
     return error instanceof Error ? error.message : "No se pudo generar la imagen.";
   }
 

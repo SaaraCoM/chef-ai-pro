@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="560" viewBox="0 0 900 560" role="img" aria-labelledby="title desc">
+  <title id="title">Preview de recuperación de NotCooked</title>
+  <desc id="desc">Tarjeta centrada con explicación del fallo de carga y botón para recargar.</desc>
+  <rect width="900" height="560" fill="#fffaf5"/>
+  <rect x="190" y="125" width="520" height="310" rx="24" fill="white" stroke="#e7ded5"/>
+  <text x="230" y="186" font-family="Nunito, sans-serif" font-size="18" font-weight="700" fill="#843b0b">NotCooked</text>
+  <text x="230" y="240" font-family="Nunito, sans-serif" font-size="25" font-weight="800" fill="#292018">No se ha podido cargar la página</text>
+  <text x="230" y="282" font-family="sans-serif" font-size="16" fill="#61574e">Comprueba tu conexión y recarga para intentar</text>
+  <text x="230" y="307" font-family="sans-serif" font-size="16" fill="#61574e">abrir la versión actual de NotCooked.</text>
+  <rect x="230" y="345" width="220" height="48" rx="12" fill="#ff8a3d"/>
+  <text x="340" y="375" text-anchor="middle" font-family="sans-serif" font-size="16" font-weight="700" fill="#292018">Recargar página</text>
+</svg>

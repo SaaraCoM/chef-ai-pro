@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { extractStepConcepts, parseImageCommand, visualRequestSchema, resolveStepVisuals, type VisualRequest } from "./stepVisuals";
+import { extractStepConcepts, parseImageCommand, pictogramSearchTerms, visualRequestSchema, resolveStepVisuals, type VisualRequest } from "./stepVisuals";
 import { generateRecipeImage } from "../lib/image-service";
 vi.mock("../lib/image-service", () => ({ generateRecipeImage: vi.fn() }));
 const input: VisualRequest = { mode: "pictograms", language: "es", stepText: "Corta tomate y mezcla con arroz.", ingredients: ["2 tomate", "100 g arroz"] };
@@ -111,4 +111,49 @@ it("generates a reference for instructions without recognized concepts",async()=
   vi.mocked(generateRecipeImage).mockResolvedValue({success:true,imageUrl:"data:image/png;base64,dGVzdA==",provider:"test",promptUsed:"test"});
   const result=await resolveStepVisuals({...input,stepText:"Deja reposar durante diez minutos",ingredients:[]});
   expect(result).toHaveLength(1);expect(result[0].altText).toContain("reposar");
+});
+it("splits parenthetical alternatives and excludes grammatical words", () => {
+  expect(pictogramSearchTerms("mantequilla (o grasa)")).toEqual(["mantequilla o grasa", "mantequilla", "grasa"]);
+  expect(pictogramSearchTerms("aceite de oliva")).toEqual(["aceite de oliva", "aceite", "oliva"]);
+});
+it("prefers butter over the alternative even if the catalogue returns fat first", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify([
+    { _id: 2, keywords: [{ keyword: "grasa" }], categories: ["food"] },
+    { _id: 3, keywords: [{ keyword: "mantequilla" }] },
+  ]))));
+  const result = await resolveStepVisuals({ ...input, query: "mantequilla (o grasa)" });
+  expect(result[0].url).toContain("/3/");
+  expect(result).toHaveLength(1);
+  expect(generateRecipeImage).not.toHaveBeenCalled();
+});
+it("searches useful words when the full compound label returns no results", async () => {
+  const fetcher = vi.fn(async (url: string) => new Response(JSON.stringify(url.endsWith("mantequilla")
+    ? [{ _id: 4, keywords: [{ keyword: "mantequilla" }] }] : []), { status: url.endsWith("mantequilla") ? 200 : 404 }));
+  vi.stubGlobal("fetch", fetcher);
+  const result = await resolveStepVisuals(visualRequestSchema.parse({ command: '[API_IMAGE: {"query":"mantequilla o grasa","type":"pictogram"}]' }));
+  expect(result[0].url).toContain("/4/");
+  expect(result[0].altText).toBe("mantequilla o grasa");
+  expect(fetcher.mock.calls.some(([url]) => url.endsWith("/mantequilla"))).toBe(true);
+  expect(fetcher.mock.calls.some(([url]) => url.endsWith("/o"))).toBe(false);
+  expect(generateRecipeImage).not.toHaveBeenCalled();
+});
+it("keeps exact compound matches ahead of partial ones", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify([
+    { _id: 5, keywords: [{ keyword: "aceite" }], categories: ["food"] },
+    { _id: 6, keywords: [{ keyword: "aceite de oliva" }] },
+  ]))));
+  expect((await resolveStepVisuals({ ...input, query: "aceite de oliva" }))[0].url).toContain("/6/");
+});
+it("matches accented plural terms", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify([{ _id: 7, keywords: [{ keyword: "limón" }] }]))));
+  expect((await resolveStepVisuals({ ...input, query: "Limones frescos" }))[0].url).toContain("/7/");
+  expect(generateRecipeImage).not.toHaveBeenCalled();
+});
+it("does not match unrelated substrings or unsafe catalogue results", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify([
+    { _id: 8, keywords: [{ keyword: "salsa" }] },
+    { _id: 9, keywords: [{ keyword: "sal" }], violence: true },
+  ]))));
+  vi.mocked(generateRecipeImage).mockResolvedValue({ success: true, imageUrl: "data:image/png;base64,dGVzdA==", provider: "test", promptUsed: "test" });
+  expect((await resolveStepVisuals({ ...input, query: "sal fina" }))[0].id).toContain("generated");
 });

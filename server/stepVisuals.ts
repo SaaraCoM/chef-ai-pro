@@ -94,6 +94,8 @@ async function cached(key: string, resolve: () => Promise<StepVisual[]>): Promis
 
 async function getJson(url: string | URL, headers?: HeadersInit): Promise<unknown> {
   const response = await fetch(url, { headers, signal: AbortSignal.timeout(5000) });
+  // ARASAAC bestsearch uses 404 + [] for a valid search without matches.
+  if (response.status === 404) return [];
   if (!response.ok) {
     const retry = Number(response.headers.get("retry-after"));
     throw new VisualProviderError("VISUAL_UPSTREAM_ERROR", response.status === 429 ? 429 : 502,
@@ -107,15 +109,53 @@ const pictogramsSchema = z.array(z.object({
   sex: z.boolean().optional(), violence: z.boolean().optional(),
   categories: z.array(z.string()).optional(), tags: z.array(z.string()).optional(),
 }));
+const searchStopWords = new Set(["o", "u", "y", "de", "del", "la", "el", "los", "las", "un", "una", "con", "sin", "al", "a", "en", "para", "or", "and", "of", "the", "with", "kg", "g", "gr", "ml", "l"]);
+function normalizeConcept(value: string): string {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+}
+function conceptWords(value: string): string[] {
+  return normalizeConcept(value).split(" ").filter(word => word.length > 1 && !searchStopWords.has(word) && !/^\d+$/.test(word));
+}
+function sameWord(a: string, b: string): boolean {
+  return a === b || a === `${b}s` || b === `${a}s` || a === `${b}es` || b === `${a}es`;
+}
+export function pictogramSearchTerms(term: string): string[] {
+  const full = normalizeConcept(term);
+  const primary = normalizeConcept(term.split(/[([]|\b(?:o|u|or)\b/iu)[0]);
+  // Keep alternatives after the main ingredient, and bound catalogue requests.
+  return [full, primary, ...conceptWords(term)].filter((value, index, all) => value && all.indexOf(value) === index).slice(0, 6);
+}
+function choosePictogram(payload: unknown, term: string) {
+  const normalized = normalizeConcept(term);
+  const words = conceptWords(term);
+  return pictogramsSchema.parse(payload).filter(item => !item.sex && !item.violence)
+    .map(item => {
+      let score = 0;
+      for (const { keyword } of item.keywords) {
+        const key = normalizeConcept(keyword);
+        const keyWords = conceptWords(keyword);
+        if (key === normalized) score = Math.max(score, 10000);
+        const first = words.findIndex(word => keyWords.some(candidate => sameWord(word, candidate)));
+        if (first < 0 || !keyWords.length) continue;
+        const contained = keyWords.every(candidate => words.some(word => sameWord(word, candidate)));
+        // Prefer a complete matching phrase, then the first ingredient in the label.
+        score = Math.max(score, (contained ? 1000 : 100) + keyWords.filter(candidate => words.some(word => sameWord(word, candidate))).length * 100 - first * 20);
+      }
+      const culinary = [...(item.categories ?? []), ...(item.tags ?? [])].some(tag => ["food", "cookery", "cutlery", "feeding"].includes(tag));
+      return { item, score: score ? score + (culinary ? 10 : 0) : 0 };
+    }).filter(result => result.score > 0).sort((a, b) => b.score - a.score || a.item._id - b.item._id)[0]?.item;
+}
 async function pictogram(term: string, language: VisualRequest["language"]): Promise<StepVisual[]> {
-  return cached(`arasaac:${language}:${term}`, async () => {
-    const payload = await getJson(`https://api.arasaac.org/v1/pictograms/${language}/bestsearch/${encodeURIComponent(term)}`);
-    const candidates = pictogramsSchema.parse(payload).filter((item) => !item.sex && !item.violence);
-    const matches = candidates.filter((item) => item.keywords.some(({ keyword }) => keyword.toLocaleLowerCase(language) === term.toLocaleLowerCase(language)));
-    // Bestsearch also returns cutting paper/hair. Prefer its culinary matches.
-    const culinary = matches.filter((item) => [...(item.categories ?? []), ...(item.tags ?? [])]
-      .some((tag) => ["food", "cookery", "cutlery", "feeding"].includes(tag)));
-    const selected = culinary[0] ?? (matches.length === 1 ? matches[0] : candidates.length === 1 ? candidates[0] : undefined);
+  return cached(`arasaac:partial-v1:${language}:${term}`, async () => {
+    const queries = pictogramSearchTerms(term);
+    const search = async (query: string) => choosePictogram(await getJson(`https://api.arasaac.org/v1/pictograms/${language}/bestsearch/${encodeURIComponent(query)}`), term);
+    let selected = await search(queries[0]);
+    if (!selected && queries.length > 1) {
+      const results = await Promise.allSettled(queries.slice(1).map(search));
+      // Promise.allSettled preserves search priority even when responses arrive out of order.
+      selected = results.flatMap(result => result.status === "fulfilled" && result.value ? [result.value] : [])[0];
+    }
     if (!selected) return [];
     return [{ id: `arasaac-${selected._id}`, url: `https://static.arasaac.org/pictograms/${selected._id}/${selected._id}_500.png`,
       altText: term, type: "pictogram", orderIndex: 0,
@@ -128,6 +168,8 @@ export async function generatedPictogram(term: string): Promise<StepVisual[]> {
   return cached(`generated-pictogram:v2:${term}`, async () => {
     const result = await generateRecipeImage({
       type: "ARASSAC_PICTOGRAM",
+      // Leave room for the full-label and partial catalogue searches.
+      options: { timeoutMs: 40_000 },
       promptText: `Pictograma original y sencillo de este concepto culinario: ${term}. Representa solo esa acción o ingrediente.`,
     });
     if (!result.imageUrl) throw new VisualProviderError("IMAGE_GENERATION_FAILED");

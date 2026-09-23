@@ -26,3 +26,9 @@ Ejecutar npm run verify:images -- --all con una clave v?lida genera portada, pas
 41 pruebas espec?ficas y tipos de backend aprobados. La primera comprobaci?n real local devolvi? IMAGE_PROVIDER_AUTH; se espera la clave que est? configurando el usuario. No declarar generaci?n real ni publicaci?n correctas hasta comprobarlas.
 
 Fuentes oficiales: https://ai-gateway.vercel.sh/v1/models y https://vercel.com/docs/ai-gateway/getting-started/image .
+
+## Búsqueda parcial de pictogramas
+
+Se busca el nombre completo y, si no hay coincidencias, el ingrediente principal y las palabras útiles (máximo seis consultas, alternativas después del principal). Se priorizan frases completas y coincidencias culinarias, ignorando conectores, tildes y diferencias de plural. Se conserva el nombre original como etiqueta.
+
+ARASAAC devuelve HTTP 404 con [] cuando no hay resultados: se trata como búsqueda vacía, no como error de proveedor. Verificación real: «mantequilla (o grasa)» resolvió el pictograma de mantequilla 2461, sin generar con IA. 34 pruebas de búsqueda y consumidores aprobadas. Cambio local pendiente de despliegue.

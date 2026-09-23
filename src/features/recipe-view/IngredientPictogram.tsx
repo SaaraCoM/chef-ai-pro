@@ -7,7 +7,7 @@ export function IngredientPictogram({ name }: { name: string }) {
   const uid = useAuthStore((state) => state.user?.uid);
   const [failedUrl, setFailedUrl] = useState("");
   const { data, isPending, isError, refetch } = useQuery({
-    queryKey: ["ingredient-pictogram", uid, name],
+    queryKey: ["ingredient-pictogram-arasaac-first", uid, name],
     enabled: !!uid,
     queryFn: ({ signal }) => requestImageCommand(name, "pictogram", signal),
     staleTime: 3_600_000, retry: false, refetchOnWindowFocus: false,

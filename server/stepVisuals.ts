@@ -185,9 +185,7 @@ export async function resolveStepVisuals(input: VisualRequest): Promise<StepVisu
     // An unavailable catalogue must not prevent the independent AI fallback.
     return Promise.all(terms.map(async (term, index) => {
       let visuals: StepVisual[] = [];
-      if (process.env.ARASAAC_ENABLED === "true") {
-        try { visuals = await pictogram(term, input.language); } catch { /* Try AI below. */ }
-      }
+      try { visuals = await pictogram(term, input.language); } catch { /* Try AI below. */ }
       if (!visuals.length) visuals = await generatedPictogram(term);
       return { ...visuals[0], id: `concept-${index}-${visuals[0].id}`, orderIndex: index };
     }));

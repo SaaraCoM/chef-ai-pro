@@ -75,13 +75,14 @@ it("does not cache a transient upstream error", async () => {
   expect((await resolveStepVisuals(request))[0].url).toContain("/100/");
 });
 
-it.each(["false", ""])("generates without contacting ARASAAC when disabled (%s)", async (enabled) => {
+it.each(["false", ""])("prioritizes ARASAAC despite a legacy disabled flag (%s)", async (enabled) => {
   vi.stubEnv("ARASAAC_ENABLED", enabled);
   vi.mocked(generateRecipeImage).mockResolvedValue({success:true,imageUrl:"data:image/png;base64,dGVzdA==",provider:"test",promptUsed:"test"});
-  const fetcher=vi.fn();vi.stubGlobal("fetch",fetcher);
+  const fetcher=vi.fn(async () => new Response(JSON.stringify([{ _id: 2461, keywords: [{ keyword: `disabled-${enabled}` }] }])));vi.stubGlobal("fetch",fetcher);
   const result=await resolveStepVisuals({...input,query:`disabled-${enabled}`});
-  expect(result[0].url).toMatch(/^data:image/);
-  expect(fetcher).not.toHaveBeenCalled();
+  expect(result[0].url).toContain("/2461/");
+  expect(fetcher).toHaveBeenCalled();
+  expect(generateRecipeImage).not.toHaveBeenCalled();
 });
 it("generates an AI photo using the complete instruction, without stock photos",async()=>{
   vi.mocked(generateRecipeImage).mockResolvedValue({success:true,imageUrl:"data:image/png;base64,dGVzdA==",provider:"test",promptUsed:"test"});
@@ -98,6 +99,7 @@ it("generates when the catalogue is down and deduplicates concurrent requests",a
   expect(a).toEqual(b);expect(generateRecipeImage).toHaveBeenCalledTimes(1);
 });
 it("does not turn AI failures into cached text-only successes",async()=>{
+  vi.stubGlobal("fetch", vi.fn(async () => new Response("[]")));
   vi.stubEnv("ARASAAC_ENABLED","false");
   vi.mocked(generateRecipeImage).mockRejectedValueOnce(new Error("unavailable"))
     .mockResolvedValueOnce({success:true,imageUrl:"data:image/png;base64,dGVzdA==",provider:"test",promptUsed:"test"});
@@ -107,6 +109,7 @@ it("does not turn AI failures into cached text-only successes",async()=>{
   expect(generateRecipeImage).toHaveBeenCalledTimes(2);
 });
 it("generates a reference for instructions without recognized concepts",async()=>{
+  vi.stubGlobal("fetch", vi.fn(async () => new Response("[]")));
   vi.stubEnv("ARASAAC_ENABLED","false");
   vi.mocked(generateRecipeImage).mockResolvedValue({success:true,imageUrl:"data:image/png;base64,dGVzdA==",provider:"test",promptUsed:"test"});
   const result=await resolveStepVisuals({...input,stepText:"Deja reposar durante diez minutos",ingredients:[]});

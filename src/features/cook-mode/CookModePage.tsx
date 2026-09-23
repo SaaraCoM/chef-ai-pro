@@ -317,7 +317,7 @@ export default function CookModePage() {
   const persistStepVisuals = async (targetIndex: number, visuals: VisualElement[]) => {
     if (!recipe || !user || visualMode !== "pictograms" || !visuals.length) return;
     const currentStep = recipe.steps[targetIndex];
-    if (currentStep.visuals?.length && currentStep.visuals.every((item) => item.url)) return;
+    if (JSON.stringify(currentStep.visuals) === JSON.stringify(visuals)) return;
     const updatedSteps = recipe.steps.map((candidate, index) =>
       index === targetIndex ? { ...candidate, visuals } : candidate,
     );

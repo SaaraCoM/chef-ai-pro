@@ -5,7 +5,7 @@ import { cookModeVisualAdapter } from "@/services/cookModeVisualAdapter";
 import { useAuthStore } from "@/features/auth/authStore";
 import { cookingVisualCopy } from "@/i18n/cookingVisuals";
 import { normalizeAppLanguage } from "@/models/language";
-import type { VisualElement } from "@/models/visualElement";
+import { isArasaacPictogram, type VisualElement } from "@/models/visualElement";
 import type { VisualMode } from "@/models/visualSupport";
 
 interface Props {
@@ -35,9 +35,9 @@ export function StepVisualDisplay({ stepText, ingredients, mode, onModeChange, i
   const persistedPictograms = initialVisuals.filter((item) => item.type === "pictogram");
   const hasPersistedModeVisuals = mode === "photos"
     ? Boolean(aiPhoto)
-    : persistedPictograms.length > 0 && persistedPictograms.every((item) => Boolean(item.url));
+    : persistedPictograms.length > 0 && persistedPictograms.every(isArasaacPictogram);
   const { data = [], isPending, isError, refetch, isFetching } = useQuery({
-    queryKey: ["step-visuals", userId, stepText, ingredients, language, mode],
+    queryKey: ["step-visuals-arasaac-first", userId, stepText, ingredients, language, mode],
     enabled: !!userId && mode !== "text" && !(mode === "photos" && photoContent) && !hasPersistedModeVisuals,
     queryFn: ({ signal }) => cookModeVisualAdapter.getVisualsForStep(stepText, ingredients, language, mode === "pictograms", signal),
     staleTime: 60 * 60 * 1000, gcTime: 60 * 60 * 1000, retry: 0, refetchOnWindowFocus: false,
@@ -48,8 +48,9 @@ export function StepVisualDisplay({ stepText, ingredients, mode, onModeChange, i
       : initialVisuals.filter((item) => item.type === "pictogram")
     : data;
   useEffect(() => {
-    if (mode === "pictograms" && !hasPersistedModeVisuals && data.length > 0) onVisualsResolved?.(data);
-  }, [data, hasPersistedModeVisuals, mode, onVisualsResolved]);
+    if (mode === "pictograms" && !hasPersistedModeVisuals && data.length > 0
+      && JSON.stringify(data) !== JSON.stringify(persistedPictograms)) onVisualsResolved?.(data);
+  }, [data, hasPersistedModeVisuals, mode, onVisualsResolved, persistedPictograms]);
   return <section className="my-5 min-w-0 rounded-2xl border border-stone-200 bg-[#fffcf7] p-4" aria-label={copy.title}>
     <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label={copy.title}>
       {(["photos", "pictograms", "text"] as const).map((option) => <button key={option} type="button"

@@ -1,5 +1,15 @@
  
 
+export function isArasaacPictogram(visual) {
+  if (visual.type !== "pictogram") return false;
+  try {
+    const url = new URL(visual.url);
+    return url.protocol === "https:" && url.hostname === "static.arasaac.org";
+  } catch (e) {
+    return false;
+  }
+}
+
 export class VisualElement {
   
   

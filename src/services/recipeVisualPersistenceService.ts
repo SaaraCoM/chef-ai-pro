@@ -1,6 +1,6 @@
 import type { Recipe } from "@/models/recipe";
 import { requestImageCommand, requestStepVisuals } from "@/services/stepVisualService";
-import type { VisualElement } from "@/models/visualElement";
+import { isArasaacPictogram, type VisualElement } from "@/models/visualElement";
 
 export type PictogramRecipe = Recipe & {
   ingredientVisuals: VisualElement[][];
@@ -21,7 +21,7 @@ export async function enrichRecipeWithPictograms(recipe: Recipe): Promise<Pictog
   }
   const steps = await Promise.all(recipe.steps.map(async (step) => {
     const existing = step.visuals?.filter((visual) => visual.type === "pictogram") ?? [];
-    if (existing.length && existing.every((visual) => visual.url)) return step;
+    if (existing.length && existing.every(isArasaacPictogram)) return step;
 
     try {
       const visuals = await requestStepVisuals(

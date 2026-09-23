@@ -1,5 +1,15 @@
 export type VisualElementType = "pictogram" | "photo";
 
+export function isArasaacPictogram(visual: VisualElement): boolean {
+  if (visual.type !== "pictogram") return false;
+  try {
+    const url = new URL(visual.url);
+    return url.protocol === "https:" && url.hostname === "static.arasaac.org";
+  } catch {
+    return false;
+  }
+}
+
 export class VisualElement {
   public readonly id: string;
   public readonly url: string;

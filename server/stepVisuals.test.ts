@@ -117,7 +117,7 @@ it("generates a reference for instructions without recognized concepts",async()=
 });
 it("splits parenthetical alternatives and excludes grammatical words", () => {
   expect(pictogramSearchTerms("mantequilla (o grasa)")).toEqual(["mantequilla o grasa", "mantequilla", "grasa"]);
-  expect(pictogramSearchTerms("aceite de oliva")).toEqual(["aceite de oliva", "aceite de oliva virgen extra", "aceite"]);
+  expect(pictogramSearchTerms("aceite de oliva")).toEqual(["aceite de oliva", "aceite", "aceite de oliva virgen extra"]);
 });
 it("keeps culinary synonyms ahead of safe generalizations", () => {
   const terms = pictogramSearchTerms("polvo para hornear");
@@ -193,4 +193,59 @@ it("does not match unrelated substrings or unsafe catalogue results", async () =
   ]))));
   vi.mocked(generateRecipeImage).mockResolvedValue({ success: true, imageUrl: "data:image/png;base64,dGVzdA==", provider: "test", promptUsed: "test" });
   expect((await resolveStepVisuals({ ...input, query: "sal fina" }))[0].id).toContain("generated");
+});
+
+it("keeps compound ingredients intact in cooking steps", () => {
+  expect(extractStepConcepts({ ...input, stepText: "Mezcla harina de trigo y polvo de hornear.",
+    ingredients: ["100 g harina de trigo", "polvo de hornear"] }))
+    .toEqual(["mezclar", "harina de trigo", "polvo de hornear"]);
+});
+
+it.each([
+  ["harina de trigo", "harina"],
+  ["tableta de chocolate", "chocolate"],
+])("generalizes %s only after an unsuccessful exact lookup", async (query, generalization) => {
+  const fetcher = vi.fn(async (url: string) => new Response(JSON.stringify([
+    { _id: 801, keywords: [{ keyword: generalization }] },
+  ])));
+  vi.stubGlobal("fetch", fetcher);
+  const result = await resolveStepVisuals({ ...input, query });
+  expect(fetcher.mock.calls.map(([url]) => decodeURIComponent(url.split("/").at(-1)!)))
+    .toEqual([query, generalization]);
+  expect(result[0]).toMatchObject({ altText: query, url: "https://static.arasaac.org/pictograms/801/801_500.png" });
+  expect(generateRecipeImage).not.toHaveBeenCalled();
+});
+
+it("uses an exact flour match without looking up its generalization", async () => {
+  const fetcher = vi.fn(async () => new Response(JSON.stringify([
+    { _id: 802, keywords: [{ keyword: "harina" }] },
+    { _id: 803, keywords: [{ keyword: "harina de arroz" }] },
+  ])));
+  vi.stubGlobal("fetch", fetcher);
+  expect((await resolveStepVisuals({ ...input, query: "harina de arroz" }))[0].url).toContain("/803/");
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  expect(generateRecipeImage).not.toHaveBeenCalled();
+});
+
+it("prioritizes a valid generalization over a synonym", async () => {
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    const query = decodeURIComponent(url.split("/").at(-1)!);
+    return new Response(JSON.stringify(query === "azucar" || query === "azucar glass"
+      ? [{ _id: query === "azucar" ? 804 : 805, keywords: [{ keyword: query }] }] : []));
+  }));
+  expect((await resolveStepVisuals({ ...input, query: "azucar glas" }))[0].url).toContain("/804/");
+  expect(generateRecipeImage).not.toHaveBeenCalled();
+});
+
+it("generates a recognizable sachet for claraval only after the catalogue misses", async () => {
+  const fetcher = vi.fn(async () => new Response("[]", { status: 404 }));
+  vi.stubGlobal("fetch", fetcher);
+  vi.mocked(generateRecipeImage).mockImplementation(async ({ promptText }) => {
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(promptText).toContain("claraval");
+    expect(promptText).toContain("un sobre sencillo y cerrado");
+    return { success: true, imageUrl: "data:image/png;base64,c2FjaGV0", provider: "test", promptUsed: promptText };
+  });
+  expect((await resolveStepVisuals({ ...input, query: "claraval" }))[0])
+    .toMatchObject({ altText: "claraval", type: "pictogram", url: "data:image/png;base64,c2FjaGV0" });
 });

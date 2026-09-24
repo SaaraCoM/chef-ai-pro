@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="310" viewBox="0 0 840 310" role="img" aria-labelledby="title desc">
+<title id="title">Preview del criterio de pictogramas</title><desc id="desc">Cuatro tarjetas con etiqueta original: harina de trigo, tableta de chocolate, polvo de hornear y claraval. Dibujos esquemáticos de harina, chocolate, levadura y sobre.</desc>
+<rect width="840" height="310" rx="20" fill="#fffcf7"/>
+<g font-family="Arial, sans-serif" fill="#292524"><text x="24" y="34" font-size="20" font-weight="bold">Pictogramas · preview esquemático</text>
+<g fill="white" stroke="#d6d3d1"><rect x="24" y="58" width="186" height="220" rx="12"/><rect x="226" y="58" width="186" height="220" rx="12"/><rect x="428" y="58" width="186" height="220" rx="12"/><rect x="630" y="58" width="186" height="220" rx="12"/></g>
+<g stroke="#292524" stroke-width="4" stroke-linejoin="round"><path d="M88 94h58l-5 20 12 75H80l12-75z" fill="#f5e8c8"/><path d="M95 156q22-38 42 0z" fill="white"/>
+<rect x="282" y="99" width="77" height="92" rx="3" fill="#8b563d"/><path d="M308 99v92m25-92v92m-51-61h77m-77 30h77" fill="none"/>
+<path d="M490 101h64v90h-64z" fill="#f8db83"/><path d="M505 167q16-36 33 0z" fill="white"/>
+<path d="M683 107h80v73h-80z" fill="#f2d19e"/><path d="m683 107 40 37 40-37" fill="white"/></g>
+<g text-anchor="middle" font-size="15" font-weight="bold"><text x="117" y="222">Harina de trigo</text><text x="319" y="222">Tableta de chocolate</text><text x="521" y="222">Polvo de hornear</text><text x="723" y="222">Claraval</text></g>
+<g text-anchor="middle" font-size="13"><text x="117" y="250">Concepto: harina</text><text x="319" y="250">Concepto: chocolate</text><text x="521" y="250">Equivalente: levadura</text><text x="723" y="250">IA: un sobre</text></g></g></svg>

@@ -50,9 +50,10 @@ const actions: Record<VisualRequest["language"], Array<[RegExp, string]>> = {
   pt: [[/\blav\w*\b/giu, "lavar"], [/\bcort\w*\b/giu, "cortar"], [/\bmistur\w*\b/giu, "misturar"], [/\bferv\w*\b/giu, "ferver"], [/\bass\w*\b/giu, "assar"], [/\bserv\w*\b/giu, "servir"]],
 };
 export function extractStepConcepts(input: VisualRequest): string[] {
-  const located: Array<{ term: string; index: number }> = [];
+  const located: Array<{ term: string; index: number; action?: boolean }> = [];
+  const ingredientSpans: Array<{ start: number; end: number }> = [];
   for (const [pattern, term] of actions[input.language]) {
-    for (const match of input.stepText.matchAll(pattern)) located.push({ term, index: match.index! });
+    for (const match of input.stepText.matchAll(pattern)) located.push({ term, index: match.index!, action: true });
   }
   const instruction = input.stepText.toLocaleLowerCase(input.language);
   const simplifyWord = (value: string): string => {
@@ -68,12 +69,18 @@ export function extractStepConcepts(input: VisualRequest): string[] {
     if (!term || term.length > 80) continue;
     const words = term.split(/\s+/u).filter(Boolean);
     const simplifiedTerm = words.map(simplifyWord).join(" ");
+    for (let start = instruction.indexOf(term); start >= 0; start = instruction.indexOf(term, start + term.length)) {
+      ingredientSpans.push({ start, end: start + term.length });
+    }
     const index = instruction.indexOf(term) >= 0
       ? instruction.indexOf(term)
-      : instruction.split(/\s+/u).findIndex((word) => simplifyWord(word) === simplifiedTerm.split(" ")[0]);
-    if (index >= 0) located.push({ term: simplifiedTerm || term, index });
+      : [...instruction.matchAll(/[\p{L}\p{N}]+/gu)]
+        .find((match) => simplifyWord(match[0]) === simplifiedTerm.split(" ")[0])?.index ?? -1;
+    // Preserve compound labels for the exact catalogue lookup and AI fallback.
+    if (index >= 0) located.push({ term: words.length > 1 ? term : simplifiedTerm || term, index });
   }
-  return located.sort((a, b) => a.index - b.index).map(({ term }) => term).filter((term, index, all) => all.indexOf(term) === index).slice(0, 4);
+  return located.filter(item => !item.action || !ingredientSpans.some(span => item.index >= span.start && item.index < span.end))
+    .sort((a, b) => a.index - b.index).map(({ term }) => term).filter((term, index, all) => all.indexOf(term) === index).slice(0, 4);
 }
 
 const cache = new Map<string, { expires: number; value: StepVisual[] }>();
@@ -128,7 +135,7 @@ export function pictogramSearchTerms(term: string): string[] {
   for (const alternative of alternatives) {
     const rule = culinaryConcepts.find(({ names }) => names.includes(alternative));
     if (rule) {
-      synonyms.push(...rule.names);
+      synonyms.push(...(rule.synonyms ?? rule.names));
       generalizations.push(...rule.generalizations);
     } else {
       // Strip only known preparation adjectives, never arbitrary words in a compound.
@@ -136,12 +143,14 @@ export function pictogramSearchTerms(term: string): string[] {
       if (base !== alternative) generalizations.push(base);
     }
   }
-  return [full, ...alternatives, ...synonyms, ...generalizations]
+  return [full, ...alternatives, ...generalizations, ...synonyms]
     .filter((value, index, all) => value && all.indexOf(value) === index).slice(0, 12);
 }
 // These are visual search equivalents, not ingredient substitution advice.
 const culinaryConcepts = [
-  { names: ["polvo para hornear", "polvos para hornear", "polvo de hornear", "levadura quimica", "impulsor quimico"], generalizations: ["levadura"] },
+  { names: ["polvo para hornear", "polvos para hornear", "polvo de hornear", "levadura quimica", "impulsor quimico", "levadura"], generalizations: [] },
+  { names: ["harina de trigo", "harina de maiz", "harina de arroz", "harina de avena", "harina integral", "harina de trigo integral"], generalizations: ["harina"], synonyms: [] },
+  { names: ["tableta de chocolate", "tabletas de chocolate", "chocolate negro", "chocolate con leche", "chocolate blanco"], generalizations: ["chocolate"], synonyms: [] },
   { names: ["maicena", "almidon de maiz", "fecula de maiz"], generalizations: ["harina"] },
   { names: ["azucar glas", "azucar glass", "azucar impalpable", "azucar en polvo"], generalizations: ["azucar"] },
   { names: ["aceite de oliva", "aceite de oliva virgen extra"], generalizations: ["aceite"] },
@@ -170,7 +179,7 @@ function choosePictogram(payload: unknown, term: string) {
     }).filter(result => result.score > 0).sort((a, b) => b.score - a.score || a.item._id - b.item._id)[0]?.item;
 }
 async function pictogram(term: string, language: VisualRequest["language"]): Promise<StepVisual[]> {
-  return cached(`arasaac:semantic-v2:${language}:${term}`, async () => {
+  return cached(`arasaac:semantic-v3:${language}:${term}`, async () => {
     const queries = pictogramSearchTerms(term);
     const search = async (query: string) => choosePictogram(await getJson(`https://api.arasaac.org/v1/pictograms/${language}/bestsearch/${encodeURIComponent(query)}`), query);
     let selected = await search(queries[0]);
@@ -188,12 +197,15 @@ async function pictogram(term: string, language: VisualRequest["language"]): Pro
 
 
 export async function generatedPictogram(term: string): Promise<StepVisual[]> {
-  return cached(`generated-pictogram:v2:${term}`, async () => {
+  return cached(`generated-pictogram:v3:${term}`, async () => {
+    const representation = /\bclaraval\b/u.test(normalizeConcept(term))
+      ? "Para claraval, representa un sobre sencillo y cerrado, claramente reconocible, sin marca ni texto."
+      : "El objeto o la acción deben reconocerse sin leer texto. No representes palabras aisladas del nombre compuesto.";
     const result = await generateRecipeImage({
       type: "ARASSAC_PICTOGRAM",
       // Leave room for the full-label and partial catalogue searches.
       options: { timeoutMs: 40_000 },
-      promptText: `Pictograma original y sencillo de este concepto culinario: ${term}. Representa solo esa acción o ingrediente.`,
+      promptText: `Pictograma original y sencillo de este concepto culinario: ${term}. Representa solo esa acción o ingrediente. ${representation}`,
     });
     if (!result.imageUrl) throw new VisualProviderError("IMAGE_GENERATION_FAILED");
     return [{ id: `generated-pictogram-${term}`, url: result.imageUrl, altText: term,

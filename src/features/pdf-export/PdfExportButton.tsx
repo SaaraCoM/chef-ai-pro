@@ -5,14 +5,12 @@ import { toast } from "sonner";
 import type { Recipe } from "@/models/recipe";
 import { useTranslation } from "@/i18n/LanguageProvider";
 import { useAuthStore } from "@/features/auth/authStore";
-import { resolveVisualMode } from "@/models/visualSupport";
 
 export function PdfExportButton({ recipe, advanced = true }: { recipe: Recipe; advanced?: boolean }) {
   const [loading, setLoading] = useState<"download" | "share" | null>(null);
   const { text } = useTranslation();
   const profile = useAuthStore((state) => state.profile);
   const functionalDiversity = profile?.preferences.functionalDiversity === true;
-  const pictograms = resolveVisualMode(profile?.preferences) === "pictograms";
   const canShare = typeof navigator !== "undefined" && "share" in navigator;
 
   const handle = async (mode: "download" | "share") => {
@@ -21,7 +19,7 @@ export function PdfExportButton({ recipe, advanced = true }: { recipe: Recipe; a
     try {
       const { pdfService } = await import("@/services/pdfService");
       let missingPictograms = false;
-      const options = { advanced, functionalDiversity, pictograms, onMissingPictograms: () => { missingPictograms = true; } };
+      const options = { advanced, functionalDiversity, onMissingPictograms: () => { missingPictograms = true; } };
       if (mode === "share") {
         const ok = await pdfService.share(recipe, options);
         if (!ok) {

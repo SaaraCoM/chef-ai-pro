@@ -15,12 +15,12 @@ const profile: UserProfile = { id: "one", email: null, displayName: null, plan: 
 beforeEach(() => vi.resetAllMocks());
 afterEach(() => { cleanup(); useAuthStore.setState({ profile: null }); });
 it.each([
-  [true, "auto", true], [false, "pictograms", true], [true, "text", false], [true, "photos", false],
-] as const)("exports the selected mode: diversity=%s mode=%s", async (functionalDiversity, visualSupport, pictograms) => {
+  [true, "auto"], [false, "pictograms"], [true, "text"], [true, "photos"], [false, "auto"],
+] as const)("exports the selected mode: diversity=%s mode=%s", async (functionalDiversity, visualSupport) => {
   useAuthStore.setState({ profile: { ...profile, preferences: { ...profile.preferences, functionalDiversity, visualSupport } } });
   render(<PdfExportButton recipe={recipe} />);
   fireEvent.click(screen.getByRole("button", { name: "PDF avanzado" }));
-  await waitFor(() => expect(pdfService.download).toHaveBeenCalledWith(recipe, expect.objectContaining({ functionalDiversity, pictograms })));
+  await waitFor(() => expect(pdfService.download).toHaveBeenCalledWith(recipe, expect.objectContaining({ functionalDiversity })));
 });
 it("waits for profile preferences", () => {
   useAuthStore.setState({ profile: null });
@@ -33,4 +33,16 @@ it("reports missing images after download", async () => {
   render(<PdfExportButton recipe={recipe} />);
   fireEvent.click(screen.getByRole("button", { name: "PDF avanzado" }));
   await waitFor(() => expect(toast.warning).toHaveBeenCalled());
+});
+
+it("shares using the current profile template and falls back to download", async () => {
+  const share = vi.fn();
+  Object.defineProperty(navigator, "share", { configurable: true, value: share });
+  useAuthStore.setState({ profile: { ...profile, preferences: { ...profile.preferences, functionalDiversity: true } } });
+  vi.mocked(pdfService.share).mockResolvedValue(false);
+  render(<PdfExportButton recipe={recipe} />);
+  fireEvent.click(screen.getByRole("button", { name: "Compartir" }));
+  await waitFor(() => expect(pdfService.download).toHaveBeenCalledWith(recipe, expect.objectContaining({ functionalDiversity: true })));
+  expect(pdfService.share).toHaveBeenCalledWith(recipe, expect.objectContaining({ functionalDiversity: true }));
+  Reflect.deleteProperty(navigator, "share");
 });

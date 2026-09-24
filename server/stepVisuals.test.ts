@@ -117,7 +117,41 @@ it("generates a reference for instructions without recognized concepts",async()=
 });
 it("splits parenthetical alternatives and excludes grammatical words", () => {
   expect(pictogramSearchTerms("mantequilla (o grasa)")).toEqual(["mantequilla o grasa", "mantequilla", "grasa"]);
-  expect(pictogramSearchTerms("aceite de oliva")).toEqual(["aceite de oliva", "aceite", "oliva"]);
+  expect(pictogramSearchTerms("aceite de oliva")).toEqual(["aceite de oliva", "aceite de oliva virgen extra", "aceite"]);
+});
+it("keeps culinary synonyms ahead of safe generalizations", () => {
+  const terms = pictogramSearchTerms("polvo para hornear");
+  expect(terms.indexOf("levadura quimica")).toBeLessThan(terms.indexOf("levadura"));
+  expect(terms).not.toContain("polvo");
+  expect(terms).not.toContain("hornear");
+  expect(pictogramSearchTerms("ingrediente desconocido compuesto")).toEqual(["ingrediente desconocido compuesto"]);
+});
+it("rejects dust from the full query and prefers a culinary synonym over yeast", async () => {
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    const query = decodeURIComponent(url.split("/").at(-1)!);
+    const keyword = query === "levadura quimica" ? "levadura química" : query === "levadura" ? "levadura" : "polvo";
+    return new Response(JSON.stringify([{ _id: keyword === "levadura química" ? 301 : 302, keywords: [{ keyword }] }]));
+  }));
+  const result = await resolveStepVisuals({ ...input, query: "polvo para hornear" });
+  expect(result[0].url).toContain("/301/");
+  expect(result[0].altText).toBe("polvo para hornear");
+  expect(generateRecipeImage).not.toHaveBeenCalled();
+});
+it("uses yeast only when no specific baking-powder synonym exists", async () => {
+  const fetcher = vi.fn(async (url: string) => new Response(JSON.stringify(url.endsWith("/levadura")
+    ? [{ _id: 303, keywords: [{ keyword: "levadura" }] }]
+    : [{ _id: 304, keywords: [{ keyword: "polvo" }] }])));
+  vi.stubGlobal("fetch", fetcher);
+  const result = await resolveStepVisuals({ ...input, query: "polvos para hornear" });
+  expect(result[0].url).toContain("/303/");
+  expect(fetcher.mock.calls.some(([url]) => url.endsWith("/polvo"))).toBe(false);
+  expect(generateRecipeImage).not.toHaveBeenCalled();
+});
+it("generates the original compound instead of choosing an unrelated fragment", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify([{ _id: 305, keywords: [{ keyword: "polvo" }] }]))));
+  vi.mocked(generateRecipeImage).mockResolvedValue({ success: true, imageUrl: "data:image/png;base64,dGVzdA==", provider: "test", promptUsed: "test" });
+  await resolveStepVisuals({ ...input, query: "polvo de hornear" });
+  expect(generateRecipeImage).toHaveBeenCalledWith(expect.objectContaining({ promptText: expect.stringContaining("polvo de hornear") }));
 });
 it("prefers butter over the alternative even if the catalogue returns fat first", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify([

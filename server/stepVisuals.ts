@@ -122,10 +122,36 @@ function sameWord(a: string, b: string): boolean {
 }
 export function pictogramSearchTerms(term: string): string[] {
   const full = normalizeConcept(term);
-  const primary = normalizeConcept(term.split(/[([]|\b(?:o|u|or)\b/iu)[0]);
-  // Keep alternatives after the main ingredient, and bound catalogue requests.
-  return [full, primary, ...conceptWords(term)].filter((value, index, all) => value && all.indexOf(value) === index).slice(0, 6);
+  const alternatives = term.split(/[()[\]]|\b(?:o|u|or)\b/iu).map(normalizeConcept).filter(Boolean);
+  const synonyms: string[] = [];
+  const generalizations: string[] = [];
+  for (const alternative of alternatives) {
+    const rule = culinaryConcepts.find(({ names }) => names.includes(alternative));
+    if (rule) {
+      synonyms.push(...rule.names);
+      generalizations.push(...rule.generalizations);
+    } else {
+      // Strip only known preparation adjectives, never arbitrary words in a compound.
+      const base = alternative.replace(/\s+(?:frescos?|frescas?|picados?|picadas?|troceados?|troceadas?|rallados?|ralladas?|finos?|finas?)$/u, "");
+      if (base !== alternative) generalizations.push(base);
+    }
+  }
+  return [full, ...alternatives, ...synonyms, ...generalizations]
+    .filter((value, index, all) => value && all.indexOf(value) === index).slice(0, 12);
 }
+// These are visual search equivalents, not ingredient substitution advice.
+const culinaryConcepts = [
+  { names: ["polvo para hornear", "polvos para hornear", "polvo de hornear", "levadura quimica", "impulsor quimico"], generalizations: ["levadura"] },
+  { names: ["maicena", "almidon de maiz", "fecula de maiz"], generalizations: ["harina"] },
+  { names: ["azucar glas", "azucar glass", "azucar impalpable", "azucar en polvo"], generalizations: ["azucar"] },
+  { names: ["aceite de oliva", "aceite de oliva virgen extra"], generalizations: ["aceite"] },
+  { names: ["pan rallado"], generalizations: ["pan"] },
+  { names: ["leche en polvo"], generalizations: ["leche"] },
+  { names: ["tomate triturado", "pure de tomate"], generalizations: ["tomate"] },
+  { names: ["patata", "papa"], generalizations: [] },
+  { names: ["judias verdes", "ejotes", "chauchas"], generalizations: [] },
+  { names: ["garbanzos cocidos", "garbanzo cocido"], generalizations: ["garbanzo"] },
+];
 function choosePictogram(payload: unknown, term: string) {
   const normalized = normalizeConcept(term);
   const words = conceptWords(term);
@@ -136,20 +162,17 @@ function choosePictogram(payload: unknown, term: string) {
         const key = normalizeConcept(keyword);
         const keyWords = conceptWords(keyword);
         if (key === normalized) score = Math.max(score, 10000);
-        const first = words.findIndex(word => keyWords.some(candidate => sameWord(word, candidate)));
-        if (first < 0 || !keyWords.length) continue;
-        const contained = keyWords.every(candidate => words.some(word => sameWord(word, candidate)));
-        // Prefer a complete matching phrase, then the first ingredient in the label.
-        score = Math.max(score, (contained ? 1000 : 100) + keyWords.filter(candidate => words.some(word => sameWord(word, candidate))).length * 100 - first * 20);
+        if (words.length && words.length === keyWords.length
+          && words.every((word, index) => sameWord(word, keyWords[index]))) score = Math.max(score, 1000);
       }
       const culinary = [...(item.categories ?? []), ...(item.tags ?? [])].some(tag => ["food", "cookery", "cutlery", "feeding"].includes(tag));
       return { item, score: score ? score + (culinary ? 10 : 0) : 0 };
     }).filter(result => result.score > 0).sort((a, b) => b.score - a.score || a.item._id - b.item._id)[0]?.item;
 }
 async function pictogram(term: string, language: VisualRequest["language"]): Promise<StepVisual[]> {
-  return cached(`arasaac:partial-v1:${language}:${term}`, async () => {
+  return cached(`arasaac:semantic-v2:${language}:${term}`, async () => {
     const queries = pictogramSearchTerms(term);
-    const search = async (query: string) => choosePictogram(await getJson(`https://api.arasaac.org/v1/pictograms/${language}/bestsearch/${encodeURIComponent(query)}`), term);
+    const search = async (query: string) => choosePictogram(await getJson(`https://api.arasaac.org/v1/pictograms/${language}/bestsearch/${encodeURIComponent(query)}`), query);
     let selected = await search(queries[0]);
     if (!selected && queries.length > 1) {
       const results = await Promise.allSettled(queries.slice(1).map(search));

@@ -41,7 +41,7 @@ describe("recipeImageStorageService", () => {
     expect(mocks.getSession).toHaveBeenCalledTimes(1);
     expect(mocks.fetch).toHaveBeenCalledWith(remoteUrl);
     expect(mocks.upload).toHaveBeenCalledWith(
-      expect.stringMatching(/^user-123\/.+\.png$/),
+      expect.stringMatching(/^user-123\/user-123\/.+\.png$/),
       expect.any(Blob),
       expect.objectContaining({ contentType: "image/png" }),
     );

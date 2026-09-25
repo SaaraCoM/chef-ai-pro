@@ -26,7 +26,7 @@ class RecipeImageStorageService {
       throw new Error("No se pudo preparar la imagen de la portada para guardarla en tu cuenta.");
     }
 
-    const path = `${userId}/${crypto.randomUUID()}.${parsed.extension}`;
+    const path = `${userId}/${userId}/${crypto.randomUUID()}.${parsed.extension}`;
     const { error } = await supabase.storage
       .from(RECIPE_IMAGE_BUCKET)
       .upload(path, parsed.blob, {

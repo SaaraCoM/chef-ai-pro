@@ -14,13 +14,17 @@ class RecipeImageStorageService {
 
     const { data: sessionData } = await supabase.auth.getSession();
     const userId = sessionData.session?.user.id;
-    if (!userId) return imageUrl;
+    if (!userId) {
+      throw new Error("Debes iniciar sesión para guardar la portada en tu cuenta.");
+    }
 
     const parsed = imageUrl.startsWith("data:")
       ? this.parseDataUrl(imageUrl)
       : await this.parseRemoteUrl(imageUrl);
 
-    if (!parsed) return imageUrl;
+    if (!parsed) {
+      throw new Error("No se pudo preparar la imagen de la portada para guardarla en tu cuenta.");
+    }
 
     const path = `${userId}/${crypto.randomUUID()}.${parsed.extension}`;
     const { error } = await supabase.storage
@@ -32,8 +36,7 @@ class RecipeImageStorageService {
       });
 
     if (error) {
-      console.warn("No se pudo subir la imagen de la receta a Storage", error.message);
-      return imageUrl;
+      throw new Error(`No se pudo guardar la imagen de la portada en tu cuenta: ${error.message}`);
     }
 
     const { data, error: signedUrlError } = await supabase.storage
@@ -41,8 +44,7 @@ class RecipeImageStorageService {
       .createSignedUrl(path, SIGNED_IMAGE_TTL_SECONDS);
 
     if (signedUrlError) {
-      console.warn("No se pudo firmar la imagen privada de la receta", signedUrlError.message);
-      return imageUrl;
+      throw new Error(`No se pudo crear la URL privada de la portada: ${signedUrlError.message}`);
     }
 
     return data.signedUrl || imageUrl;

@@ -46,4 +46,12 @@ describe("recipeImageStorageService", () => {
       expect.objectContaining({ contentType: "image/png" }),
     );
   });
+
+  it("throws when the image cannot be stored in the authenticated user's bucket", async () => {
+    const dataUrl = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAF";
+    mocks.getSession.mockResolvedValue({ data: { session: { user: { id: "user-123" } } } });
+    mocks.upload.mockResolvedValue({ error: { message: "RLS denied" } });
+
+    await expect(recipeImageStorageService.persist(dataUrl)).rejects.toThrow(/guardar la imagen de la portada/i);
+  });
 });

@@ -37,9 +37,9 @@ class ImageRequestReader {
 
 class ImagePromptValidator {
   validate(body: ImageRequestBody): { type: RecipeImageType; description: string; parameters: ImageGenerationOptions } {
-    const description = sanitizeText(body.description || body.prompt, 1200);
+    const description = sanitizeText(body.description || body.prompt, 6000);
     const type = body.type ?? "STEP_REFERENCE";
-    if (!description || description.length > 2000 || !["COVER", "STEP_REFERENCE", "ARASSAC_PICTOGRAM"].includes(type)) {
+    if (!description || description.length > 6000 || !["COVER", "STEP_REFERENCE", "ARASSAC_PICTOGRAM"].includes(type)) {
       throw new Error("Prompt invalido");
     }
     const parameters = imageParameters.safeParse(body.parameters ?? {});

@@ -13,6 +13,7 @@ import { GENERATED_RECIPE_SESSION_KEY, useRecipeStore } from "./recipeStore";
 import { useAuthStore } from "@/features/auth/authStore";
 import { recipeRepository } from "@/repositories/recipeRepository";
 import { RecipeDetails } from "./RecipeDetails";
+import { RecipeVideoCard } from "./RecipeVideoCard";
 import { ServingAdjuster } from "./ServingAdjuster";
 import { IngredientEditor } from "./IngredientEditor";
 import { ToolEditor } from "./ToolEditor";
@@ -374,6 +375,7 @@ export default function RecipeViewPage() {
       </div>
 
       <SectionCard><RecipeDetails /></SectionCard>
+      <RecipeVideoCard recipe={recipe} disabled={isTutorialRecipe} />
 
       {(hasBeginnerGuide || hasBudget || hasStudentShopping) ? (
         <div className="grid gap-6 lg:grid-cols-3">

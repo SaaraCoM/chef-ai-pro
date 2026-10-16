@@ -2,6 +2,7 @@
 
 
 import { recipeImageStorageService } from "@/services/recipeImageStorageService";
+import { buildRecipeCoverPrompt, buildRecipeStepPrompt } from "@/services/recipeImagePrompt";
 
 
 
@@ -9,10 +10,11 @@ import { recipeImageStorageService } from "@/services/recipeImageStorageService"
 
 
 
-async function callVercelImage(prompt, type) {
+async function callVercelImage(prompt, type, signal) {
   try {
+    _optionalChain([signal, 'optionalAccess', _ => _.throwIfAborted, 'call', _2 => _2()]);
     const { data: sessionData } = await supabase.auth.getSession();
-    const accessToken = _optionalChain([sessionData, 'access', _ => _.session, 'optionalAccess', _2 => _2.access_token]);
+    const accessToken = _optionalChain([sessionData, 'access', _3 => _3.session, 'optionalAccess', _4 => _4.access_token]);
     if (!accessToken) return { imageUrl: null, rateLimited: false, retryable: false };
 
     const response = await fetch("/api/generate-recipe-image", {
@@ -22,14 +24,14 @@ async function callVercelImage(prompt, type) {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({ prompt, description: prompt, type }),
-      signal: AbortSignal.timeout(60000),
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(60000)]) : AbortSignal.timeout(60000),
     });
 
     const data = await response.json().catch(() => null);
     if (!response.ok) {
       console.warn("No se pudo generar imagen con Vercel", {
         status: response.status,
-        error: _optionalChain([data, 'optionalAccess', _3 => _3.error]),
+        error: _optionalChain([data, 'optionalAccess', _5 => _5.error]),
       });
       return {
         imageUrl: null,
@@ -37,20 +39,22 @@ async function callVercelImage(prompt, type) {
         retryable: isRetryableStatus(response.status),
       };
     }
-    const imageUrl = typeof _optionalChain([data, 'optionalAccess', _4 => _4.imageUrl]) === "string" ? data.imageUrl : null;
+    const imageUrl = typeof _optionalChain([data, 'optionalAccess', _6 => _6.imageUrl]) === "string" ? data.imageUrl : null;
     return {
       imageUrl,
       rateLimited: false,
       retryable: !imageUrl,
     };
   } catch (error) {
+    _optionalChain([signal, 'optionalAccess', _7 => _7.throwIfAborted, 'call', _8 => _8()]);
     console.warn("No se pudo contactar con Vercel para generar imagen", error);
     return { imageUrl: null, rateLimited: false, retryable: true };
   }
 }
 
-async function callImage(prompt, type) {
-  const vercel = await callVercelImage(prompt, type);
+async function callImage(prompt, type, signal) {
+  const vercel = await callVercelImage(prompt, type, signal);
+  _optionalChain([signal, 'optionalAccess', _9 => _9.throwIfAborted, 'call', _10 => _10()]);
   if (vercel.rateLimited) return null;
   const imageUrl = vercel.imageUrl;
   if (!imageUrl) return null;
@@ -63,13 +67,10 @@ function isRetryableStatus(status) {
 
 export const recipeImageService = {
   async forRecipe(recipe) {
-    const prompt = `Foto realista y apetitosa de un plato emplatado profesionalmente: "${recipe.title}". ${recipe.summary.whatItIs}. Estilo fotografía gastronómica, luz natural, fondo desenfocado, primer plano del plato. Sin texto.`;
-    return callImage(prompt, "COVER");
+    return callImage(buildRecipeCoverPrompt(recipe), "COVER");
   },
 
-  async forStep(recipe, step, index) {
-    const ing = _optionalChain([step, 'access', _5 => _5.stepIngredients, 'optionalAccess', _6 => _6.slice, 'call', _7 => _7(0, 6), 'access', _8 => _8.join, 'call', _9 => _9(", ")]) || "";
-    const prompt = `Detailed culinary process photograph for step ${index + 1} of recipe "${recipe.title}". Show exactly this action: ${step.text}. Visible ingredients: ${ing || "the ingredients named in the instruction"}. Realistic food photography, clear hands and utensils, overhead or 45-degree view, natural light, accurate food textures, no text, no logos, no decorative plating that hides the action.`;
-    return callImage(prompt, "STEP_REFERENCE");
+  async forStep(recipe, step, index, signal) {
+    return callImage(buildRecipeStepPrompt(recipe, step, index), "STEP_REFERENCE", signal);
   },
 };

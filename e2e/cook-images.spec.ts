@@ -31,6 +31,73 @@ async function signedIn(page: Page, used: number) {
 
 
 const image = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=";
+
+async function videoRecipe(page: Page, withPhoto = false) {
+  await signedIn(page, 1);
+  await page.addInitScript(({ image, withPhoto }) => sessionStorage.setItem("notcooked-current-generated-recipe", JSON.stringify({
+    title: "Tomate para vídeo", summary: { whatItIs: "Tomate", difficulty: "Fácil", estimatedTimeMinutes: 5 },
+    servings: 2, baseServings: 2, kcal: 100, assumptions: [], tools: [], machineInstructions: [], variations: [],
+    ingredients: [{ name: "tomate", quantity: 2, baseQuantity: 2, unit: "unidades", substitutions: [], budgetSubstitutions: [] }],
+    steps: [{ title: "Cortar", instruction: "Corta el tomate en dados.", text: "Corta el tomate en dados.", timeMinutes: 2, stepIngredients: ["tomate"], visuals: [], ...(withPhoto ? { imageUrl: image } : {}) }],
+    keyPoints: { criticalTechniques: [], commonMistakes: [], howToKnowItIsDone: [] },
+  })), { image, withPhoto });
+  await page.route("**/storage/v1/**", route => route.fulfill({ status: 503, body: "storage mocked unavailable" }));
+}
+
+test("illustrated video exports a playable file and reuses generated step photos", async ({ page }, testInfo) => {
+  await videoRecipe(page);
+  let calls = 0;
+  await page.route("**/api/generate-recipe-image", route => {
+    calls++;
+    expect(route.request().postDataJSON().type).toBe("STEP_REFERENCE");
+    expect(route.request().postDataJSON().prompt).toContain("Corta el tomate en dados.");
+    return route.fulfill({ contentType: "application/json", body: JSON.stringify({ success: true, imageUrl: image }) });
+  });
+  await page.goto("/recipe");
+  await page.getByRole("button", { name: "Generar vídeo ilustrado", exact: true }).click();
+  const download = page.getByRole("link", { name: "Descargar vídeo" });
+  await expect(download).toBeVisible({ timeout: 25000 });
+  const player = page.locator("video");
+  await expect.poll(() => player.evaluate((el: HTMLVideoElement) => el.videoWidth)).toBe(1280);
+  const file = page.waitForEvent("download");
+  await download.click();
+  await (await file).saveAs(testInfo.outputPath("recipe-video.webm"));
+  expect(await player.evaluate(async (el: HTMLVideoElement) => (await (await fetch(el.src)).blob()).size)).toBeGreaterThan(1000);
+  await page.getByRole("button", { name: "Volver a generar vídeo" }).click();
+  await expect(page.getByRole("button", { name: "Volver a generar vídeo" })).toBeEnabled({ timeout: 20000 });
+  expect(calls).toBe(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole("heading", { name: "Vídeo ilustrado", exact: true }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath("recipe-video.png") });
+});
+
+test("illustrated video reports image failure and allows retry", async ({ page }) => {
+  await videoRecipe(page);
+  await page.route("**/api/generate-recipe-image", route => route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: { code: "IMAGE_PROVIDER_AUTH" } }) }));
+  await page.goto("/recipe");
+  await page.getByRole("button", { name: "Generar vídeo ilustrado", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "imagen del paso 1" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Reintentar vídeo" })).toBeEnabled();
+  await expect(page.getByRole("link", { name: "Descargar vídeo" })).toHaveCount(0);
+});
+
+test("illustrated video cancels recording without offering an incomplete download", async ({ page }) => {
+  await videoRecipe(page, true);
+  await page.goto("/recipe");
+  await page.getByRole("button", { name: "Generar vídeo ilustrado", exact: true }).click();
+  await expect(page.getByText("Montando el vídeo.", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: "Cancelar vídeo" }).click();
+  await expect(page.getByText("Generación cancelada.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Descargar vídeo" })).toHaveCount(0);
+});
+
+test("illustrated video disables generation in unsupported browsers", async ({ page }) => {
+  await videoRecipe(page);
+  await page.addInitScript(() => Object.defineProperty(window, "MediaRecorder", { value: undefined, configurable: true }));
+  await page.goto("/recipe");
+  await expect(page.getByRole("button", { name: "Generar vídeo ilustrado", exact: true })).toBeDisabled();
+  await expect(page.getByText("Este navegador no permite exportar vídeo.", { exact: false })).toBeVisible();
+});
 test("cooking generates AI references and retries missing pictograms for a free account", async ({ page }) => {
   await signedIn(page, 1);
   const recipe = {

@@ -2,6 +2,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Recipe } from "@/models/recipe";
 import type { RecipeStep } from "@/models/recipeStep";
 import { recipeImageStorageService } from "@/services/recipeImageStorageService";
+import { buildRecipeCoverPrompt, buildRecipeStepPrompt } from "@/services/recipeImagePrompt";
 
 interface ImageCallResult {
   imageUrl: string | null;
@@ -9,8 +10,9 @@ interface ImageCallResult {
   retryable: boolean;
 }
 
-async function callVercelImage(prompt: string, type: "COVER" | "STEP_REFERENCE" | "ARASSAC_PICTOGRAM"): Promise<ImageCallResult> {
+async function callVercelImage(prompt: string, type: "COVER" | "STEP_REFERENCE" | "ARASSAC_PICTOGRAM", signal?: AbortSignal): Promise<ImageCallResult> {
   try {
+    signal?.throwIfAborted();
     const { data: sessionData } = await supabase.auth.getSession();
     const accessToken = sessionData.session?.access_token;
     if (!accessToken) return { imageUrl: null, rateLimited: false, retryable: false };
@@ -22,7 +24,7 @@ async function callVercelImage(prompt: string, type: "COVER" | "STEP_REFERENCE" 
         "Content-Type": "application/json",
       },
       body: JSON.stringify({ prompt, description: prompt, type }),
-      signal: AbortSignal.timeout(60_000),
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(60_000)]) : AbortSignal.timeout(60_000),
     });
 
     const data = await response.json().catch(() => null);
@@ -44,13 +46,15 @@ async function callVercelImage(prompt: string, type: "COVER" | "STEP_REFERENCE" 
       retryable: !imageUrl,
     };
   } catch (error) {
+    signal?.throwIfAborted();
     console.warn("No se pudo contactar con Vercel para generar imagen", error);
     return { imageUrl: null, rateLimited: false, retryable: true };
   }
 }
 
-async function callImage(prompt: string, type: "COVER" | "STEP_REFERENCE" | "ARASSAC_PICTOGRAM"): Promise<string | null> {
-  const vercel = await callVercelImage(prompt, type);
+async function callImage(prompt: string, type: "COVER" | "STEP_REFERENCE" | "ARASSAC_PICTOGRAM", signal?: AbortSignal): Promise<string | null> {
+  const vercel = await callVercelImage(prompt, type, signal);
+  signal?.throwIfAborted();
   if (vercel.rateLimited) return null;
   const imageUrl = vercel.imageUrl;
   if (!imageUrl) return null;
@@ -63,13 +67,10 @@ function isRetryableStatus(status: number): boolean {
 
 export const recipeImageService = {
   async forRecipe(recipe: Recipe): Promise<string | null> {
-    const prompt = `Foto realista y apetitosa de un plato emplatado profesionalmente: "${recipe.title}". ${recipe.summary.whatItIs}. Estilo fotografía gastronómica, luz natural, fondo desenfocado, primer plano del plato. Sin texto.`;
-    return callImage(prompt, "COVER");
+    return callImage(buildRecipeCoverPrompt(recipe), "COVER");
   },
 
-  async forStep(recipe: Recipe, step: RecipeStep, index: number): Promise<string | null> {
-    const ing = step.stepIngredients?.slice(0, 6).join(", ") || "";
-    const prompt = `Detailed culinary process photograph for step ${index + 1} of recipe "${recipe.title}". Show exactly this action: ${step.text}. Visible ingredients: ${ing || "the ingredients named in the instruction"}. Realistic food photography, clear hands and utensils, overhead or 45-degree view, natural light, accurate food textures, no text, no logos, no decorative plating that hides the action.`;
-    return callImage(prompt, "STEP_REFERENCE");
+  async forStep(recipe: Recipe, step: RecipeStep, index: number, signal?: AbortSignal): Promise<string | null> {
+    return callImage(buildRecipeStepPrompt(recipe, step, index), "STEP_REFERENCE", signal);
   },
 };

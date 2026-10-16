@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { generateImage } from "ai";
-import { generateRecipeImage, IMAGE_MODELS } from "../lib/image-service";
+import { generateRecipeImage, IMAGE_MODELS, PICTOGRAM_MODELS } from "../lib/image-service";
 vi.mock("ai",()=>({generateImage:vi.fn(),createGateway:()=>({imageModel:(id:string)=>id}),gateway:{imageModel:(id:string)=>id}}));
 const png="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=";
 const result={image:{mediaType:"image/png",base64:png}};
@@ -11,9 +11,20 @@ it.each(["COVER","STEP_REFERENCE","ARASSAC_PICTOGRAM"] as const)("generates %s w
  vi.stubEnv("AI_GATEWAY_IMAGE_MODEL","invalid/stale");vi.stubEnv("GEMINI_IMAGE_MODEL","invalid");
  vi.mocked(generateImage).mockResolvedValue(result as never);
  const actual=await generateRecipeImage({type,promptText:"Tomate"});
- expect(actual.provider).toBe("vercel-ai-gateway:bfl/flux-2-klein-4b");expect(actual.imageUrl).toBe(`data:image/png;base64,${png}`);
- expect(generateImage).toHaveBeenCalledWith(expect.objectContaining({model:IMAGE_MODELS[0],n:1,aspectRatio:type==="COVER"?"16:9":"1:1",maxRetries:0}));
+ const selected = type === "ARASSAC_PICTOGRAM" ? PICTOGRAM_MODELS[0] : IMAGE_MODELS[0];
+ expect(actual.provider).toBe(`vercel-ai-gateway:${selected}`);expect(actual.imageUrl).toBe(`data:image/png;base64,${png}`);
+ expect(generateImage).toHaveBeenCalledWith(expect.objectContaining({model:selected,n:1,aspectRatio:type==="COVER"?"16:9":"1:1",maxRetries:0}));
  expect(vi.mocked(generateImage).mock.calls[0][0]).not.toHaveProperty("size");
+});
+it("keeps pictograms flat and photos faithful to the current action",async()=>{
+ vi.mocked(generateImage).mockResolvedValue(result as never);
+ const pictogram=await generateRecipeImage({type:"ARASSAC_PICTOGRAM",promptText:"Cortar tomate"});
+ expect(pictogram.promptUsed).toContain("no photorealism");
+ expect(pictogram.promptUsed).not.toContain("documentary");
+ const photo=await generateRecipeImage({type:"STEP_REFERENCE",promptText:"Cortar tomate"});
+ expect(photo.promptUsed).toContain("exactly the described action");
+ expect(photo.promptUsed).toContain("no added ingredients");
+ expect(photo.provider).toBe("vercel-ai-gateway:bfl/flux-2-pro");
 });
 it("falls back within Vercel after an upstream failure",async()=>{
  vi.mocked(generateImage).mockRejectedValueOnce({statusCode:500,message:"private provider body"}).mockResolvedValueOnce(result as never);

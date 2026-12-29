@@ -362,25 +362,51 @@ function toRecipe(parsed: Record<string, unknown>) {
   };
 }
 
-async function parseWithGemini(sourceUrl: string, sourceText: string) {
+const ALLOWED_IMPORT_MIMES = new Set(["image/png", "image/jpeg", "image/webp", "application/pdf"]);
+const MAX_IMPORT_FILE_BYTES = 4_000_000;
+
+interface ParsedFilePayload {
+  mimeType: string;
+  base64: string;
+}
+
+function parseFileDataUrl(raw: unknown): ParsedFilePayload | null {
+  if (typeof raw !== "string" || !raw.startsWith("data:")) return null;
+  const match = raw.match(/^data:([^;,]+);base64,(.+)$/);
+  if (!match) return null;
+  const mimeType = match[1].trim().toLowerCase();
+  if (!ALLOWED_IMPORT_MIMES.has(mimeType)) return null;
+  const base64 = match[2].replace(/\s+/g, "");
+  const estimatedBytes = Math.floor((base64.length * 3) / 4);
+  if (estimatedBytes <= 0 || estimatedBytes > MAX_IMPORT_FILE_BYTES) return null;
+  return { mimeType, base64 };
+}
+
+async function parseWithGemini(sourceUrl: string, sourceText: string, file?: ParsedFilePayload | null) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     throw new Error("GEMINI_API_KEY no esta configurada en Vercel.");
   }
 
   const prompt = `URL original: ${sourceUrl || "(sin URL)"}
-Texto de receta:
+${file ? `Se adjunta un archivo (${file.mimeType}) con una receta. Extrae TODOS los ingredientes, cantidades, pasos y tiempos visibles.\n` : ""}Texto adicional:
 ${sourceText.slice(0, 18000)}
 
 Devuelve solo JSON con este esquema:
 ${SCHEMA}`;
+
+  const parts: Array<Record<string, unknown>> = [];
+  if (file) {
+    parts.push({ inlineData: { mimeType: file.mimeType, data: file.base64 } });
+  }
+  parts.push({ text: prompt });
 
   const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      contents: [{ role: "user", parts }],
       generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 4096 },
     }),
   });
@@ -410,22 +436,30 @@ export default async function handler(req: any, res: any) {
   try {
     const sourceUrl = typeof req.body?.url === "string" ? req.body.url.trim() : "";
     let sourceText = typeof req.body?.text === "string" ? req.body.text.trim() : "";
+    const filePayload = parseFileDataUrl(req.body?.fileDataUrl);
+
+    if (req.body?.fileDataUrl && !filePayload) {
+      res.status(415).json({ error: "Archivo no soportado o demasiado grande (max. 4 MB; PNG, JPEG, WebP o PDF)." });
+      return;
+    }
 
     if (sourceUrl) {
       if (isLikelyVideoUrl(sourceUrl)) {
         const videoText = await textFromVideo(sourceUrl);
-        if (!videoText) {
+        if (!videoText && !filePayload) {
           res.status(400).json({
             error: "No se ha podido leer el video. En YouTube hacen falta subtitulos publicos; en Instagram, Facebook o TikTok hace falta que la publicacion exponga una descripcion o caption con la receta.",
           });
           return;
         }
-        sourceText = `${sourceText}\n\nTexto publico extraido del video:\n${videoText}`.trim();
+        if (videoText) {
+          sourceText = `${sourceText}\n\nTexto publico extraido del video:\n${videoText}`.trim();
+        }
       } else {
         const page = await fetchText(sourceUrl);
         if (page.ok) {
           const structured = parseJsonLdRecipe(page.text, sourceUrl);
-          if (structured && Array.isArray(structured.ingredients) && structured.ingredients.length > 0) {
+          if (structured && Array.isArray(structured.ingredients) && structured.ingredients.length > 0 && !filePayload) {
             res.status(200).json({ recipe: toRecipe(structured) });
             return;
           }
@@ -434,12 +468,12 @@ export default async function handler(req: any, res: any) {
       }
     }
 
-    if (!sourceText) {
+    if (!sourceText && !filePayload) {
       res.status(400).json({ error: `No se ha podido leer contenido suficiente de la URL: ${slugHint(sourceUrl) || sourceUrl}` });
       return;
     }
 
-    res.status(200).json({ recipe: await parseWithGemini(sourceUrl, sourceText) });
+    res.status(200).json({ recipe: await parseWithGemini(sourceUrl, sourceText, filePayload) });
   } catch (error) {
     res.status(500).json({ error: error instanceof Error ? error.message : "Fallo al importar receta" });
   }

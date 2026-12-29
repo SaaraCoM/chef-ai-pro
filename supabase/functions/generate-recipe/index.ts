@@ -1046,12 +1046,20 @@ class RecipeCache {
     const key = await this.keyBuilder.hash(body);
     if (body.noCache === true) return { recipe: null, key };
 
-    const { data, error } = await userClient
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    const reader = supabaseUrl && serviceRoleKey
+      ? (await import("npm:@supabase/supabase-js@2")).createClient(supabaseUrl, serviceRoleKey)
+      : userClient;
+
+    const query = reader
       .from("recipe_cache")
       .select("data")
-      .eq("user_id", userId)
       .eq("prompt_hash", key)
-      .maybeSingle();
+      .order("created_at", { ascending: false })
+      .limit(1);
+
+    const { data, error } = await (supabaseUrl && serviceRoleKey ? query : query.eq("user_id", userId)).maybeSingle();
     if (error) {
       console.error("generate-recipe: cache read failed", { message: error.message });
       return { recipe: null, key };

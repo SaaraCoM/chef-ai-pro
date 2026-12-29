@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { getSupabaseServiceRoleKey, getSupabaseUrl } from "./supabaseEnv";
+import { getSupabaseServiceRoleKey, getSupabaseUrl } from "./supabaseEnv.js";
 
 type Provider = "stripe" | "paypal" | "manual" | "coupon";
 

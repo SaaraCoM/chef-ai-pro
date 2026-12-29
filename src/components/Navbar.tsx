@@ -31,7 +31,7 @@ export function Navbar() {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border/40 bg-background/70 backdrop-blur-xl">
+    <header className="sticky top-0 z-40 border-b border-border/40 bg-background/85 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
         <Link to="/" className="flex items-center gap-2 font-semibold">
           <AppLogo className="h-9 w-9 rounded-xl" />
@@ -73,15 +73,15 @@ export function Navbar() {
                   <Link to="/pricing"><Crown className="mr-1 h-4 w-4" /> Premium</Link>
                 </Button>
               )}
-              <Button variant="ghost" size="sm" asChild>
-                <Link to="/profile"><User className="h-4 w-4 sm:mr-2" /><span className="hidden sm:inline">Perfil</span></Link>
+              <Button variant="ghost" size="sm" asChild className="min-h-[44px] min-w-[44px] sm:min-h-9 sm:min-w-0">
+                <Link to="/profile" aria-label="Perfil"><User className="h-4 w-4 sm:mr-2" /><span className="hidden sm:inline">Perfil</span></Link>
               </Button>
               {isCreator && (
-                <Button variant="ghost" size="sm" asChild>
-                  <Link to="/admin/bizum"><Shield className="h-4 w-4 sm:mr-2" /><span className="hidden sm:inline">Admin</span></Link>
+                <Button variant="ghost" size="sm" asChild className="min-h-[44px] min-w-[44px] sm:min-h-9 sm:min-w-0">
+                  <Link to="/admin/bizum" aria-label="Admin"><Shield className="h-4 w-4 sm:mr-2" /><span className="hidden sm:inline">Admin</span></Link>
                 </Button>
               )}
-              <Button variant="ghost" size="sm" onClick={handleLogout}>
+              <Button variant="ghost" size="sm" onClick={handleLogout} aria-label="Salir" className="min-h-[44px] min-w-[44px] sm:min-h-9 sm:min-w-0">
                 <LogOut className="h-4 w-4 sm:mr-2" />
                 <span className="hidden sm:inline">Salir</span>
               </Button>

@@ -1,5 +1,6 @@
 import jsPDF from "jspdf";
 import type { Recipe } from "@/models/recipe";
+import type { ShoppingListWithItems } from "@/services/shoppingListService";
 
 const MARGIN = 40;
 const LINE = 16;
@@ -175,5 +176,99 @@ export const pdfService = {
       return true;
     }
     return false;
+  },
+
+  buildShoppingListBlob(listData: ShoppingListWithItems, options: { hideChecked?: boolean } = {}): Blob {
+    const doc = new jsPDF({ unit: "pt", format: "a4" });
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const contentWidth = pageWidth - MARGIN * 2;
+    const items = options.hideChecked
+      ? listData.items.filter((item) => !item.checked)
+      : listData.items;
+
+    // Header band
+    doc.setFillColor(253, 249, 245);
+    doc.rect(0, 0, pageWidth, 108, "F");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.setTextColor(220, 88, 25);
+    doc.text("NOTCOOKED  ·  LISTA DE LA COMPRA", MARGIN, 42);
+
+    doc.setFontSize(22);
+    doc.setTextColor(30, 25, 20);
+    const titleLines = doc.splitTextToSize(listData.list.title || "Lista de la compra", contentWidth) as string[];
+    let y = 72;
+    titleLines.slice(0, 2).forEach((line) => {
+      doc.text(line, MARGIN, y);
+      y += 24;
+    });
+
+    const total = listData.items.length;
+    const checked = listData.items.filter((item) => item.checked).length;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(10);
+    doc.setTextColor(110, 96, 86);
+    doc.text(`${checked}/${total} marcados  ·  Generado ${new Date().toLocaleDateString("es-ES")}`, MARGIN, 98);
+
+    y = 132;
+    if (items.length === 0) {
+      doc.setFontSize(12);
+      doc.setTextColor(90, 80, 72);
+      doc.text("La lista está vacía.", MARGIN, y);
+      return doc.output("blob");
+    }
+
+    const grouped = new Map<string, typeof items>();
+    for (const item of items) {
+      const cat = item.category || "Otros";
+      const bucket = grouped.get(cat) ?? [];
+      bucket.push(item);
+      grouped.set(cat, bucket);
+    }
+
+    for (const [category, catItems] of grouped.entries()) {
+      y = ensureSpace(doc, y, 42);
+      y = addHeading(doc, category, y, 13);
+
+      for (const item of catItems) {
+        y = ensureSpace(doc, y, 20);
+        // Checkbox square
+        doc.setDrawColor(item.checked ? 220 : 170, item.checked ? 88 : 155, item.checked ? 25 : 145);
+        doc.setLineWidth(1);
+        doc.rect(MARGIN, y - 9, 10, 10, "S");
+        if (item.checked) {
+          doc.setFillColor(220, 88, 25);
+          doc.rect(MARGIN + 2, y - 7, 6, 6, "F");
+        }
+
+        const amount = item.quantity === null ? "al gusto" : `${item.quantity} ${item.unit}`.trim();
+        const label = `${item.name} — ${amount}`;
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(11);
+        doc.setTextColor(item.checked ? 140 : 40, item.checked ? 130 : 35, item.checked ? 120 : 30);
+        const lines = doc.splitTextToSize(label, contentWidth - 20) as string[];
+        lines.forEach((line, idx) => {
+          if (idx > 0) y = ensureSpace(doc, y, LINE);
+          doc.text(line, MARGIN + 18, y);
+          y += LINE;
+        });
+      }
+      y += 8;
+    }
+
+    return doc.output("blob");
+  },
+
+  downloadShoppingList(listData: ShoppingListWithItems, options: { hideChecked?: boolean } = {}): void {
+    const blob = this.buildShoppingListBlob(listData, options);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    const safe = (listData.list.title || "lista-compra").replace(/[^a-z0-9-_ ]/gi, "").trim() || "lista-compra";
+    a.download = `${safe}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
   },
 };

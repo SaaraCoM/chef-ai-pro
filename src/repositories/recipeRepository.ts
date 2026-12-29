@@ -9,4 +9,6 @@ export const recipeRepository = {
   list: (uid: string) => firestoreService.listRecipes(uid),
   get: (uid: string, recipeId: string) => firestoreService.getRecipe(uid, recipeId),
   remove: (uid: string, recipeId: string) => firestoreService.deleteRecipe(uid, recipeId),
+  toggleFavorite: (uid: string, recipe: Recipe, isFavorite: boolean) =>
+    firestoreService.saveRecipe(uid, { ...recipe, isFavorite }),
 };

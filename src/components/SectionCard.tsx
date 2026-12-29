@@ -10,11 +10,16 @@ interface Props {
 
 export function SectionCard({ title, icon, actions, children, className }: Props) {
   return (
-    <section className={cn("glass rounded-2xl p-5 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-elegant sm:p-6", className)}>
+    <section
+      className={cn(
+        "rounded-2xl border border-border/80 bg-card p-5 transition-colors duration-200 sm:p-6",
+        className,
+      )}
+    >
       {(title || actions) && (
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           {title && (
-            <h2 className="flex items-center gap-2 text-xl">
+            <h2 className="flex items-center gap-2.5 text-xl font-semibold tracking-tight text-foreground">
               {icon && <span className="text-primary">{icon}</span>}
               {title}
             </h2>

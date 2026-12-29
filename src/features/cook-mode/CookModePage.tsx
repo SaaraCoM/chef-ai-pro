@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
+import { RecipeAdjustChat } from "@/features/recipe-view/RecipeAdjustChat";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import { useRecipeStore } from "../recipe-view/recipeStore";
@@ -216,6 +217,7 @@ export default function CookModePage() {
           </div>
         </div>
       </div>
+      <RecipeAdjustChat recipe={recipe} floating />
     </div>
   );
 }

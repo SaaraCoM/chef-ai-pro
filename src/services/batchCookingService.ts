@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { apiUrl } from "@/core/env";
 import { AppError } from "@/core/errors";
 
 export interface BatchRecipeRef {
@@ -76,7 +77,7 @@ async function generateWithVercelApi(input: BatchCookingInput): Promise<BatchCoo
   const token = sessionData.session?.access_token;
   if (!token) throw new AppError("Sesion no valida", "auth/session");
 
-  const response = await fetch("/api/generate-batch-cooking", {
+  const response = await fetch(apiUrl("/api/generate-batch-cooking"), {
     method: "POST",
     headers: {
       "Authorization": `Bearer ${token}`,

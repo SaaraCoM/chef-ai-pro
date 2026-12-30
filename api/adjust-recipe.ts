@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { getSupabasePublicKey, getSupabaseUrl } from "./supabaseEnv.js";
+import { getSupabasePublicKey, getSupabaseUrl } from "./_supabaseEnv.js";
 
 interface ChatTurn {
   role: "user" | "assistant";

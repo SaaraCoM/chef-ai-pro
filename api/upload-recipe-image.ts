@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { put } from "@vercel/blob";
-import { getSupabasePublicKey, getSupabaseUrl } from "./supabaseEnv.js";
+import { getSupabasePublicKey, getSupabaseUrl } from "./_supabaseEnv.js";
 
 const MAX_IMAGE_BYTES = 4_000_000;
 const ALLOWED_MIME_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);

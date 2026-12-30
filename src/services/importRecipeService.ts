@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { apiUrl } from "@/core/env";
 import { AppError } from "@/core/errors";
 import { recipeSchema, type Recipe } from "@/models/recipe";
 
@@ -81,7 +82,7 @@ function parseRecipeJsonText(text: string | undefined): Recipe | null {
 }
 
 async function parseWithVercelApi(input: RecipeImportInput): Promise<Recipe> {
-  const response = await fetch("/api/import-recipe", {
+  const response = await fetch(apiUrl("/api/import-recipe"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),

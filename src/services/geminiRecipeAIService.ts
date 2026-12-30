@@ -1,6 +1,7 @@
 import { env, isConfigured } from "@/core/env";
 import { AppError } from "@/core/errors";
 import { supabase } from "@/integrations/supabase/client";
+import { apiUrl } from "@/core/env";
 import { recipeSchema, type Recipe } from "@/models/recipe";
 import type { RecipeRequest } from "@/models/recipeRequest";
 import { recipeImageService } from "@/services/recipeImageService";
@@ -251,7 +252,7 @@ class GeminiRecipeAIService {
 
   private async generateWithVercelApi(req: RecipeRequest, accessToken: string): Promise<Recipe> {
     const response = await withTimeout(
-      fetch("/api/generate-recipe", {
+      fetch(apiUrl("/api/generate-recipe"), {
         method: "POST",
         headers: {
           "Authorization": `Bearer ${accessToken}`,

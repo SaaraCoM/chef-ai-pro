@@ -1,8 +1,18 @@
+import { Capacitor } from "@capacitor/core";
+
 export const env = {
   supabaseUrl: import.meta.env.VITE_SUPABASE_URL || "",
   supabaseAnonKey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY || "",
   supabaseProjectId: import.meta.env.VITE_SUPABASE_PROJECT_ID || "",
 };
+
+const DEFAULT_NATIVE_API_BASE = "https://notcookedai.vercel.app";
+
+export function apiUrl(path: string): string {
+  if (!Capacitor.isNativePlatform()) return path;
+  const base = (import.meta.env.VITE_API_BASE_URL || DEFAULT_NATIVE_API_BASE).replace(/\/$/, "");
+  return `${base}${path.startsWith("/") ? path : `/${path}`}`;
+}
 
 export const isConfigured = !!(env.supabaseUrl && env.supabaseAnonKey);
 

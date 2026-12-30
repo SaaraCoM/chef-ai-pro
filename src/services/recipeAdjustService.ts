@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { apiUrl } from "@/core/env";
 import type { Recipe } from "@/models/recipe";
 
 export interface AdjustChatMessage {
@@ -24,7 +25,7 @@ export const recipeAdjustService = {
     const token = sessionData.session?.access_token;
     if (!token) throw new Error("Inicia sesión para usar el chef IA de ajuste.");
 
-    const response = await fetch("/api/adjust-recipe", {
+    const response = await fetch(apiUrl("/api/adjust-recipe"), {
       method: "POST",
       headers: {
         Authorization: `Bearer ${token}`,

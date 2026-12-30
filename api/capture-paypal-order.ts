@@ -6,8 +6,8 @@ import {
   getPayPalErrorMessage,
   normalizePlan,
   readBody,
-} from "./paypal.js";
-import { hasSupabaseAdminEnv } from "./supabaseEnv.js";
+} from "./_paypal.js";
+import { hasSupabaseAdminEnv } from "./_supabaseEnv.js";
 
 export default async function handler(req: any, res: any) {
   if (req.method !== "POST") {

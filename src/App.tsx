@@ -20,12 +20,6 @@ const App = () => {
         <TooltipProvider>
           <Toaster />
           <Sonner />
-          <div
-            className="pointer-events-none fixed bottom-3 right-4 z-50 hidden rounded-full border border-border/70 bg-card/70 px-3 py-1 text-[11px] font-medium text-muted-foreground shadow-glass backdrop-blur-md sm:block"
-            aria-hidden="true"
-          >
-            Creada por Sara Castellano
-          </div>
           <BrowserRouter>
             <NativeBridge />
             <AppRouter />

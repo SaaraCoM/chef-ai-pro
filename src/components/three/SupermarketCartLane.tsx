@@ -122,24 +122,17 @@ export function SupermarketCartLane({
   };
 
   return (
-    <div className="space-y-4 rounded-3xl border-2 border-border bg-gradient-to-br from-secondary/50 via-card to-primary/5 p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-2xl gradient-primary text-primary-foreground shadow-sm">
-            <Store className="h-5 w-5" />
+    <div className="space-y-4 rounded-3xl border border-border/60 bg-card/85 p-5 shadow-glass">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <Store className="h-4 w-4" />
           </span>
-          <div>
-            <h3 className="font-display text-lg font-bold text-foreground">
-              ¿Dónde vas a hacer la compra?
-            </h3>
-            <p className="text-xs text-muted-foreground">
-              Arrastra el carrito 3D hasta tu supermercado favorito (o tócalo directamente)
-            </p>
-          </div>
+          <h3 className="font-display text-base font-semibold text-foreground">Supermercado</h3>
         </div>
-        <span className={cn("inline-flex items-center gap-1.5 rounded-full border-2 px-3.5 py-1 text-xs font-extrabold", selectedStore.badgeBg)}>
-          <Check className="h-3.5 w-3.5" />
-          {selectedStore.name} · {selectedStore.tagline}
+        <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-3 py-0.5 text-xs font-semibold", selectedStore.badgeBg)}>
+          <Check className="h-3 w-3" />
+          {selectedStore.name}
         </span>
       </div>
 
@@ -199,10 +192,10 @@ export function SupermarketCartLane({
                 type="button"
                 onClick={() => selectByIndex(idx)}
                 className={cn(
-                  "flex flex-col items-center justify-center gap-1 rounded-2xl border-2 px-2.5 py-2.5 text-center transition-all active:translate-y-0.5",
+                  "flex flex-col items-center justify-center gap-1 rounded-2xl border px-2.5 py-2 text-center transition-all",
                   active
-                    ? "border-primary bg-primary/10 shadow-[0_3px_0_hsl(var(--primary))]"
-                    : "border-border bg-card hover:border-primary/40 hover:bg-secondary/50",
+                    ? "border-primary bg-primary/10 shadow-sm"
+                    : "border-border/70 bg-background hover:border-primary/40",
                 )}
               >
                 <span

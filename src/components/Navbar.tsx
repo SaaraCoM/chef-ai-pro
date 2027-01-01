@@ -66,15 +66,6 @@ export function Navbar() {
           <ThemeToggle />
           {user ? (
             <>
-              {isPremium ? (
-                <Badge className="hidden gradient-primary text-primary-foreground sm:inline-flex">
-                  <Crown className="mr-1 h-3 w-3" /> Premium
-                </Badge>
-              ) : (
-                <Button variant="outline" size="sm" asChild className="hidden sm:inline-flex">
-                  <Link to="/pricing"><Crown className="mr-1 h-4 w-4" /> Premium</Link>
-                </Button>
-              )}
               <Button variant="ghost" size="sm" asChild className="min-h-[44px] min-w-[44px] sm:min-h-9 sm:min-w-0">
                 <Link to="/profile" aria-label="Perfil"><User className="h-4 w-4 sm:mr-2" /><span className="hidden sm:inline">Perfil</span></Link>
               </Button>

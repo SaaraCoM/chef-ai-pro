@@ -68,47 +68,44 @@ export default function SavedRecipesPage() {
         subtitle={`${data?.length ?? 0} recetas guardadas · ${favoritesCount} favoritas`}
       />
 
-      <div className="mb-6 grid gap-4 lg:grid-cols-[1fr_auto] lg:items-start">
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              size="sm"
-              variant={filter === "all" ? "default" : "outline"}
-              onClick={() => setFilter("all")}
-              className={filter === "all" ? "gradient-primary text-primary-foreground" : ""}
-            >
-              Todas ({data?.length ?? 0})
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={filter === "favorites" ? "default" : "outline"}
-              onClick={() => setFilter("favorites")}
-              className={filter === "favorites" ? "gradient-primary text-primary-foreground" : ""}
-            >
-              <Heart className={`mr-1.5 h-3.5 w-3.5 ${filter === "favorites" ? "fill-current" : ""}`} />
-              Favoritas ({favoritesCount})
-            </Button>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-[1fr_210px]">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input className="pl-9" placeholder="Buscar por nombre o descripción..." value={query} onChange={(event) => setQuery(event.target.value)} />
-            </div>
-            <Select value={sort} onValueChange={(value) => setSort(value as SortMode)}>
-              <SelectTrigger>
-                <SelectValue placeholder="Ordenar" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="recent"><ArrowDownAZ className="mr-2 inline h-4 w-4" />Recientes</SelectItem>
-                <SelectItem value="name">Nombre</SelectItem>
-                <SelectItem value="time"><Clock className="mr-2 inline h-4 w-4" />Más rápidas</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+      <div className="mb-6 space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant={filter === "all" ? "default" : "outline"}
+            onClick={() => setFilter("all")}
+            className={filter === "all" ? "gradient-primary text-primary-foreground" : ""}
+          >
+            Todas ({data?.length ?? 0})
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={filter === "favorites" ? "default" : "outline"}
+            onClick={() => setFilter("favorites")}
+            className={filter === "favorites" ? "gradient-primary text-primary-foreground" : ""}
+          >
+            <Heart className={`mr-1.5 h-3.5 w-3.5 ${filter === "favorites" ? "fill-current" : ""}`} />
+            Favoritas ({favoritesCount})
+          </Button>
         </div>
-        <div className="lg:w-80"><UsageStatusCard /></div>
+        <div className="grid gap-3 sm:grid-cols-[1fr_210px]">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input className="pl-9" placeholder="Buscar…" value={query} onChange={(event) => setQuery(event.target.value)} />
+          </div>
+          <Select value={sort} onValueChange={(value) => setSort(value as SortMode)}>
+            <SelectTrigger>
+              <SelectValue placeholder="Ordenar" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="recent"><ArrowDownAZ className="mr-2 inline h-4 w-4" />Recientes</SelectItem>
+              <SelectItem value="name">Nombre</SelectItem>
+              <SelectItem value="time"><Clock className="mr-2 inline h-4 w-4" />Más rápidas</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       {!filtered.length ? (

@@ -151,19 +151,7 @@ export default function FridgePage() {
   return (
     <div>
       <Seo title="Nevera inteligente - NotCooked" description="Indica los ingredientes que tienes en la nevera y la IA te propondrá recetas reproducibles al instante." path="/fridge" noIndex />
-      <PageHeader title="¿Qué hay en mi nevera?" subtitle="Dime qué tienes y la IA te propondrá una receta." />
-
-      <div className="mb-6"><UsageStatusCard /></div>
-
-      {!usage.isPremium && (
-        <div className="mb-6 rounded-2xl border border-primary/30 bg-primary/5 p-4 text-sm">
-          {usage.fridgeEverUsed ? (
-            <p>Ya has usado tu prueba gratuita de esta función. <a href="/pricing" className="font-semibold text-primary underline">Hazte Premium</a> para acceso completo.</p>
-          ) : (
-            <p>Tienes <strong>1 prueba gratuita</strong> de esta función. Después necesitarás Premium.</p>
-          )}
-        </div>
-      )}
+      <PageHeader title="Mi nevera" />
 
       <div className="mb-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-center">
         <div className="rounded-2xl border border-border bg-card/70 p-4 shadow-glass">

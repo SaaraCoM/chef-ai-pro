@@ -153,20 +153,15 @@ export function DinersTable3D({
   const seats = Math.min(max, MAX_SEATS);
 
   return (
-    <div className="space-y-4 rounded-3xl border-2 border-border bg-gradient-to-b from-secondary/40 to-card p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/15 text-primary">
-            <Users className="h-5 w-5" />
+    <div className="space-y-4 rounded-3xl border border-border/60 bg-card/85 p-5 shadow-glass">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <Users className="h-4 w-4" />
           </span>
-          <div>
-            <p className="font-display text-base font-bold text-foreground">
-              Mesa para <span className="text-primary tabular-nums">{clamped}</span> {clamped === 1 ? "persona" : "personas"}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              Gira la rueda o pulsa directamente sobre los muñequitos para iluminarlos
-            </p>
-          </div>
+          <p className="font-display text-base font-semibold text-foreground">
+            <span className="text-primary tabular-nums">{clamped}</span> {clamped === 1 ? "persona" : "personas"}
+          </p>
         </div>
       </div>
 
@@ -211,12 +206,12 @@ export function DinersTable3D({
                 aria-checked={isSelected}
                 onClick={() => onChange(num)}
                 className={cn(
-                  "flex h-10 w-10 items-center justify-center rounded-full border-2 text-sm font-extrabold tabular-nums transition-all active:translate-y-0.5",
+                  "flex h-9 w-9 items-center justify-center rounded-full border text-xs font-bold tabular-nums transition-all",
                   isSelected
-                    ? "scale-110 border-primary bg-primary text-primary-foreground shadow-[0_4px_0_hsl(var(--primary-deep))]"
+                    ? "scale-105 border-primary bg-primary text-primary-foreground shadow-sm"
                     : active
-                      ? "border-primary/50 bg-primary/15 text-primary"
-                      : "border-border bg-card text-muted-foreground hover:border-primary/40",
+                      ? "border-primary/40 bg-primary/10 text-primary"
+                      : "border-border/70 bg-background text-muted-foreground hover:border-primary/40",
                 )}
               >
                 {num}

@@ -151,19 +151,12 @@ export function KitchenAppliances3D({
   );
 
   return (
-    <div className="space-y-4 rounded-3xl border-2 border-border bg-gradient-to-b from-secondary/45 to-card p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <p className="font-display text-base font-bold text-foreground">
-            Tu cocina 3D interactiva
-          </p>
-          <p className="text-xs text-muted-foreground">
-            Pulsa directamente sobre los electrodomésticos que tienes en casa para encenderlos
-          </p>
-        </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/15 px-3 py-1 text-xs font-bold text-primary">
+    <div className="space-y-4 rounded-3xl border border-border/60 bg-card/85 p-5 shadow-glass">
+      <div className="flex items-center justify-between gap-2">
+        <p className="font-display text-base font-semibold text-foreground">Tu cocina</p>
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
           <Sparkles className="h-3.5 w-3.5" />
-          {hoveredLabel ?? `${selectedTools.length} seleccionados`}
+          {hoveredLabel ?? `${selectedTools.length}`}
         </span>
       </div>
 
@@ -205,10 +198,10 @@ export function KitchenAppliances3D({
               onMouseLeave={() => setHoveredMesh(null)}
               onClick={() => onToggleTool(tool)}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-2xl border-2 px-3.5 py-2 text-sm font-bold transition-all active:translate-y-0.5",
+                "inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all",
                 active
-                  ? "border-primary bg-primary text-primary-foreground shadow-[0_3px_0_hsl(var(--primary-deep))]"
-                  : "border-border bg-card text-foreground hover:border-primary/50",
+                  ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                  : "border-border/70 bg-background text-foreground hover:border-primary/40",
               )}
             >
               {active && <Check className="h-3.5 w-3.5" />}

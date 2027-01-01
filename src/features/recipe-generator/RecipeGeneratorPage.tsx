@@ -123,19 +123,14 @@ export default function RecipeGeneratorPage() {
         noIndex
       />
       <PageHeader
-        title="Generar receta con IA"
-        subtitle="Cuéntale a tu chef qué quieres cocinar y la IA hará el resto"
+        title="Nueva receta"
         actions={
-          <Button type="button" variant="outline" onClick={surpriseMe} disabled={generator.isPending}>
+          <Button type="button" variant="outline" onClick={surpriseMe} disabled={generator.isPending} className="rounded-xl">
             <Shuffle className="mr-2 h-4 w-4" />
             Sorpréndeme
           </Button>
         }
       />
-
-      <div className="mb-6">
-        <UsageStatusCard />
-      </div>
 
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
         <SectionCard title="¿Qué quieres cocinar?" icon={<Sparkles className="h-5 w-5" />}>
@@ -247,16 +242,10 @@ export default function RecipeGeneratorPage() {
         </SectionCard>
 
         {generator.isPending && (
-          <SectionCard className="border-2 border-primary/40 bg-primary/5">
-            <div className="flex flex-col items-center gap-4 sm:flex-row">
+          <SectionCard className="border-primary/30 bg-primary/5">
+            <div className="flex flex-col items-center gap-3 sm:flex-row">
               <LoadingPot3D className="h-32 w-32 shrink-0" />
-              <div className="flex-1 text-center sm:text-left">
-                <p className="font-display text-lg font-bold text-foreground">Cocinando tu receta a fuego lento…</p>
-                <p className="text-sm text-muted-foreground">Ajustando ingredientes, comensales, electrodomésticos y tiempos.</p>
-                <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-primary/15">
-                  <div className="h-full w-2/3 rounded-full gradient-primary animate-pulse" />
-                </div>
-              </div>
+              <p className="font-display text-lg font-semibold text-foreground">Cocinando tu receta…</p>
             </div>
           </SectionCard>
         )}

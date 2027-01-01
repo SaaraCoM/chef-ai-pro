@@ -88,24 +88,26 @@ export function Fridge3D({
   const isOpen = itemCount > 0 || loading;
 
   return (
-    <div className="relative overflow-hidden rounded-3xl border-2 border-border bg-gradient-to-b from-secondary/50 to-card p-2">
+    <div className="relative overflow-hidden rounded-3xl border border-border/60 bg-card/85 p-2 shadow-glass">
       <Scene3DFrame
         cameraPosition={[1.6, 1.0, 2.9]}
         fov={36}
-        className="h-64 w-full sm:h-72"
+        className="h-60 w-full sm:h-68"
         fallback={
           <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-primary">
-            <Refrigerator className="h-14 w-14" />
-            <span className="text-xs font-semibold text-muted-foreground">{itemCount} ingredientes</span>
+            <Refrigerator className="h-12 w-12" />
+            <span className="text-xs font-semibold text-muted-foreground">{itemCount}</span>
           </div>
         }
       >
         <FridgeModel isOpen={isOpen} itemCount={itemCount} />
         <OrbitControls enableZoom={false} enablePan={false} maxPolarAngle={Math.PI / 2} minPolarAngle={Math.PI / 4} />
       </Scene3DFrame>
-      <div className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-background/90 px-3 py-1 text-xs font-bold text-foreground shadow-sm backdrop-blur-sm">
-        {isOpen ? `Nevera abierta · ${itemCount} ingredientes` : "Añade ingredientes para abrir la nevera"}
-      </div>
+      {itemCount > 0 && (
+        <div className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-background/90 px-3 py-1 text-xs font-semibold text-foreground shadow-sm backdrop-blur-sm tabular-nums">
+          {itemCount} ingredientes
+        </div>
+      )}
     </div>
   );
 }

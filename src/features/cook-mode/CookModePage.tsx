@@ -430,7 +430,14 @@ function StepGameSlide(props: {
       </div>
 
       <div className="space-y-5">
-        {step.timerSeconds > 0 && <TimerControls seconds={step.timerSeconds} />}
+        {step.timerSeconds > 0 && (
+          <TimerControls
+            seconds={step.timerSeconds}
+            stepNumber={stepIndex + 1}
+            stepLabel={step.text}
+            recipeTitle={recipe.title}
+          />
+        )}
 
         <div className="rounded-2xl border border-border bg-card p-4">
           <div className="mb-3 flex items-center justify-between gap-3">

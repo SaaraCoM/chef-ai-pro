@@ -33,6 +33,7 @@ export const DIETARY_PRESETS = [
 export const COMMON_TOOLS = [
   "Sartén",
   "Olla",
+  "Vitrocerámica",
   "Horno",
   "Microondas",
   "Batidora",

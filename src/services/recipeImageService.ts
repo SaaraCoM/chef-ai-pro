@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import { apiUrl } from "@/core/env";
+import { apiUrl, isCapacitorNative } from "@/core/env";
 import type { Recipe } from "@/models/recipe";
 import type { RecipeStep } from "@/models/recipeStep";
 import { recipeImageStorageService } from "@/services/recipeImageStorageService";
@@ -38,8 +38,9 @@ async function callVercelImage(prompt: string): Promise<string | null> {
 }
 
 async function callImage(prompt: string): Promise<string | null> {
-  const edgeImage = await callEdgeImage(prompt);
-  const imageUrl = edgeImage ?? await callVercelImage(prompt);
+  const imageUrl = isCapacitorNative()
+    ? await callVercelImage(prompt)
+    : ((await callEdgeImage(prompt)) ?? (await callVercelImage(prompt)));
   if (!imageUrl) return null;
   return recipeImageStorageService.persist(imageUrl);
 }

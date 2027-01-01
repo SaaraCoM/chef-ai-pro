@@ -17,6 +17,12 @@ import {
 } from "@/services/shoppingListService";
 import { Seo } from "@/components/Seo";
 import { pdfService } from "@/services/pdfService";
+import {
+  SupermarketCartLane,
+  SUPERMARKETS,
+  readStoredSupermarket,
+  type SupermarketOption,
+} from "@/components/three/SupermarketCartLane";
 
 const CATEGORIES: ShoppingCategory[] = [
   "Verduras y frutas",
@@ -47,6 +53,7 @@ export default function ShoppingListPage() {
   const [saving, setSaving] = useState(false);
   const [manualName, setManualName] = useState("");
   const [hideChecked, setHideChecked] = useState(false);
+  const [supermarketId, setSupermarketId] = useState<string>(() => readStoredSupermarket());
 
   const grouped = useMemo(() => {
     const groups = new Map<ShoppingCategory, ShoppingListItem[]>();
@@ -193,8 +200,18 @@ export default function ShoppingListPage() {
   const exportPdf = () => {
     if (!current) return;
     try {
-      pdfService.downloadShoppingList(current, { hideChecked });
-      toast.success("Lista exportada a PDF");
+      const store = SUPERMARKETS.find((s) => s.id === supermarketId);
+      const listWithStore = store
+        ? {
+            ...current,
+            list: {
+              ...current.list,
+              title: `${current.list.title} (${store.name})`,
+            },
+          }
+        : current;
+      pdfService.downloadShoppingList(listWithStore, { hideChecked });
+      toast.success(`Lista exportada a PDF${store ? ` · ${store.name}` : ""}`);
     } catch {
       toast.error("No se pudo exportar la lista a PDF");
     }
@@ -216,6 +233,15 @@ export default function ShoppingListPage() {
             </Button>
           </>
         }
+      />
+
+      <SupermarketCartLane
+        listId={selectedId || undefined}
+        value={supermarketId}
+        onChange={(store: SupermarketOption) => {
+          setSupermarketId(store.id);
+          toast.success(`Supermercado seleccionado: ${store.name}`);
+        }}
       />
 
       <SectionCard title="Listas guardadas" icon={<ShoppingBasket className="h-5 w-5" />}>

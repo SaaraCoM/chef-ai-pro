@@ -1,25 +1,58 @@
 import { useEffect, useMemo, useState } from "react";
-import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { AnimatePresence, motion } from "framer-motion";
 import {
-  Loader2, ChefHat, ShoppingBasket, Clock, Refrigerator, ListOrdered, Sparkles,
-  CalendarPlus, Shuffle, Plus,
+  ArrowLeft,
+  ArrowRight,
+  CalendarPlus,
+  ChefHat,
+  Clock,
+  FileDown,
+  ListOrdered,
+  Loader2,
+  Plus,
+  Refrigerator,
+  ShoppingBasket,
+  Shuffle,
+  Sparkles,
+  Store,
+  Users,
+  X,
 } from "lucide-react";
-import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
-} from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { PageHeader } from "@/components/PageHeader";
 import { toast } from "sonner";
-import { batchCookingService, type BatchCookingPlan } from "@/services/batchCookingService";
-import { useAuthStore } from "@/features/auth/authStore";
-import { mealPlanService, type MealSlotKey, type MealDay } from "@/services/mealPlanService";
-import { firestoreService } from "@/services/firestoreService";
-import type { Recipe } from "@/models/recipe";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+import { PageHeader } from "@/components/PageHeader";
 import { Seo } from "@/components/Seo";
+import { DinersTable3D } from "@/components/three/DinersTable3D";
+import { KitchenAppliances3D } from "@/components/three/KitchenAppliances3D";
+import { Fridge3D } from "@/components/three/Fridge3D";
+import { LoadingPot3D } from "@/components/three/LoadingPot3D";
+import {
+  SupermarketCartLane,
+  SUPERMARKETS,
+  readStoredSupermarket,
+  type SupermarketOption,
+} from "@/components/three/SupermarketCartLane";
+import { TimerControls } from "@/features/cook-mode/TimerControls";
+import { useAuthStore } from "@/features/auth/authStore";
+import { batchCookingService, type BatchCookingPlan } from "@/services/batchCookingService";
+import { mealPlanService, type MealDay, type MealSlotKey } from "@/services/mealPlanService";
+import { firestoreService } from "@/services/firestoreService";
+import { pdfService } from "@/services/pdfService";
+import type { Recipe } from "@/models/recipe";
+import { cn } from "@/lib/utils";
 
 function isoAddDays(start: string, n: number) {
   const d = new Date(start + "T00:00:00");
@@ -54,15 +87,31 @@ const SLOT_OPTIONS: Array<{ key: MealSlotKey; label: string }> = [
 
 const AUTO_ROTATION: MealSlotKey[] = ["lunch", "dinner"];
 
+const MEAL_PRESETS = [4, 6, 8, 10, 12];
+const FRIDGE_QUICK = ["Pollo", "Huevos", "Arroz", "Tomate", "Patata", "Espinacas", "Garbanzos", "Pasta"];
+
+const WIZARD_STEPS = [
+  { id: 0, label: "Comensales", icon: Users },
+  { id: 1, label: "Cocina", icon: ChefHat },
+  { id: 2, label: "Nevera", icon: Refrigerator },
+  { id: 3, label: "Súper", icon: Store },
+] as const;
+
 export default function BatchCookingPage() {
   const { user, profile } = useAuthStore();
+  const [step, setStep] = useState(0);
   const [servings, setServings] = useState(2);
   const [meals, setMeals] = useState(8);
+  const [selectedTools, setSelectedTools] = useState<string[]>(() => profile?.preferences.tools ?? ["Sartén", "Olla", "Vitrocerámica"]);
+  const [fridgeItems, setFridgeItems] = useState<string[]>([]);
+  const [fridgeDraft, setFridgeDraft] = useState("");
+  const [supermarketId, setSupermarketId] = useState<string>(() => readStoredSupermarket());
   const [preferences, setPreferences] = useState("");
   const [plan, setPlan] = useState<BatchCookingPlan | null>(null);
   const [loading, setLoading] = useState(false);
   const [batchId] = useState<string>(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
+  const [activeTimerStep, setActiveTimerStep] = useState<number | null>(null);
 
   // Add-to-planner dialog state
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -74,9 +123,17 @@ export default function BatchCookingPage() {
   const [conflictChoice, setConflictChoice] = useState<"replace" | "alt" | "cancel">("replace");
 
   const [plannerTitles, setPlannerTitles] = useState<string[]>([]);
-
   const restrictions = useMemo(() => profile?.preferences.intolerances ?? [], [profile]);
-  const tools = useMemo(() => profile?.preferences.tools ?? [], [profile]);
+  const selectedStore = useMemo(
+    () => SUPERMARKETS.find((s) => s.id === supermarketId) ?? SUPERMARKETS[0],
+    [supermarketId],
+  );
+
+  useEffect(() => {
+    if (profile?.preferences.tools?.length) {
+      setSelectedTools(profile.preferences.tools);
+    }
+  }, [profile]);
 
   useEffect(() => {
     void (async () => {
@@ -98,32 +155,99 @@ export default function BatchCookingPage() {
     })();
   }, [user]);
 
+  const toggleTool = (tool: string) => {
+    setSelectedTools((prev) => (prev.includes(tool) ? prev.filter((t) => t !== tool) : [...prev, tool]));
+  };
+
+  const addFridgeItem = (raw: string) => {
+    const clean = raw.trim();
+    if (!clean || fridgeItems.includes(clean)) return;
+    setFridgeItems((prev) => [...prev, clean]);
+    setFridgeDraft("");
+  };
+
   const handleGenerate = async () => {
-    setLoading(true); setPlan(null);
+    setLoading(true);
+    setPlan(null);
+    const mergedPrefs = [
+      preferences.trim(),
+      fridgeItems.length > 0 ? `Aprovechar ingredientes de la nevera: ${fridgeItems.join(", ")}` : "",
+      `Supermercado habitual: ${selectedStore.name}`,
+    ].filter(Boolean).join(". ");
+
     try {
       const p = await batchCookingService.generate({
         mode: "generate",
-        servings, meals, restrictions, tools, preferences,
+        servings,
+        meals,
+        restrictions,
+        tools: selectedTools,
+        preferences: mergedPrefs,
       });
       setPlan(p);
-      toast.success("Plan generado. Añádelo al planificador cuando quieras.");
-    } catch (e) { toast.error((e as Error).message); }
-    finally { setLoading(false); }
+      toast.success("Plan listo");
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleConsolidate = async () => {
-    if (plannerTitles.length === 0) { toast.error("No tienes recetas en el planner de esta semana."); return; }
-    setLoading(true); setPlan(null);
+    if (plannerTitles.length === 0) {
+      toast.error("No tienes recetas en el planner.");
+      return;
+    }
+    setLoading(true);
+    setPlan(null);
     try {
       const p = await batchCookingService.generate({
         mode: "consolidate",
-        restrictions, tools,
+        restrictions,
+        tools: selectedTools,
         existingRecipes: plannerTitles,
       });
       setPlan(p);
-      toast.success("Plan consolidado.");
-    } catch (e) { toast.error((e as Error).message); }
-    finally { setLoading(false); }
+      toast.success("Plan listo");
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleExportBatchPdf = () => {
+    if (!plan) return;
+    try {
+      const now = new Date().toISOString();
+      pdfService.downloadShoppingList({
+        list: {
+          id: batchId,
+          userId: user?.uid ?? "guest",
+          title: `${plan.title} (${selectedStore.name})`,
+          sourceType: "manual",
+          sourceId: null,
+          weekStart: null,
+          createdAt: now,
+          updatedAt: now,
+        },
+        items: plan.shoppingList.map((it, idx) => ({
+          id: `batch-item-${idx}`,
+          listId: batchId,
+          name: it.name,
+          quantity: typeof it.quantity === "number" ? it.quantity : Number(it.quantity) || null,
+          unit: it.unit || "",
+          category: "Otros",
+          checked: false,
+          recipeIds: [],
+          notes: "",
+          sortOrder: idx,
+        })),
+      });
+      toast.success(`PDF exportado · ${selectedStore.name}`);
+    } catch {
+      toast.error("No se pudo exportar el PDF");
+    }
   };
 
   const openSingleDialog = (idx: number) => {
@@ -168,12 +292,13 @@ export default function BatchCookingPage() {
       }
       days[dialogDate] = day;
       await mealPlanService.upsertWeek(user.uid, dialogWeekStart, { days });
-      toast.success(`"${r.title}" añadida al planificador.`);
+      toast.success(`"${r.title}" añadida`);
       setDialogOpen(false);
-    } catch (e) {
-      console.error(e);
-      toast.error("No se pudo añadir al planificador.");
-    } finally { setBusy(false); }
+    } catch {
+      toast.error("No se pudo añadir");
+    } finally {
+      setBusy(false);
+    }
   };
 
   const handleAddAll = async (auto: boolean) => {
@@ -183,15 +308,12 @@ export default function BatchCookingPage() {
       const week = await mealPlanService.getWeek(user.uid, dialogWeekStart);
       const days: Record<string, MealDay> = { ...week.days };
       let added = 0;
-      let skipped = 0;
-      // Build distribution: starts at dialogDate / dialogSlot when manual, else lunch d0/dinner d0...
       const slotQueue: Array<{ date: string; slot: MealSlotKey }> = [];
       if (auto) {
         for (let i = 0; i < 7; i++) {
           for (const s of AUTO_ROTATION) slotQueue.push({ date: isoAddDays(dialogWeekStart, i), slot: s });
         }
       } else {
-        // start from dialogDate/dialogSlot, then continue alternating in the week
         const startIdx = Math.max(0, (new Date(dialogDate + "T00:00:00").getTime() - new Date(dialogWeekStart + "T00:00:00").getTime()) / 86400000);
         for (let i = Math.floor(startIdx); i < 7; i++) {
           for (const s of AUTO_ROTATION) {
@@ -203,158 +325,339 @@ export default function BatchCookingPage() {
       let qi = 0;
       for (const r of plan.recipes) {
         const id = await persistRecipeAndGetId(r);
-        // find next free slot
-        let placed = false;
         while (qi < slotQueue.length) {
           const { date, slot } = slotQueue[qi++];
           const day = days[date] ?? {};
-          const existing = day[slot];
-          if (existing) {
-            if (conflictChoice === "replace") {
-              days[date] = { ...day, [slot]: { recipeId: id, title: r.title, source: "batch_cooking", batchId } };
-              placed = true; break;
-            }
-            // alt or cancel: skip this slot
-            continue;
-          }
+          if (day[slot] && conflictChoice !== "replace") continue;
           days[date] = { ...day, [slot]: { recipeId: id, title: r.title, source: "batch_cooking", batchId } };
-          placed = true; break;
+          added++;
+          break;
         }
-        if (placed) added++; else skipped++;
         if (qi >= slotQueue.length) break;
       }
       await mealPlanService.upsertWeek(user.uid, dialogWeekStart, { days });
-      if (skipped > 0) toast.success(`Distribuidas ${added} recetas. ${skipped} sin hueco libre.`);
-      else toast.success(`Distribuidas ${added} recetas en el planificador.`);
+      toast.success(`${added} recetas añadidas al planner`);
       setDialogOpen(false);
-    } catch (e) {
-      console.error(e);
-      toast.error("No se pudo distribuir en el planificador.");
-    } finally { setBusy(false); }
+    } catch {
+      toast.error("No se pudo distribuir");
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const weekDays = useMemo(() => {
-    return Array.from({ length: 7 }).map((_, i) => isoAddDays(dialogWeekStart, i));
-  }, [dialogWeekStart]);
+  const weekDays = useMemo(
+    () => Array.from({ length: 7 }).map((_, i) => isoAddDays(dialogWeekStart, i)),
+    [dialogWeekStart],
+  );
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8">
-      <Seo title="Batch cooking — NotCooked" description="Cocina una vez y come toda la semana con un plan optimizado por IA: lista de la compra, pasos y conservación." path="/batch-cooking" noIndex />
-      <PageHeader
-        title="Batch cooking"
-        subtitle="Cocina una vez, come toda la semana. Genera un plan optimizado o consolida tu planner."
-      />
+    <div className="mx-auto max-w-4xl space-y-6">
+      <Seo title="Batch cooking — NotCooked" description="Plan guiado de batch cooking en 3D." path="/batch-cooking" noIndex />
+      <PageHeader title="Batch cooking" subtitle="Prepara tu semana paso a paso" />
 
-      <Tabs defaultValue="generate" className="mt-4">
-        <TabsList>
-          <TabsTrigger value="generate"><Sparkles className="mr-2 h-4 w-4" /> Generar plan</TabsTrigger>
-          <TabsTrigger value="consolidate"><ListOrdered className="mr-2 h-4 w-4" /> Desde mi planner</TabsTrigger>
+      <Tabs defaultValue="generate">
+        <TabsList className="rounded-2xl bg-secondary/70 p-1">
+          <TabsTrigger value="generate" className="rounded-xl"><Sparkles className="mr-1.5 h-4 w-4" /> Guiado</TabsTrigger>
+          <TabsTrigger value="consolidate" className="rounded-xl"><ListOrdered className="mr-1.5 h-4 w-4" /> Desde mi planner</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="generate">
-          <Card className="grid gap-4 p-5 sm:grid-cols-2">
-            <div>
-              <label className="text-xs text-muted-foreground">Raciones por comida</label>
-              <Input type="number" min={1} max={10} value={servings} onChange={(e) => setServings(Math.max(1, +e.target.value || 1))} />
+        <TabsContent value="generate" className="mt-5 space-y-5">
+          {/* Stepper rail */}
+          <div className="grid grid-cols-4 gap-2">
+            {WIZARD_STEPS.map((s) => {
+              const Icon = s.icon;
+              const active = step === s.id;
+              const passed = step > s.id;
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => setStep(s.id)}
+                  className={cn(
+                    "flex items-center justify-center gap-1.5 rounded-2xl border px-3 py-2.5 text-xs font-bold transition-all sm:text-sm",
+                    active
+                      ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                      : passed
+                        ? "border-primary/30 bg-primary/10 text-primary"
+                        : "border-border/70 bg-card text-muted-foreground hover:border-primary/30",
+                  )}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span className="hidden sm:inline">{s.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {loading ? (
+            <div className="flex flex-col items-center justify-center gap-4 rounded-3xl border border-border/70 bg-card py-12">
+              <LoadingPot3D className="h-44 w-44" />
+              <p className="font-display text-lg font-bold text-foreground">Preparando tu lote…</p>
             </div>
-            <div>
-              <label className="text-xs text-muted-foreground">Nº de comidas a preparar</label>
-              <Input type="number" min={2} max={20} value={meals} onChange={(e) => setMeals(Math.max(2, +e.target.value || 2))} />
-            </div>
-            <div className="sm:col-span-2">
-              <label className="text-xs text-muted-foreground">Preferencias (opcional)</label>
-              <Textarea placeholder="Ej. mediterráneo, alto en proteína, sin pescado…" value={preferences} onChange={(e) => setPreferences(e.target.value)} />
-            </div>
-            <Button onClick={handleGenerate} disabled={loading} className="gradient-primary text-primary-foreground sm:col-span-2">
-              {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ChefHat className="mr-2 h-4 w-4" />}
-              Generar plan de batch cooking
+          ) : (
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={step}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: 0.2 }}
+                className="space-y-5"
+              >
+                {step === 0 && (
+                  <div className="space-y-4">
+                    <DinersTable3D value={servings} onChange={setServings} max={10} />
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/70 bg-card px-5 py-4">
+                      <span className="font-display text-sm font-bold text-foreground">Comidas a preparar</span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {MEAL_PRESETS.map((n) => (
+                          <button
+                            key={n}
+                            type="button"
+                            onClick={() => setMeals(n)}
+                            className={cn(
+                              "h-9 min-w-[42px] rounded-xl border px-3 text-sm font-bold tabular-nums transition-colors",
+                              meals === n
+                                ? "border-primary bg-primary text-primary-foreground"
+                                : "border-border/70 bg-background text-muted-foreground hover:border-primary/40",
+                            )}
+                          >
+                            {n}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {step === 1 && (
+                  <KitchenAppliances3D selectedTools={selectedTools} onToggleTool={toggleTool} />
+                )}
+
+                {step === 2 && (
+                  <div className="space-y-4">
+                    <Fridge3D itemCount={fridgeItems.length} loading={false} />
+                    <div className="space-y-3 rounded-2xl border border-border/70 bg-card p-5">
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          addFridgeItem(fridgeDraft);
+                        }}
+                        className="flex gap-2"
+                      >
+                        <Input
+                          value={fridgeDraft}
+                          onChange={(e) => setFridgeDraft(e.target.value)}
+                          placeholder="Añadir ingrediente de tu nevera…"
+                        />
+                        <Button type="submit" variant="outline" size="icon" aria-label="Añadir">
+                          <Plus className="h-4 w-4" />
+                        </Button>
+                      </form>
+
+                      {fridgeItems.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {fridgeItems.map((it) => (
+                            <span
+                              key={it}
+                              className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary"
+                            >
+                              {it}
+                              <button
+                                type="button"
+                                onClick={() => setFridgeItems((prev) => prev.filter((x) => x !== it))}
+                                aria-label={`Quitar ${it}`}
+                              >
+                                <X className="h-3 w-3" />
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap gap-1.5">
+                        {FRIDGE_QUICK.filter((q) => !fridgeItems.includes(q)).map((q) => (
+                          <button
+                            key={q}
+                            type="button"
+                            onClick={() => addFridgeItem(q)}
+                            className="rounded-full border border-border/70 bg-background px-3 py-1 text-xs font-semibold text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+                          >
+                            + {q}
+                          </button>
+                        ))}
+                      </div>
+
+                      <Textarea
+                        value={preferences}
+                        onChange={(e) => setPreferences(e.target.value)}
+                        placeholder="Preferencia opcional (ej. alto en proteína, mediterráneo)…"
+                        className="min-h-[72px] resize-none"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {step === 3 && (
+                  <SupermarketCartLane
+                    value={supermarketId}
+                    onChange={(store: SupermarketOption) => setSupermarketId(store.id)}
+                  />
+                )}
+              </motion.div>
+            </AnimatePresence>
+          )}
+
+          {/* Wizard Navigation */}
+          <div className="flex items-center justify-between gap-3 pt-1">
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={step === 0 || loading}
+              onClick={() => setStep((s) => Math.max(0, s - 1))}
+              className="rounded-xl"
+            >
+              <ArrowLeft className="mr-1.5 h-4 w-4" />
+              Anterior
             </Button>
-          </Card>
+
+            {step < WIZARD_STEPS.length - 1 ? (
+              <Button
+                type="button"
+                onClick={() => setStep((s) => Math.min(WIZARD_STEPS.length - 1, s + 1))}
+                className="rounded-xl gradient-primary px-6 font-bold text-primary-foreground"
+              >
+                Siguiente
+                <ArrowRight className="ml-1.5 h-4 w-4" />
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                onClick={handleGenerate}
+                disabled={loading}
+                className="rounded-xl gradient-primary px-6 font-bold text-primary-foreground shadow-elegant"
+              >
+                {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
+                Crear lote ({servings}p · {meals} comidas)
+              </Button>
+            )}
+          </div>
         </TabsContent>
 
-        <TabsContent value="consolidate">
-          <Card className="space-y-3 p-5">
-            <p className="text-sm text-muted-foreground">
-              Recetas detectadas en tu planner de esta semana:
-            </p>
+        <TabsContent value="consolidate" className="mt-5">
+          <Card className="space-y-4 rounded-3xl border border-border/70 p-6">
             {plannerTitles.length === 0 ? (
-              <p className="text-sm text-muted-foreground">— No hay recetas en el planner aún.</p>
+              <p className="text-sm text-muted-foreground">Sin recetas en tu planner esta semana.</p>
             ) : (
-              <ul className="list-disc pl-5 text-sm">
-                {plannerTitles.map((t, i) => <li key={i}>{t}</li>)}
+              <ul className="space-y-1.5 text-sm font-medium">
+                {plannerTitles.map((t, i) => (
+                  <li key={i} className="flex items-center gap-2">
+                    <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+                    {t}
+                  </li>
+                ))}
               </ul>
             )}
-            <Button onClick={handleConsolidate} disabled={loading || plannerTitles.length === 0} className="gradient-primary text-primary-foreground">
+            <Button onClick={handleConsolidate} disabled={loading || plannerTitles.length === 0} className="rounded-xl gradient-primary font-bold text-primary-foreground">
               {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ListOrdered className="mr-2 h-4 w-4" />}
-              Consolidar en una jornada
+              Consolidar semana
             </Button>
           </Card>
         </TabsContent>
       </Tabs>
 
       {plan && (
-        <div className="mt-6 space-y-4 animate-fade-in">
-          <Card className="p-5">
-            <h2 className="text-2xl font-semibold">{plan.title}</h2>
-            <p className="mt-1 text-muted-foreground">{plan.summary}</p>
-            <div className="mt-3 flex flex-wrap gap-3 text-sm text-muted-foreground">
-              <span className="inline-flex items-center gap-1"><Clock className="h-4 w-4" /> {plan.totalTimeMinutes} min</span>
-              <span className="inline-flex items-center gap-1"><ChefHat className="h-4 w-4" /> {plan.servingsTotal} raciones</span>
+        <div className="space-y-5 pt-2 animate-fade-in">
+          <Card className="rounded-3xl border border-border/70 p-6">
+            <h2 className="font-display text-2xl font-bold">{plan.title}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{plan.summary}</p>
+            <div className="mt-3 flex flex-wrap gap-4 text-xs font-semibold text-muted-foreground tabular-nums">
+              <span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5 text-primary" /> {plan.totalTimeMinutes} min</span>
+              <span className="inline-flex items-center gap-1"><ChefHat className="h-3.5 w-3.5 text-primary" /> {plan.servingsTotal} raciones</span>
+              <span className="inline-flex items-center gap-1"><Store className="h-3.5 w-3.5 text-primary" /> {selectedStore.name}</span>
             </div>
-            {user && (
-              <div className="mt-4 flex flex-wrap gap-2">
-                <Button size="sm" onClick={openAllDialog} className="gradient-primary text-primary-foreground">
-                  <CalendarPlus className="mr-2 h-4 w-4" /> Añadir todo al planificador
-                </Button>
-                <Button size="sm" variant="outline" onClick={() => { setDialogMode("all"); setConflictChoice("replace"); setDialogOpen(true); }}>
-                  <Shuffle className="mr-2 h-4 w-4" /> Distribuir automáticamente
-                </Button>
-              </div>
-            )}
+            <div className="mt-5 flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" onClick={handleExportBatchPdf} className="rounded-xl">
+                <FileDown className="mr-1.5 h-4 w-4" /> Lista PDF ({selectedStore.name})
+              </Button>
+              {user && (
+                <>
+                  <Button size="sm" onClick={openAllDialog} className="rounded-xl gradient-primary font-bold text-primary-foreground">
+                    <CalendarPlus className="mr-1.5 h-4 w-4" /> Añadir al planner
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => { setDialogMode("all"); setConflictChoice("replace"); setDialogOpen(true); }} className="rounded-xl">
+                    <Shuffle className="mr-1.5 h-4 w-4" /> Auto-distribuir
+                  </Button>
+                </>
+              )}
+            </div>
           </Card>
 
-          <Card className="p-5">
-            <h3 className="mb-3 flex items-center gap-2 font-semibold"><ChefHat className="h-4 w-4 text-primary" /> Recetas del lote</h3>
+          <Card className="rounded-3xl border border-border/70 p-6">
+            <h3 className="mb-3 flex items-center gap-2 font-display text-lg font-bold"><ChefHat className="h-4 w-4 text-primary" /> Recetas</h3>
             <div className="grid gap-3 sm:grid-cols-2">
               {plan.recipes.map((r, i) => (
-                <div key={i} className="rounded-lg border p-3">
-                  <div className="font-medium">{r.title}</div>
-                  <div className="text-xs text-muted-foreground">{r.servings} raciones · {r.cookMinutes} min</div>
-                  <div className="mt-1 text-xs">{r.mainIngredients?.join(", ")}</div>
-                  {r.notes && <div className="mt-1 text-xs text-muted-foreground">{r.notes}</div>}
+                <div key={i} className="rounded-2xl border border-border/60 bg-background/60 p-4">
+                  <div className="font-semibold">{r.title}</div>
+                  <div className="mt-0.5 text-xs text-muted-foreground tabular-nums">{r.servings} raciones · {r.cookMinutes} min</div>
+                  <div className="mt-2 text-xs text-muted-foreground">{r.mainIngredients?.join(", ")}</div>
                   {user && (
-                    <div className="mt-2">
-                      <Button size="sm" variant="outline" onClick={() => openSingleDialog(i)}>
-                        <Plus className="mr-1 h-3 w-3" /> Añadir al planificador
-                      </Button>
-                    </div>
+                    <Button size="sm" variant="ghost" onClick={() => openSingleDialog(i)} className="mt-2 h-8 px-2 text-xs text-primary">
+                      <Plus className="mr-1 h-3 w-3" /> Al planner
+                    </Button>
                   )}
                 </div>
               ))}
             </div>
           </Card>
 
-          <Card className="p-5">
-            <h3 className="mb-3 flex items-center gap-2 font-semibold"><ShoppingBasket className="h-4 w-4 text-primary" /> Lista de la compra</h3>
-            <ul className="grid gap-1 text-sm sm:grid-cols-2">
+          <Card className="rounded-3xl border border-border/70 p-6">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h3 className="flex items-center gap-2 font-display text-lg font-bold"><ShoppingBasket className="h-4 w-4 text-primary" /> Compra · {selectedStore.name}</h3>
+              <Button size="sm" variant="ghost" onClick={handleExportBatchPdf} className="h-8 text-xs text-primary">
+                <FileDown className="mr-1 h-3.5 w-3.5" /> PDF
+              </Button>
+            </div>
+            <ul className="grid gap-1.5 text-sm sm:grid-cols-2">
               {plan.shoppingList.map((it, i) => (
-                <li key={i} className="flex justify-between border-b py-1">
+                <li key={i} className="flex justify-between border-b border-border/50 py-1.5">
                   <span>{it.name}</span>
-                  <span className="text-muted-foreground">{it.quantity} {it.unit}</span>
+                  <span className="text-muted-foreground tabular-nums">{it.quantity} {it.unit}</span>
                 </li>
               ))}
             </ul>
           </Card>
 
-          <Card className="p-5">
-            <h3 className="mb-3 flex items-center gap-2 font-semibold"><ListOrdered className="h-4 w-4 text-primary" /> Orden de cocinado</h3>
-            <ol className="space-y-2 text-sm">
+          <Card className="rounded-3xl border border-border/70 p-6">
+            <h3 className="mb-3 flex items-center gap-2 font-display text-lg font-bold"><ListOrdered className="h-4 w-4 text-primary" /> Orden de cocinado</h3>
+            <ol className="space-y-3 text-sm">
               {plan.cookingOrder.map((s) => (
-                <li key={s.step} className="rounded-lg border p-3">
-                  <div className="font-medium">Paso {s.step} · {s.timeMinutes} min</div>
-                  <div>{s.action}</div>
-                  {s.parallelWith && s.parallelWith.length > 0 && (
-                    <div className="mt-1 text-xs text-muted-foreground">En paralelo: {s.parallelWith.join(", ")}</div>
+                <li key={s.step} className="rounded-2xl border border-border/60 bg-background/60 p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold">Paso {s.step} · {s.timeMinutes} min</span>
+                    {s.timeMinutes > 0 && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setActiveTimerStep(activeTimerStep === s.step ? null : s.step)}
+                        className="h-7 px-2 text-xs text-primary"
+                      >
+                        <Clock className="mr-1 h-3.5 w-3.5" />
+                        {activeTimerStep === s.step ? "Ocultar reloj" : "Temporizador"}
+                      </Button>
+                    )}
+                  </div>
+                  <p className="mt-1 text-muted-foreground">{s.action}</p>
+                  {activeTimerStep === s.step && s.timeMinutes > 0 && (
+                    <div className="mt-4">
+                      <TimerControls
+                        seconds={s.timeMinutes * 60}
+                        stepNumber={s.step}
+                        stepLabel={s.action}
+                        recipeTitle={plan.title}
+                      />
+                    </div>
                   )}
                 </li>
               ))}
@@ -362,10 +665,10 @@ export default function BatchCookingPage() {
           </Card>
 
           {plan.storageTips?.length > 0 && (
-            <Card className="p-5">
-              <h3 className="mb-3 flex items-center gap-2 font-semibold"><Refrigerator className="h-4 w-4 text-primary" /> Conservación</h3>
-              <ul className="list-disc pl-5 text-sm">
-                {plan.storageTips.map((t, i) => <li key={i}>{t}</li>)}
+            <Card className="rounded-3xl border border-border/70 p-6">
+              <h3 className="mb-2 flex items-center gap-2 font-display text-lg font-bold"><Refrigerator className="h-4 w-4 text-primary" /> Conservación</h3>
+              <ul className="space-y-1 text-sm text-muted-foreground">
+                {plan.storageTips.map((t, i) => <li key={i}>• {t}</li>)}
               </ul>
             </Card>
           )}
@@ -375,14 +678,8 @@ export default function BatchCookingPage() {
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>
-              {dialogMode === "single" ? "Añadir receta al planificador" : "Añadir lote al planificador"}
-            </DialogTitle>
-            <DialogDescription>
-              {dialogMode === "single"
-                ? "Elige fecha y tipo de comida."
-                : "Se distribuirán las recetas del lote en huecos libres alternando comida y cena."}
-            </DialogDescription>
+            <DialogTitle>{dialogMode === "single" ? "Añadir al planner" : "Añadir lote al planner"}</DialogTitle>
+            <DialogDescription>Elige semana y preferencia.</DialogDescription>
           </DialogHeader>
 
           <div className="grid gap-3">
@@ -407,7 +704,7 @@ export default function BatchCookingPage() {
                   </Select>
                 </div>
                 <div>
-                  <label className="text-xs text-muted-foreground">Tipo de comida</label>
+                  <label className="text-xs text-muted-foreground">Comida</label>
                   <Select value={dialogSlot} onValueChange={(v) => setDialogSlot(v as MealSlotKey)}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -419,13 +716,13 @@ export default function BatchCookingPage() {
             )}
 
             <div>
-              <label className="text-xs text-muted-foreground">Si hay receta existente en ese hueco</label>
+              <label className="text-xs text-muted-foreground">Si el hueco está ocupado</label>
               <Select value={conflictChoice} onValueChange={(v) => setConflictChoice(v as "replace" | "alt" | "cancel")}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="replace">Sustituir</SelectItem>
-                  <SelectItem value="alt">Añadir como segunda opción</SelectItem>
-                  <SelectItem value="cancel">Cancelar / saltar</SelectItem>
+                  <SelectItem value="alt">Segunda opción</SelectItem>
+                  <SelectItem value="cancel">Saltar</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -439,11 +736,9 @@ export default function BatchCookingPage() {
               </Button>
             ) : (
               <>
-                <Button variant="outline" onClick={() => handleAddAll(false)} disabled={busy}>
-                  {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CalendarPlus className="mr-2 h-4 w-4" />} Añadir todo
-                </Button>
+                <Button variant="outline" onClick={() => handleAddAll(false)} disabled={busy}>Añadir todo</Button>
                 <Button onClick={() => handleAddAll(true)} disabled={busy} className="gradient-primary text-primary-foreground">
-                  {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Shuffle className="mr-2 h-4 w-4" />} Distribuir auto
+                  <Shuffle className="mr-2 h-4 w-4" /> Auto-distribuir
                 </Button>
               </>
             )}

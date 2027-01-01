@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import { apiUrl } from "@/core/env";
+import { apiUrl, isCapacitorNative } from "@/core/env";
 import { AppError } from "@/core/errors";
 import { recipeSchema, type Recipe } from "@/models/recipe";
 
@@ -13,7 +13,10 @@ export interface RecipeImportInput {
 
 function shouldUseVercelFallback(message: string): boolean {
   const normalized = message.toLowerCase();
-  return normalized.includes("failed to send")
+  return normalized.includes("failed to fetch")
+    || normalized.includes("load failed")
+    || normalized.includes("networkerror")
+    || normalized.includes("failed to send")
     || normalized.includes("edge function returned")
     || normalized.includes("proveedor de ia")
     || normalized.includes("json invalido")
@@ -123,8 +126,8 @@ export class ImportRecipeService {
     const localJsonRecipe = parseRecipeJsonText(input.text);
     if (localJsonRecipe) return localJsonRecipe;
 
-    // Multimodal imports (photo/PDF) go directly to the Vercel API endpoint (Gemini inlineData).
-    if (input.fileDataUrl) {
+    // Multimodal imports (photo/PDF) and native Capacitor go directly to Vercel API.
+    if (input.fileDataUrl || isCapacitorNative()) {
       return parseWithVercelApi(input);
     }
 
@@ -135,7 +138,7 @@ export class ImportRecipeService {
       return data.recipe as Recipe;
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
-      if (!shouldUseVercelFallback(message)) throw error;
+      if (!(error instanceof TypeError) && !shouldUseVercelFallback(message)) throw error;
       return parseWithVercelApi(input);
     }
   }

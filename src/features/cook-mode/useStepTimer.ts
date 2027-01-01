@@ -1,31 +1,79 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-export function useStepTimer(initialSeconds: number) {
+export function useStepTimer(
+  initialSeconds: number,
+  options?: { onComplete?: () => void },
+) {
   const [seconds, setSeconds] = useState(initialSeconds);
   const [running, setRunning] = useState(false);
-  const ref = useRef<number | null>(null);
+  const endTimeRef = useRef<number | null>(null);
+  const completedRef = useRef(false);
+  const onCompleteRef = useRef(options?.onComplete);
+
+  useEffect(() => {
+    onCompleteRef.current = options?.onComplete;
+  }, [options?.onComplete]);
 
   useEffect(() => {
     setSeconds(initialSeconds);
     setRunning(false);
+    endTimeRef.current = null;
+    completedRef.current = false;
   }, [initialSeconds]);
 
   useEffect(() => {
     if (!running) return;
-    ref.current = window.setInterval(() => {
-      setSeconds((s) => {
-        if (s <= 1) { setRunning(false); return 0; }
-        return s - 1;
-      });
-    }, 1000);
-    return () => { if (ref.current) window.clearInterval(ref.current); };
+    if (!endTimeRef.current) {
+      endTimeRef.current = Date.now() + seconds * 1000;
+    }
+
+    const tick = () => {
+      if (!endTimeRef.current) return;
+      const remaining = Math.max(0, Math.ceil((endTimeRef.current - Date.now()) / 1000));
+      setSeconds(remaining);
+      if (remaining <= 0 && !completedRef.current) {
+        completedRef.current = true;
+        endTimeRef.current = null;
+        setRunning(false);
+        onCompleteRef.current?.();
+      }
+    };
+
+    const interval = window.setInterval(tick, 250);
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") tick();
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [running]);
 
-  return {
-    seconds,
-    running,
-    start: () => seconds > 0 && setRunning(true),
-    pause: () => setRunning(false),
-    reset: () => { setRunning(false); setSeconds(initialSeconds); },
-  };
+  const start = useCallback(() => {
+    if (seconds <= 0) return;
+    completedRef.current = false;
+    endTimeRef.current = Date.now() + seconds * 1000;
+    setRunning(true);
+  }, [seconds]);
+
+  const pause = useCallback(() => {
+    if (endTimeRef.current) {
+      const remaining = Math.max(0, Math.ceil((endTimeRef.current - Date.now()) / 1000));
+      setSeconds(remaining);
+    }
+    endTimeRef.current = null;
+    setRunning(false);
+  }, []);
+
+  const reset = useCallback(() => {
+    endTimeRef.current = null;
+    completedRef.current = false;
+    setRunning(false);
+    setSeconds(initialSeconds);
+  }, [initialSeconds]);
+
+  return { seconds, running, start, pause, reset };
 }

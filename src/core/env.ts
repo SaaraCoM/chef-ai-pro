@@ -4,7 +4,7 @@ export const env = {
   supabaseProjectId: import.meta.env.VITE_SUPABASE_PROJECT_ID || "",
 };
 
-const DEFAULT_NATIVE_API_BASE = "https://notcookedai.vercel.app";
+const DEFAULT_NATIVE_API_BASE = "https://notcooked.asociacioniacus.es";
 
 export function isCapacitorNative(): boolean {
   if (typeof window === "undefined") return false;

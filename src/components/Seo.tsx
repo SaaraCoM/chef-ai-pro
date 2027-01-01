@@ -1,6 +1,6 @@
 import { Helmet } from "react-helmet-async";
 
-const SITE_URL = "https://chef-ai-pro.lovable.app";
+const SITE_URL = "https://notcooked.asociacioniacus.es";
 
 interface SeoProps {
   title: string;

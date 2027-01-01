@@ -1,4 +1,5 @@
 const STATIC_ALLOWED_ORIGINS = new Set([
+  "https://notcooked.asociacioniacus.es",
   "https://notcookedai.vercel.app",
   "https://localhost",
   "http://localhost",

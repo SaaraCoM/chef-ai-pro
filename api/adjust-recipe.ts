@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { handleCors } from "./_cors.js";
 import { getSupabasePublicKey, getSupabaseUrl } from "./_supabaseEnv.js";
 
 interface ChatTurn {
@@ -86,17 +87,7 @@ async function assertAuthenticated(req: any): Promise<boolean> {
 }
 
 export default async function adjustRecipe(req: any, res: any): Promise<void> {
-  const origin = typeof req.headers?.origin === "string" ? req.headers.origin : "";
-  if (origin === "https://localhost" || origin === "http://localhost" || origin.endsWith(".vercel.app")) {
-    res.setHeader("Access-Control-Allow-Origin", origin);
-    res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
-    res.setHeader("Vary", "Origin");
-  }
-  if (req.method === "OPTIONS") {
-    res.status(204).end();
-    return;
-  }
+  if (handleCors(req, res)) return;
   if (req.method !== "POST") {
     res.status(405).json({ error: "Metodo no permitido" });
     return;

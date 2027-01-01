@@ -13,4 +13,4 @@ Allow: /
 User-agent: *
 Allow: /
 
-Sitemap: https://chef-ai-pro.lovable.app/sitemap.xml
+Sitemap: https://notcooked.asociacioniacus.es/sitemap.xml

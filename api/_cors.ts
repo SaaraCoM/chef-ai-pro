@@ -16,12 +16,21 @@ function getAllowedOrigins(): Set<string> {
   return allowed;
 }
 
+const LOCALHOST_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i;
+
 export function handleCors(req: any, res: any): boolean {
   const origin = typeof req.headers?.origin === "string"
     ? req.headers.origin.trim().replace(/\/$/, "")
     : "";
 
-  if (origin && (getAllowedOrigins().has(origin) || origin.endsWith(".vercel.app"))) {
+  if (
+    origin
+    && (
+      getAllowedOrigins().has(origin)
+      || LOCALHOST_ORIGIN.test(origin)
+      || origin.endsWith(".vercel.app")
+    )
+  ) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
     res.setHeader("Access-Control-Allow-Headers", "authorization, x-client-info, apikey, content-type");

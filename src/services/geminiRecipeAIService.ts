@@ -1,7 +1,7 @@
 import { env, isConfigured } from "@/core/env";
 import { AppError } from "@/core/errors";
 import { supabase } from "@/integrations/supabase/client";
-import { apiUrl } from "@/core/env";
+import { apiUrl, isCapacitorNative } from "@/core/env";
 import { recipeSchema, type Recipe } from "@/models/recipe";
 import type { RecipeRequest } from "@/models/recipeRequest";
 import { recipeImageService } from "@/services/recipeImageService";
@@ -146,11 +146,15 @@ class GeminiRecipeAIService {
 
   private async generateRecipeOnce(req: RecipeRequest, accessToken: string): Promise<Recipe> {
     let recipe: Recipe;
-    try {
-      recipe = await this.generateWithEdgeFunction(req, accessToken);
-    } catch (error) {
-      if (!this.shouldUseVercelFallback(error)) throw error;
+    if (isCapacitorNative()) {
       recipe = await this.generateWithVercelApi(req, accessToken);
+    } else {
+      try {
+        recipe = await this.generateWithEdgeFunction(req, accessToken);
+      } catch (error) {
+        if (!this.shouldUseVercelFallback(error)) throw error;
+        recipe = await this.generateWithVercelApi(req, accessToken);
+      }
     }
 
     return this.attachReferenceImage(this.withoutPersistenceId(this.withValidImageUrl(recipe)));
@@ -278,10 +282,14 @@ class GeminiRecipeAIService {
   }
 
   private shouldUseVercelFallback(error: unknown): boolean {
+    if (error instanceof TypeError) return true;
     const code = error instanceof AppError ? error.code ?? "" : "";
     const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
     return code === "ai/edge-unreachable"
       || code === "ai/edge-server"
+      || message.includes("failed to fetch")
+      || message.includes("load failed")
+      || message.includes("networkerror")
       || message.includes("failed to send a request to the edge function")
       || message.includes("function not found");
   }

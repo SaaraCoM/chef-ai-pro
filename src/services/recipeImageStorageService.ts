@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { apiUrl } from "@/core/env";
 
 const MAX_IMAGE_BYTES = 4_000_000;
 const ALLOWED_MIME_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
@@ -20,7 +21,7 @@ class RecipeImageStorageService {
     if (!parsed) return imageUrl;
 
     try {
-      const response = await fetch("/api/upload-recipe-image", {
+      const response = await fetch(apiUrl("/api/upload-recipe-image"), {
         method: "POST",
         headers: {
           Authorization: `Bearer ${accessToken}`,

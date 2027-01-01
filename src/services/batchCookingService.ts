@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import { apiUrl } from "@/core/env";
+import { apiUrl, isCapacitorNative } from "@/core/env";
 import { AppError } from "@/core/errors";
 
 export interface BatchRecipeRef {
@@ -50,7 +50,10 @@ const BATCH_TIMEOUT_MS = 30000;
 
 function shouldUseVercelFallback(message: string): boolean {
   const normalized = message.toLowerCase();
-  return normalized.includes("failed to send")
+  return normalized.includes("failed to fetch")
+    || normalized.includes("load failed")
+    || normalized.includes("networkerror")
+    || normalized.includes("failed to send")
     || normalized.includes("edge function returned")
     || normalized.includes("proveedor de ia")
     || normalized.includes("json invalido")
@@ -99,6 +102,9 @@ async function generateWithVercelApi(input: BatchCookingInput): Promise<BatchCoo
 
 export const batchCookingService = {
   async generate(input: BatchCookingInput): Promise<BatchCookingPlan> {
+    if (isCapacitorNative()) {
+      return generateWithVercelApi(input);
+    }
     try {
       const { data, error } = await withTimeout(
         supabase.functions.invoke("generate-batch-cooking", { body: input }),
@@ -109,7 +115,7 @@ export const batchCookingService = {
       return data.plan as BatchCookingPlan;
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
-      if (!shouldUseVercelFallback(message)) throw error;
+      if (!(error instanceof TypeError) && !shouldUseVercelFallback(message)) throw error;
       return generateWithVercelApi(input);
     }
   },

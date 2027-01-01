@@ -6,10 +6,15 @@ export const env = {
 
 const DEFAULT_NATIVE_API_BASE = "https://notcookedai.vercel.app";
 
-function isCapacitorNative(): boolean {
+export function isCapacitorNative(): boolean {
   if (typeof window === "undefined") return false;
-  const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
-  return Boolean(cap?.isNativePlatform?.());
+  const cap = (window as unknown as {
+    Capacitor?: { isNativePlatform?: () => boolean; getPlatform?: () => string };
+  }).Capacitor;
+  if (cap?.isNativePlatform?.()) return true;
+  const platform = cap?.getPlatform?.();
+  if (platform === "android" || platform === "ios") return true;
+  return window.location.protocol === "capacitor:";
 }
 
 export function apiUrl(path: string): string {

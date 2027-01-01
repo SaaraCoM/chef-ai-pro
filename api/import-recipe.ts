@@ -20,7 +20,7 @@ const SCHEMA = `{
 const PAGE_HEADERS = {
   Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
   "Accept-Language": "es-ES,es;q=0.9,en;q=0.6",
-  "User-Agent": "Mozilla/5.0 (compatible; NotCookedBot/1.0; +https://notcooked.vercel.app)",
+  "User-Agent": "Mozilla/5.0 (compatible; NotCookedBot/1.0; +https://notcooked.asociacioniacus.es)",
 };
 
 function decodeHtmlEntities(value: string): string {

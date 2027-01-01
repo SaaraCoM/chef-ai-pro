@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { put } from "@vercel/blob";
+import { handleCors } from "./_cors.js";
 import { getSupabasePublicKey, getSupabaseUrl } from "./_supabaseEnv.js";
 
 const MAX_IMAGE_BYTES = 4_000_000;
@@ -92,6 +93,7 @@ async function resolveAuthenticatedUserId(authHeader: string): Promise<string | 
 }
 
 export default async function uploadRecipeImage(req: any, res: any): Promise<void> {
+  if (handleCors(req, res)) return;
   if (req.method !== "POST") {
     res.status(405).json({ error: "Metodo no permitido" });
     return;

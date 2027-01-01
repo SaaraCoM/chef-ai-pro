@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { handleCors } from "./_cors.js";
 import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "./_supabaseEnv.js";
 
 type RecipeMode = "classic" | "fridge";
@@ -912,5 +913,6 @@ class GenerateRecipeHandler {
 const handler = new GenerateRecipeHandler();
 
 export default async function generateRecipe(req: any, res: any) {
+  if (handleCors(req, res)) return;
   await handler.handle(req, res);
 }

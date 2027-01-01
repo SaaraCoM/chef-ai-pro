@@ -3,6 +3,7 @@ import { ChefHat, LogOut, Sparkles, BookMarked, Crown, Refrigerator, User, Calen
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { AppLogo } from "@/components/AppLogo";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { useAuthStore } from "@/features/auth/authStore";
 import { authRepository } from "@/repositories/authRepository";
 import { APP_NAME } from "@/core/constants";
@@ -61,7 +62,8 @@ export function Navbar() {
           </nav>
         )}
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <ThemeToggle />
           {user ? (
             <>
               {isPremium ? (

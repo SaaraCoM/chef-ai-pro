@@ -1,6 +1,7 @@
 import { ChefHat, Leaf, ShieldAlert } from "lucide-react";
 import { COMMON_TOOLS, DIETARY_PRESETS } from "@/core/constants";
 import { SectionCard } from "@/components/SectionCard";
+import { KitchenAppliances3D } from "@/components/three/KitchenAppliances3D";
 import { cn } from "@/lib/utils";
 import type { UserPreferences } from "@/models/appUser";
 
@@ -72,14 +73,22 @@ export function PreferencesEditor({ value, onChange }: Props) {
         </div>
       </SectionCard>
 
-      <SectionCard title="Utensilios disponibles en mi cocina" icon={<ChefHat className="h-5 w-5" />}>
-        <p className="mb-3 text-sm text-muted-foreground">Las recetas se adaptarán a lo que tengas en casa.</p>
-        <div className="flex flex-wrap gap-2">
-          {COMMON_TOOLS.map((t) => (
-            <Chip key={t} active={value.tools.includes(t)} onClick={() => onChange({ ...value, tools: toggle(value.tools, t) })}>
-              {t}
-            </Chip>
-          ))}
+      <SectionCard title="Mi cocina y electrodomésticos" icon={<ChefHat className="h-5 w-5" />}>
+        <div className="space-y-4">
+          <KitchenAppliances3D
+            selectedTools={value.tools}
+            onToggleTool={(tool) => onChange({ ...value, tools: toggle(value.tools, tool) })}
+          />
+          <div>
+            <p className="mb-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">Otros utensilios</p>
+            <div className="flex flex-wrap gap-2">
+              {COMMON_TOOLS.map((t) => (
+                <Chip key={t} active={value.tools.includes(t)} onClick={() => onChange({ ...value, tools: toggle(value.tools, t) })}>
+                  {t}
+                </Chip>
+              ))}
+            </div>
+          </div>
         </div>
       </SectionCard>
     </div>

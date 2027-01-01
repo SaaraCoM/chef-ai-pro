@@ -12,6 +12,9 @@ import { PageHeader } from "@/components/PageHeader";
 import { PremiumButton } from "@/components/PremiumButton";
 import { SectionCard } from "@/components/SectionCard";
 import { Seo } from "@/components/Seo";
+import { DinersTable3D } from "@/components/three/DinersTable3D";
+import { KitchenAppliances3D } from "@/components/three/KitchenAppliances3D";
+import { LoadingPot3D } from "@/components/three/LoadingPot3D";
 import { UsageStatusCard } from "@/features/freemium/UsageStatusCard";
 import { PremiumModal } from "@/features/freemium/PremiumModal";
 import { useInvalidateUsage, useUsageLimits } from "@/features/freemium/useUsageLimits";
@@ -167,50 +170,47 @@ export default function RecipeGeneratorPage() {
             </div>
           </div>
 
-          <div className="mt-5 space-y-2">
-            <Label>Raciones</Label>
+          <div className="mt-6">
             <Controller
               control={form.control}
               name="servings"
               render={({ field }) => (
-                <div className="flex items-center gap-3">
-                  <Button aria-label="Disminuir raciones" type="button" variant="outline" size="icon" onClick={() => field.onChange(Math.max(1, field.value - 1))}>
-                    <Minus className="h-4 w-4" />
-                  </Button>
-                  <span className="min-w-[3rem] text-center text-2xl font-semibold tabular-nums">{field.value}</span>
-                  <Button aria-label="Aumentar raciones" type="button" variant="outline" size="icon" onClick={() => field.onChange(Math.min(20, field.value + 1))}>
-                    <Plus className="h-4 w-4" />
-                  </Button>
-                </div>
+                <DinersTable3D value={field.value} onChange={field.onChange} max={10} />
               )}
             />
           </div>
         </SectionCard>
 
-        <SectionCard title="Utensilios disponibles">
+        <SectionCard title="Tu cocina y electrodomésticos">
           <Controller
             control={form.control}
             name="availableTools"
             render={({ field }) => (
-              <div className="flex flex-wrap gap-2">
-                {COMMON_TOOLS.map((tool) => {
-                  const active = field.value.includes(tool);
-                  return (
-                    <button
-                      type="button"
-                      key={tool}
-                      onClick={() => toggleArray("availableTools", tool)}
-                      className={cn(
-                        "rounded-full border px-4 py-2 text-sm transition-all hover:-translate-y-0.5",
-                        active
-                          ? "border-primary bg-primary text-primary-foreground shadow-elegant"
-                          : "border-border bg-card hover:border-primary/50"
-                      )}
-                    >
-                      {tool}
-                    </button>
-                  );
-                })}
+              <div className="space-y-4">
+                <KitchenAppliances3D
+                  selectedTools={field.value}
+                  onToggleTool={(tool) => toggleArray("availableTools", tool)}
+                />
+                <div className="flex flex-wrap gap-2">
+                  {COMMON_TOOLS.map((tool) => {
+                    const active = field.value.includes(tool);
+                    return (
+                      <button
+                        type="button"
+                        key={tool}
+                        onClick={() => toggleArray("availableTools", tool)}
+                        className={cn(
+                          "rounded-full border-2 px-4 py-1.5 text-xs font-bold transition-all active:translate-y-0.5",
+                          active
+                            ? "border-primary bg-primary text-primary-foreground shadow-[0_3px_0_hsl(var(--primary-deep))]"
+                            : "border-border bg-card hover:border-primary/50"
+                        )}
+                      >
+                        {tool}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
           />
@@ -247,15 +247,13 @@ export default function RecipeGeneratorPage() {
         </SectionCard>
 
         {generator.isPending && (
-          <SectionCard className="border-primary/30 bg-primary/5">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl gradient-primary text-primary-foreground shadow-elegant animate-float">
-                <Sparkles className="h-6 w-6" />
-              </div>
-              <div className="flex-1">
-                <p className="font-semibold">Cocinando una propuesta personalizada</p>
-                <p className="text-sm text-muted-foreground">Ajustando ingredientes, raciones, técnicas y tiempos. Si Gemini está ocupado, reintentamos automáticamente sin duplicar la solicitud.</p>
-                <div className="mt-3 h-2 overflow-hidden rounded-full bg-primary/15">
+          <SectionCard className="border-2 border-primary/40 bg-primary/5">
+            <div className="flex flex-col items-center gap-4 sm:flex-row">
+              <LoadingPot3D className="h-32 w-32 shrink-0" />
+              <div className="flex-1 text-center sm:text-left">
+                <p className="font-display text-lg font-bold text-foreground">Cocinando tu receta a fuego lento…</p>
+                <p className="text-sm text-muted-foreground">Ajustando ingredientes, comensales, electrodomésticos y tiempos.</p>
+                <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-primary/15">
                   <div className="h-full w-2/3 rounded-full gradient-primary animate-pulse" />
                 </div>
               </div>

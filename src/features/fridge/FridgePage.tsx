@@ -30,6 +30,9 @@ import { PageHeader } from "@/components/PageHeader";
 import { PremiumButton } from "@/components/PremiumButton";
 import { SectionCard } from "@/components/SectionCard";
 import { Seo } from "@/components/Seo";
+import { Fridge3D } from "@/components/three/Fridge3D";
+import { DinersTable3D } from "@/components/three/DinersTable3D";
+import { LoadingPot3D } from "@/components/three/LoadingPot3D";
 import { PremiumModal } from "@/features/freemium/PremiumModal";
 import { UsageStatusCard } from "@/features/freemium/UsageStatusCard";
 import { useInvalidateUsage, useUsageLimits } from "@/features/freemium/useUsageLimits";
@@ -80,36 +83,7 @@ function IngredientIcon({ name, className = "h-4 w-4" }: { name: string; classNa
 }
 
 function FridgeAnimation({ items, loading }: { items: string[]; loading: boolean }) {
-  const displayItems = items.slice(0, 8);
-
-  return (
-    <div className="fridge-stage" aria-hidden="true">
-      <div className={`fridge-illustration ${items.length > 0 || loading ? "is-open" : ""}`}>
-        <div className="fridge-cabinet">
-          <div className="fridge-shelf shelf-top">
-            {displayItems.slice(0, 4).map((item, index) => (
-              <span key={`${item}-${index}`} className="fridge-ingredient" style={{ animationDelay: `${index * 70}ms` }}>
-                <IngredientIcon name={item} className="h-5 w-5" />
-              </span>
-            ))}
-          </div>
-          <div className="fridge-shelf shelf-bottom">
-            {displayItems.slice(4, 8).map((item, index) => (
-              <span key={`${item}-${index}`} className="fridge-ingredient" style={{ animationDelay: `${(index + 4) * 70}ms` }}>
-                <IngredientIcon name={item} className="h-5 w-5" />
-              </span>
-            ))}
-          </div>
-          <div className="fridge-drawer" />
-        </div>
-        <div className="fridge-door">
-          <div className="fridge-handle" />
-          <div className="fridge-note">IA</div>
-        </div>
-        {loading && <div className="fridge-glow" />}
-      </div>
-    </div>
-  );
+  return <Fridge3D itemCount={items.length} loading={loading} />;
 }
 
 export default function FridgePage() {
@@ -284,21 +258,17 @@ export default function FridgePage() {
           )}
         </SectionCard>
 
-        <SectionCard title="Raciones">
-          <div className="flex items-center gap-3">
-            <Button aria-label="Disminuir raciones" type="button" variant="outline" size="icon" onClick={() => setServings(Math.max(1, servings - 1))}>-</Button>
-            <span className="min-w-[3rem] text-center text-2xl font-semibold tabular-nums">{servings}</span>
-            <Button aria-label="Aumentar raciones" type="button" variant="outline" size="icon" onClick={() => setServings(Math.min(20, servings + 1))}>+</Button>
-          </div>
+        <SectionCard title="Comensales">
+          <DinersTable3D value={servings} onChange={setServings} max={10} />
         </SectionCard>
 
         {generator.isPending && (
-          <SectionCard className="border-primary/30 bg-primary/5">
-            <div className="flex items-center gap-4">
-              <Loader2 className="h-6 w-6 animate-spin text-primary" />
-              <div>
-                <p className="font-semibold">Buscando la mejor combinación</p>
-                <p className="text-sm text-muted-foreground">La IA está convirtiendo tus ingredientes en una receta completa. Si Gemini está ocupado, reintentamos sin duplicar la solicitud.</p>
+          <SectionCard className="border-2 border-primary/40 bg-primary/5">
+            <div className="flex flex-col items-center gap-4 sm:flex-row">
+              <LoadingPot3D className="h-32 w-32 shrink-0" />
+              <div className="text-center sm:text-left">
+                <p className="font-display text-lg font-bold">Buscando la mejor combinación…</p>
+                <p className="text-sm text-muted-foreground">La IA está convirtiendo los ingredientes de tu nevera en una receta completa.</p>
               </div>
             </div>
           </SectionCard>

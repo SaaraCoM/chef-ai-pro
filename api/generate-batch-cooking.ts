@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { handleCors } from "./_cors.js";
 import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "./_supabaseEnv.js";
 
 type BatchCookingMode = "generate" | "consolidate";
@@ -246,5 +247,6 @@ class GenerateBatchCookingHandler {
 const handler = new GenerateBatchCookingHandler();
 
 export default async function generateBatchCooking(req: any, res: any) {
+  if (handleCors(req, res)) return;
   await handler.handle(req, res);
 }

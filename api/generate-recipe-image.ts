@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { handleCors } from "./_cors.js";
 import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "./_supabaseEnv.js";
 
 interface ImageRequestBody {
@@ -162,5 +163,6 @@ class GenerateRecipeImageHandler {
 const handler = new GenerateRecipeImageHandler();
 
 export default async function generateRecipeImage(req: any, res: any) {
+  if (handleCors(req, res)) return;
   await handler.handle(req, res);
 }

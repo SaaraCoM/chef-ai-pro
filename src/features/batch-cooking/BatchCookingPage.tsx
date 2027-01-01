@@ -651,7 +651,12 @@ export default function BatchCookingPage() {
                   <p className="mt-1 text-muted-foreground">{s.action}</p>
                   {activeTimerStep === s.step && s.timeMinutes > 0 && (
                     <div className="mt-4">
-                      <TimerControls seconds={s.timeMinutes * 60} />
+                      <TimerControls
+                        seconds={s.timeMinutes * 60}
+                        stepNumber={s.step}
+                        stepLabel={s.action}
+                        recipeTitle={plan.title}
+                      />
                     </div>
                   )}
                 </li>

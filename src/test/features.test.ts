@@ -15,6 +15,7 @@ import { recipeSchema } from "@/models/recipe";
 import { pdfService } from "@/services/pdfService";
 import { importRecipeService } from "@/services/importRecipeService";
 import { recipeAdjustService } from "@/services/recipeAdjustService";
+import { buildTimerAlertCopy, makeNotificationId } from "@/services/timerAlertService";
 import type { ShoppingListWithItems } from "@/services/shoppingListService";
 
 const baseRecipe = {
@@ -106,5 +107,28 @@ describe("recipeAdjustService input validation", () => {
   it("rejects empty adjustment messages before network calls", async () => {
     const recipe = recipeSchema.parse(baseRecipe);
     await expect(recipeAdjustService.adjust(recipe, "   ", [])).rejects.toThrow();
+  });
+});
+
+describe("timerAlertService notification and speech copy", () => {
+  it("includes step number, recipe title and step description in notification and voice copy", () => {
+    const copy = buildTimerAlertCopy({
+      stepNumber: 3,
+      stepLabel: "Cuece la pasta al dente con una pizca de sal.",
+      recipeTitle: "Pasta al limón",
+    });
+    expect(copy.title).toContain("Paso 3");
+    expect(copy.body).toContain("Pasta al limón");
+    expect(copy.body).toContain("paso 3");
+    expect(copy.spoken).toContain("paso 3");
+    expect(copy.spoken).toContain("Cuece la pasta");
+  });
+
+  it("produces deterministic positive 32-bit notification ids", () => {
+    const id1 = makeNotificationId("receta-paso-2-300");
+    const id2 = makeNotificationId("receta-paso-2-300");
+    expect(id1).toBe(id2);
+    expect(id1).toBeGreaterThan(0);
+    expect(id1).toBeLessThanOrEqual(2_000_000_001);
   });
 });

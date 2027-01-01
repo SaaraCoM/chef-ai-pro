@@ -4,6 +4,20 @@ export const env = {
   supabaseProjectId: import.meta.env.VITE_SUPABASE_PROJECT_ID || "",
 };
 
+const DEFAULT_NATIVE_API_BASE = "https://notcookedai.vercel.app";
+
+function isCapacitorNative(): boolean {
+  if (typeof window === "undefined") return false;
+  const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+  return Boolean(cap?.isNativePlatform?.());
+}
+
+export function apiUrl(path: string): string {
+  if (!isCapacitorNative()) return path;
+  const base = (import.meta.env.VITE_API_BASE_URL || DEFAULT_NATIVE_API_BASE).replace(/\/$/, "");
+  return `${base}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
 export const isConfigured = !!(env.supabaseUrl && env.supabaseAnonKey);
 
 if (import.meta.env.DEV && !import.meta.env.VITE_SUPABASE_URL) {

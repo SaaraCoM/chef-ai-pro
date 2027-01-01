@@ -35,6 +35,7 @@ export const recipeSchema = z.object({
   sourceUrl: z.string().optional(),
   importedAt: z.string().optional(),
   batchId: z.string().optional(),
+  isFavorite: z.boolean().optional(),
   createdAt: z.number().optional(),
   updatedAt: z.number().optional(),
 });

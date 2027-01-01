@@ -1,10 +1,14 @@
 import { supabase } from "@/integrations/supabase/client";
+import { apiUrl } from "@/core/env";
 import { AppError } from "@/core/errors";
 import { recipeSchema, type Recipe } from "@/models/recipe";
 
 export interface RecipeImportInput {
   url?: string;
   text?: string;
+  fileDataUrl?: string;
+  fileName?: string;
+  mimeType?: string;
 }
 
 function shouldUseVercelFallback(message: string): boolean {
@@ -78,7 +82,7 @@ function parseRecipeJsonText(text: string | undefined): Recipe | null {
 }
 
 async function parseWithVercelApi(input: RecipeImportInput): Promise<Recipe> {
-  const response = await fetch("/api/import-recipe", {
+  const response = await fetch(apiUrl("/api/import-recipe"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
@@ -118,6 +122,11 @@ export class ImportRecipeService {
   async parse(input: RecipeImportInput): Promise<Recipe> {
     const localJsonRecipe = parseRecipeJsonText(input.text);
     if (localJsonRecipe) return localJsonRecipe;
+
+    // Multimodal imports (photo/PDF) go directly to the Vercel API endpoint (Gemini inlineData).
+    if (input.fileDataUrl) {
+      return parseWithVercelApi(input);
+    }
 
     try {
       const { data, error } = await supabase.functions.invoke("import-recipe", { body: input });

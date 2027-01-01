@@ -7,7 +7,7 @@ import {
   getPayPalErrorMessage,
   planFromPayPalPlanId,
   readBody,
-} from "./paypal";
+} from "./_paypal.js";
 
 async function verifyWebhook(req: any, event: Record<string, unknown>): Promise<boolean> {
   const webhookId = process.env.PAYPAL_WEBHOOK_ID || "";

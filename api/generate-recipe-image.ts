@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "./supabaseEnv.js";
+import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "./_supabaseEnv.js";
 
 interface ImageRequestBody {
   prompt?: string;

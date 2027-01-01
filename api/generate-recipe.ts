@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "./supabaseEnv.js";
+import { getSupabasePublicKey, getSupabaseServiceRoleKey, getSupabaseUrl } from "./_supabaseEnv.js";
 
 type RecipeMode = "classic" | "fridge";
 type JsonRecord = Record<string, unknown>;
@@ -782,29 +782,34 @@ class RecipeCache {
   private readonly keyBuilder = new CacheKeyBuilder();
   private readonly canonicalizer = new RecipeJsonCanonicalizer();
 
-  async get(userId: string, body: RecipeRequestBody): Promise<{ recipe: JsonRecord | null; key: string }> {
+  async get(_userId: string, body: RecipeRequestBody): Promise<{ recipe: JsonRecord | null; key: string; sharedCache: boolean }> {
     const key = await this.keyBuilder.hash(body);
     const admin = this.createAdminClient();
     const { data, error } = await admin
       .from("recipe_cache")
-      .select("data")
-      .eq("user_id", userId)
+      .select("user_id, data")
       .eq("prompt_hash", key)
+      .order("created_at", { ascending: false })
+      .limit(1)
       .maybeSingle();
 
     if (error) {
       console.error("Vercel recipe cache read failed", { message: error.message });
-      return { recipe: null, key };
+      return { recipe: null, key, sharedCache: false };
     }
-    if (!data?.data) return { recipe: null, key };
+    if (!data?.data) return { recipe: null, key, sharedCache: false };
 
     try {
-      return { recipe: this.canonicalizer.normalize(data.data, body), key };
+      return {
+        recipe: this.canonicalizer.normalize(data.data, body),
+        key,
+        sharedCache: data.user_id !== _userId,
+      };
     } catch (error) {
       console.error("Vercel recipe cache ignored invalid data", {
         error: error instanceof Error ? error.message : error,
       });
-      return { recipe: null, key };
+      return { recipe: null, key, sharedCache: false };
     }
   }
 
@@ -856,7 +861,7 @@ class GenerateRecipeHandler {
       const access = await this.guard.assertCanGenerate(user.id, mode);
       const cached = await this.cache.get(user.id, body);
       if (cached.recipe) {
-        res.status(200).json({ recipe: cached.recipe, cached: true });
+        res.status(200).json({ recipe: cached.recipe, cached: true, sharedCache: cached.sharedCache });
         return;
       }
 

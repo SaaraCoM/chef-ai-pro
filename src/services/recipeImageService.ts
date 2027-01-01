@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { apiUrl } from "@/core/env";
 import type { Recipe } from "@/models/recipe";
 import type { RecipeStep } from "@/models/recipeStep";
 import { recipeImageStorageService } from "@/services/recipeImageStorageService";
@@ -19,7 +20,7 @@ async function callVercelImage(prompt: string): Promise<string | null> {
     const accessToken = sessionData.session?.access_token;
     if (!accessToken) return null;
 
-    const response = await fetch("/api/generate-recipe-image", {
+    const response = await fetch(apiUrl("/api/generate-recipe-image"), {
       method: "POST",
       headers: {
         "Authorization": `Bearer ${accessToken}`,

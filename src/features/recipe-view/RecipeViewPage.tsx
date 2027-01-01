@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router-dom";
-import { ChefHat, Save, Loader2, Lightbulb, AlertTriangle, CheckCircle2, Sparkles, Utensils, ImageIcon, ShoppingBasket } from "lucide-react";
+import { ChefHat, Save, Loader2, Lightbulb, AlertTriangle, CheckCircle2, Sparkles, Utensils, ImageIcon, ShoppingBasket, Heart } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/PageHeader";
@@ -23,6 +23,7 @@ import { recipeImageService } from "@/services/recipeImageService";
 import { Seo } from "@/components/Seo";
 import { geminiRecipeAIService } from "@/services/geminiRecipeAIService";
 import { shoppingListService } from "@/services/shoppingListService";
+import { RecipeAdjustChat } from "./RecipeAdjustChat";
 
 export default function RecipeViewPage() {
   const { id } = useParams();
@@ -165,6 +166,25 @@ export default function RecipeViewPage() {
     }
   };
 
+  const handleToggleFavorite = async () => {
+    if (!recipe || !user) return;
+    const next = recipe.isFavorite !== true;
+    const updated = { ...recipe, isFavorite: next };
+    patch({ isFavorite: next });
+    if (recipe.id) {
+      try {
+        await recipeRepository.save(user.uid, updated);
+        invalidateSavedRecipes();
+        toast.success(next ? "Añadida a favoritos" : "Quitada de favoritos");
+      } catch {
+        patch({ isFavorite: !next });
+        toast.error("No se pudo actualizar favoritos");
+      }
+    } else {
+      toast.success(next ? "Marcada como favorita (guarda la receta para conservarlo)" : "Quitada de favoritos");
+    }
+  };
+
   return (
     <div className="space-y-6">
       <Seo
@@ -188,6 +208,17 @@ export default function RecipeViewPage() {
       <header className="mb-2 flex flex-col items-center gap-4 text-center sm:flex-row sm:items-end sm:justify-between sm:text-left">
         <h1 className="min-w-0 break-words text-2xl sm:text-4xl">{recipe.title}</h1>
         <div className="flex w-full flex-wrap justify-center gap-2 sm:w-auto sm:justify-end sm:shrink-0">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleToggleFavorite}
+            aria-pressed={recipe.isFavorite === true}
+            className={recipe.isFavorite ? "border-primary/40 text-primary" : ""}
+          >
+            <Heart className={`mr-2 h-4 w-4 ${recipe.isFavorite ? "fill-current" : ""}`} />
+            {recipe.isFavorite ? "Favorita" : "Favorito"}
+          </Button>
+          <RecipeAdjustChat recipe={recipe} onRecipeApplied={() => invalidateSavedRecipes()} />
           <PdfExportButton recipe={recipe} advanced={usage.isPremium} />
           <Button variant="outline" onClick={handleShoppingList}>
             <ShoppingBasket className="mr-2 h-4 w-4" />
@@ -307,6 +338,8 @@ export default function RecipeViewPage() {
           </ul>
         </SectionCard>
       )}
+
+      <RecipeAdjustChat recipe={recipe} floating onRecipeApplied={() => invalidateSavedRecipes()} />
 
       <PremiumModal
         open={premiumOpen}

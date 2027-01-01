@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Check, Clipboard, Eye, EyeOff, Loader2, Plus, RefreshCw, ShoppingBasket, Trash2 } from "lucide-react";
+import { Check, Clipboard, Eye, EyeOff, FileDown, Loader2, Plus, RefreshCw, ShoppingBasket, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/PageHeader";
 import { SectionCard } from "@/components/SectionCard";
@@ -16,6 +16,7 @@ import {
   type ShoppingListWithItems,
 } from "@/services/shoppingListService";
 import { Seo } from "@/components/Seo";
+import { pdfService } from "@/services/pdfService";
 
 const CATEGORIES: ShoppingCategory[] = [
   "Verduras y frutas",
@@ -189,6 +190,16 @@ export default function ShoppingListPage() {
     toast.success("Lista copiada al portapapeles");
   };
 
+  const exportPdf = () => {
+    if (!current) return;
+    try {
+      pdfService.downloadShoppingList(current, { hideChecked });
+      toast.success("Lista exportada a PDF");
+    } catch {
+      toast.error("No se pudo exportar la lista a PDF");
+    }
+  };
+
   return (
     <div className="space-y-6">
       <Seo title="Lista de la compra - NotCooked" description="Gestiona listas de compra desde recetas y planes semanales." path="/shopping-list" noIndex />
@@ -229,6 +240,7 @@ export default function ShoppingListPage() {
               {hideChecked ? "Mostrar marcados" : "Ocultar marcados"}
             </Button>
             <Button variant="outline" size="sm" onClick={copy}><Clipboard className="mr-2 h-4 w-4" /> Copiar</Button>
+            <Button variant="outline" size="sm" onClick={exportPdf}><FileDown className="mr-2 h-4 w-4" /> Exportar PDF</Button>
             <Button variant="outline" size="sm" onClick={clear} disabled={saving}><Trash2 className="mr-2 h-4 w-4" /> Vaciar</Button>
           </>
         ) : null}
